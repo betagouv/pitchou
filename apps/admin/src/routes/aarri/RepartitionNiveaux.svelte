@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { UtilisateurAARRI } from "@pitchou/types/API_Pitchou.ts";
-  import { NIVEAUX, NIVEAU_LABELS, NIVEAU_COLOR_VAR, countByNiveau } from "./utilisateursList.ts";
+  import { AARRI_COLORS } from "@pitchou/ui/aarriColors.ts";
+  import { NIVEAUX, NIVEAU_LABELS, countByNiveau } from "./utilisateursList.ts";
 
   type Props = {
     utilisateurs: UtilisateurAARRI[];
@@ -16,7 +17,7 @@
     NIVEAUX.map((niveau) => ({
       niveau,
       label: NIVEAU_LABELS[niveau],
-      color: NIVEAU_COLOR_VAR[niveau],
+      color: AARRI_COLORS[niveau],
       count: counts[niveau],
       percent: total > 0 ? (counts[niveau] / total) * 100 : 0,
     })).filter((segment) => segment.count > 0),

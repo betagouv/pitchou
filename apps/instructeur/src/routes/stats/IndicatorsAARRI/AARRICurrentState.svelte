@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { IndicatorsAARRI } from "@pitchou/types/API_Pitchou.ts";
+  import { AARRI_COLORS } from "@pitchou/ui/aarriColors.ts";
   import { AARRI_SERIES } from "./chart.ts";
 
   type Props = { indicators: IndicatorsAARRI };
@@ -14,7 +15,7 @@
     {
       label: "Base",
       value: indicators.nombreBaseUtilisateuricePotentielle,
-      color: "var(--artwork-minor-blue-ecume)",
+      color: AARRI_COLORS.base,
     },
   ]);
 </script>

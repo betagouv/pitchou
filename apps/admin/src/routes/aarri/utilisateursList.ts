@@ -21,15 +21,6 @@ export const NIVEAU_LABELS: Record<NiveauAARRI, string> = {
   impact: "Impact",
 };
 
-/** DSFR colour per level, matching the AARRI funnel chart on the stats page. */
-export const NIVEAU_COLOR_VAR: Record<NiveauAARRI, string> = {
-  base: "var(--text-mention-grey)",
-  acquis: "var(--artwork-minor-brown-caramel)",
-  actif: "var(--artwork-minor-green-menthe)",
-  retenu: "var(--artwork-minor-yellow-moutarde)",
-  impact: "var(--artwork-minor-red-marianne)",
-};
-
 /** Number of utilisateurs at each level. */
 export function countByNiveau(utilisateurs: UtilisateurAARRI[]): Record<NiveauAARRI, number> {
   const counts: Record<NiveauAARRI, number> = {
