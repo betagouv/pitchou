@@ -1,30 +1,31 @@
+import { AARRI_COLORS } from "@pitchou/ui/aarriColors.ts";
+
 export const AARRI_SERIES = [
   {
     key: "nombreUtilisateuriceAcquis",
     label: "Acquis",
-    color: "var(--artwork-minor-brown-caramel)",
+    color: AARRI_COLORS.acquis,
   },
-  { key: "nombreUtilisateuriceActif", label: "Activé", color: "var(--artwork-minor-green-menthe)" },
+  { key: "nombreUtilisateuriceActif", label: "Activé", color: AARRI_COLORS.actif },
   {
     key: "nombreUtilisateuriceProxyRetenu",
     label: "Proxy-rétention",
-    color: "var(--text-action-high-yellow-moutarde)",
+    color: AARRI_COLORS.proxyRetenu,
   },
   {
     key: "nombreUtilisateuriceRetenu",
     label: "Retenu",
-    color: "var(--artwork-minor-yellow-moutarde)",
+    color: AARRI_COLORS.retenu,
   },
   {
     key: "nombreUtilisateuriceProxyImpact",
     label: "Proxy-impact",
-    color:
-      "color-mix(in srgb, var(--text-action-high-pink-tuile) 60%, var(--artwork-minor-purple-glycine))",
+    color: AARRI_COLORS.proxyImpact,
   },
   {
     key: "nombreUtilisateuriceImpact",
     label: "Impact",
-    color: "var(--artwork-minor-red-marianne)",
+    color: AARRI_COLORS.impact,
   },
 ] as const;
 
