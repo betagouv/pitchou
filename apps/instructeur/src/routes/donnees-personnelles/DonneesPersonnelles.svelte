@@ -93,8 +93,17 @@
     <li>Envoyer une demande de complément</li>
   </ul>
   <p>
-    Pour chacune de ces activités, nous stockons l'instructrice qui a effectué l'action, le type
-    d'action, et la date à laquelle l'action a eu lieu (uniquement la date, pas l'heure).
+    Pour chacune de ces activités, Pitchou enregistre le compte, le type d’action, la date et
+    l’heure. Les événements de recherche de dossiers comprennent le texte saisi et les filtres
+    utilisés.
+  </p>
+  <p>
+    Pitchou conserve aussi un historique des requêtes à l’API. Il comprend la date et l’heure,
+    l’opération appelée, le code de réponse, la durée de traitement et, selon l’opération, les
+    identifiants du dossier, du groupe ou du fichier demandé. Quand Pitchou reconnaît le compte ou
+    le service appelant, il enregistre son identifiant et celui de la clé si elle est connue. Pour
+    les recherches de dossiers autorisées, il conserve aussi le texte de la recherche et les filtres
+    utilisés.
   </p>
 
   <h4>Traitement</h4>
@@ -112,6 +121,10 @@
     l'usage de la plateforme Pitchou. Ces données peuvent aussi être réutilsées pour contacter les instructrices
     afin de mieux comprendre leur utilisation de la plateforme.
   </p>
+  <p>
+    L’équipe Pitchou utilise l’historique des requêtes pour comprendre l’utilisation de l’API et
+    diagnostiquer les erreurs.
+  </p>
 
   <h4>Licéité</h4>
   <p>
@@ -128,7 +141,10 @@
     Les données liées à l'instruction sont conservées tout le long de l'instruction du dossier, puis
     le temps de la durée de dérogation, puis 5 ans après la clôture du dossier.
   </p>
-  <p>Les données d'activités sont supprimées 1 an après avoir été collectées.</p>
+  <p>
+    Chaque semaine, Pitchou supprime les événements d’activité et les requêtes à l’API qui datent de
+    plus de 50 semaines.
+  </p>
 
   <h2>Protection des données personnelles</h2>
   <p>

@@ -13,6 +13,8 @@ Front-end en Svelte
 Back-end en Node.js
 Base de données Postgres
 
+The [external API guide](documentation/external-api.md) covers the versioned contract and access for partner services.
+
 Le serveur récupère les données des dossiers via [l'API Démarche Numérique](https://doc.demarches-simplifiees.fr/api-graphql). Il en fait une sauvegarde régulière, parce que Démarches Simplfiées ne sauvegarde les données que temporairement (1 an pour le moment, nous allons demander 5 ans)
 
 ## En dév
@@ -325,21 +327,19 @@ En cas de compromission ou régulièrement, la capability-url peut être reset:
 
 #### Nettoyage des données d'évènements
 
-Les données de tracking nécessaires à AARRI sont stockées exclusivement dans la table `evenement_metrique`
+Les données de suivi nécessaires à AARRI sont stockées dans la table `evenement_metrique`.
+L’historique des requêtes à l’API est stocké dans `external_api_request`.
 
-Pour des raisons de minimisation des données, de protection des personnes et de conformité au RGPD, nous supprimons les données datant de plus d’un an.
+Le [nettoyage hebdomadaire](cron.json) supprime les lignes de ces deux tables qui datent de plus de 50 semaines.
 
-Nous avons un outil qui permet de faire ça.
-En production :
-`scalingo --app especes-protegees run "node outils/aarri/delete-evenements.js"`
+Depuis un environnement connecté à la base concernée, supprimer les événements et les requêtes attribués à un compte personnel avec la commande suivante.
 
-En dev :
-`node outils/aarri/delete-evenements.js`
+```sh
+pnpm --filter @pitchou/worker exec tsx aarri/delete-evenements.ts --email david@example.net
+```
 
-Pour nettoyer tous les évènements concernant une personne spécifique :
+Pour exécuter le nettoyage par ancienneté, indiquer le nombre de semaines à conserver.
 
-`node outils/aarri/delete-evenements.js --email david@example.net`
-
-Pour nettoyer tous les évènements plus vieux que x semaines
-
-`node outils/aarri/delete-evenements.js --conserver-dernières-semaines 20`
+```sh
+pnpm --filter @pitchou/worker exec tsx aarri/delete-evenements.ts --conserver-dernières-semaines 50
+```

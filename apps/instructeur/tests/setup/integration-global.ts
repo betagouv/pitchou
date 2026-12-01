@@ -84,6 +84,9 @@ function spawnKit(
       ORIGIN_INSTRUCTEUR: "https://runtime-instructeur.invalid",
       DATABASE_URL: databaseUrl(dbName),
       NODE_ENV: "production",
+      // These tests exercise credential quotas and audit behavior independently of server load.
+      EXTERNAL_API_REQUESTS_PER_SECOND: "1000",
+      EXTERNAL_API_REQUEST_BURST: "1000",
       PITCHOU_ADMIN_EMAILS: TEST_ADMIN_EMAIL,
       DEMARCHE_SIMPLIFIEE_API_TOKEN: "test",
       ...TEST_EMAIL_ENVIRONMENT,
