@@ -5,6 +5,10 @@ packages:
 ignoreScripts: true
 engineStrict: true
 minimumReleaseAge: 1440
+# Sentry's build tooling and rimraf still request glob 13, which resolves to minimatch 10.
+# Glob 14.0.6 fixes GHSA-qxr8-q827-836c and brings in patched minimatch for GHSA-g3hv-75wg-m249.
+overrides:
+  "glob@^13.0.0": "14.0.6"
 # Lifecycle build scripts stay disabled through ignoreScripts above.
 # The app has always run with these skipped; keep them off unless a need arises.
 allowBuilds:
