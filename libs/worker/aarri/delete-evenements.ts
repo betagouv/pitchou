@@ -6,6 +6,7 @@ import {
   deleteEvenementsBeforeDate,
   deleteEvenementsByEmail,
 } from "@pitchou/server/database/evenements_metriques.ts";
+import { deleteExternalApiRequestsBeforeDate } from "@pitchou/server/database/externalApi/requests.ts";
 import { subWeeks } from "date-fns";
 
 const { values: args } = parseArgs({
@@ -44,20 +45,20 @@ if (email && numberWeeksToKeep) {
   process.exit(1);
 }
 
-if (email) {
-  const numberDeleted = await deleteEvenementsByEmail(email);
-  console.log(numberDeleted, `évènements supprimés concernant l'utilisateur.rice`, email);
-}
+try {
+  if (email) {
+    const numberDeleted = await deleteEvenementsByEmail(email);
+    console.log(numberDeleted, `évènements supprimés concernant l'utilisateur.rice`, email);
+  }
 
-if (numberWeeksToKeep) {
-  const date = subWeeks(new Date(), numberWeeksToKeep);
-  const numberDeleted = await deleteEvenementsBeforeDate(date);
-  console.log(
-    numberDeleted,
-    `évènements qui dataient d'avant le`,
-    format(date, "d MMMM yyyy", { locale: fr }),
-    `supprimés`,
-  );
+  if (numberWeeksToKeep) {
+    const date = subWeeks(new Date(), numberWeeksToKeep);
+    const cutoff = format(date, "d MMMM yyyy", { locale: fr });
+    const numberDeleted = await deleteEvenementsBeforeDate(date);
+    console.log(numberDeleted, `évènements qui dataient d'avant le`, cutoff, `supprimés`);
+    const requestsDeleted = await deleteExternalApiRequestsBeforeDate(date);
+    console.log(requestsDeleted, "requêtes API antérieures au", cutoff, "supprimées");
+  }
+} finally {
+  await closeDatabaseConnection();
 }
-
-await closeDatabaseConnection();

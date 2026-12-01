@@ -109,6 +109,7 @@ export const handleExternalApi: Handle = async (input) => {
       status: response.status,
       durationMs,
       identity,
+      query: event.locals.externalApiQuery,
     });
   } catch {
     console.error(JSON.stringify({ event: "external_api_request_record_failed", requestId }));

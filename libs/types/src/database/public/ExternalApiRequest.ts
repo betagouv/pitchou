@@ -29,6 +29,8 @@ export default interface ExternalApiRequest {
   groupe_id: string | null;
 
   file_id: string | null;
+
+  query: unknown | null;
 }
 
 /** Represents the initializer for the table public.external_api_request */
@@ -56,6 +58,8 @@ export interface ExternalApiRequestInitializer {
   groupe_id?: string | null;
 
   file_id?: string | null;
+
+  query?: unknown | null;
 }
 
 /** Represents the mutator for the table public.external_api_request */
@@ -83,4 +87,6 @@ export interface ExternalApiRequestMutator {
   groupe_id?: string | null;
 
   file_id?: string | null;
+
+  query?: unknown | null;
 }

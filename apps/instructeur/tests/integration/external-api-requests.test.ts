@@ -1,4 +1,5 @@
 import { createApiKey } from "@pitchou/server/database/externalApi/keys.ts";
+import { deleteExternalApiRequestsBeforeDate } from "@pitchou/server/database/externalApi/requests.ts";
 import {
   accountReadScope,
   dossierReadScope,
@@ -74,6 +75,68 @@ test("records API endpoints with their methods, targets and authenticated caller
     key_id: personal.key.id,
   });
   expect(await db("external_api_request")).toHaveLength(3);
+});
+
+test("records the validated dossier list query for personal and service keys", async () => {
+  const [user] = await db("auth_user").insert({ email: "tester@example.test" }).returning("id");
+  const personal = await createApiKey(
+    { user_id: user.id },
+    { label: "Personal", scopes: [dossierReadScope], days: 7 },
+    db,
+  );
+  const clientId = "test-service";
+  await db("external_api_client").insert({ client_id: clientId, enabled: true });
+  const service = await createApiKey(
+    { client_id: clientId },
+    { label: "Service", scopes: [dossierReadScope], days: 7 },
+    db,
+  );
+  const q = "Projet Martin à Toulouse";
+  const filters = `after=12&limit=5&status=instruction&department=31&q=${encodeURIComponent(` ${q} `)}`;
+  const query = { after: 12, limit: 5, status: "instruction", department: "31", q };
+  await expectRequest(await request(`/dossiers?${filters}`, "GET", service.secret), 200, {
+    query,
+    client_id: clientId,
+  });
+  await expectRequest(
+    await request(`/dossiers?${filters}&followed=false`, "GET", personal.secret),
+    200,
+    { query: { ...query, followed: false }, user_id: user.id },
+  );
+  const unfiltered = await expectRequest(
+    await request("/dossiers", "GET", service.secret),
+    200,
+    {},
+  );
+  expect(unfiltered.query).toEqual({});
+
+  await expectRequest(await request(`/dossiers?${filters}`, "GET"), 401, { query: null });
+  for (const invalid of ["q=search&unknown=private", "q=search%00", "q=search&followed=true"]) {
+    await expectRequest(await request(`/dossiers?${invalid}`, "GET", service.secret), 400, {
+      query: null,
+    });
+  }
+});
+
+test("purges API requests before the retention cutoff", async () => {
+  const cutoff = new Date("2026-01-01T00:00:00Z");
+  const older = new Date(cutoff.getTime() - 1);
+  const recent = new Date(cutoff.getTime() + 1);
+  await db("external_api_request").insert(
+    [older, cutoff, recent].map((requested_at) => ({
+      request_id: db.raw("gen_random_uuid()"),
+      requested_at,
+      method: "GET",
+      status: 200,
+      duration_ms: 10,
+      query: { q: "Projet Martin" },
+    })),
+  );
+  expect(await deleteExternalApiRequestsBeforeDate(cutoff, db)).toBe(1);
+  expect(await db("external_api_request").orderBy("requested_at").pluck("requested_at")).toEqual([
+    cutoff,
+    recent,
+  ]);
 });
 
 test("records rejected requests and public docs without retaining untrusted inputs", async () => {

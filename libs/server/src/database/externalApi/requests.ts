@@ -5,6 +5,15 @@ import type {
 import type { ExternalApiIdentity } from "../externalApi.ts";
 import { directDatabaseConnection } from "../connection.ts";
 
+export type ExternalApiRequestQuery = {
+  after?: number;
+  limit?: number;
+  status?: string;
+  department?: string;
+  q?: string;
+  followed?: boolean;
+};
+
 export async function recordExternalApiRequest({
   requestId,
   requestedAt,
@@ -16,6 +25,7 @@ export async function recordExternalApiRequest({
   dossierId,
   groupeId,
   fileId,
+  query,
 }: {
   requestId: ExternalApiRequestRequestId;
   requestedAt: Date;
@@ -27,6 +37,7 @@ export async function recordExternalApiRequest({
   dossierId?: number;
   groupeId?: string;
   fileId?: string;
+  query?: ExternalApiRequestQuery;
 }) {
   await directDatabaseConnection<ExternalApiRequestInitializer>("external_api_request")
     .insert({
@@ -42,6 +53,11 @@ export async function recordExternalApiRequest({
       dossier_id: dossierId ?? null,
       groupe_id: groupeId ?? null,
       file_id: fileId ?? null,
+      query: query ?? null,
     })
     .timeout(3000, { cancel: true });
+}
+
+export function deleteExternalApiRequestsBeforeDate(date: Date, db = directDatabaseConnection) {
+  return db("external_api_request").where("requested_at", "<", date).delete();
 }
