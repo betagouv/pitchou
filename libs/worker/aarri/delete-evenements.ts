@@ -1,12 +1,15 @@
 import { parseArgs } from "node:util";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { closeDatabaseConnection } from "@pitchou/server/database.ts";
+import { closeDatabaseConnection, directDatabaseConnection } from "@pitchou/server/database.ts";
 import {
   deleteEvenementsBeforeDate,
   deleteEvenementsByEmail,
 } from "@pitchou/server/database/evenements_metriques.ts";
-import { deleteExternalApiRequestsBeforeDate } from "@pitchou/server/database/externalApi/requests.ts";
+import {
+  deleteExternalApiRequestsBeforeDate,
+  deleteExternalApiRequestsByUserEmail,
+} from "@pitchou/server/database/externalApi/requests.ts";
 import { subWeeks } from "date-fns";
 
 const { values: args } = parseArgs({
@@ -47,8 +50,16 @@ if (email && numberWeeksToKeep) {
 
 try {
   if (email) {
-    const numberDeleted = await deleteEvenementsByEmail(email);
-    console.log(numberDeleted, `évènements supprimés concernant l'utilisateur.rice`, email);
+    const { events, requests } = await directDatabaseConnection.transaction(
+      async (trx) => {
+        const events = await deleteEvenementsByEmail(email, trx);
+        const requests = await deleteExternalApiRequestsByUserEmail(email, trx);
+        return { events, requests };
+      },
+      { isolationLevel: "repeatable read" },
+    );
+    console.log(events, `évènements supprimés concernant l'utilisateur.rice`, email);
+    console.log(requests, "requêtes API supprimées pour le compte", email);
   }
 
   if (numberWeeksToKeep) {

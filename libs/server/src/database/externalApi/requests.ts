@@ -61,3 +61,8 @@ export async function recordExternalApiRequest({
 export function deleteExternalApiRequestsBeforeDate(date: Date, db = directDatabaseConnection) {
   return db("external_api_request").where("requested_at", "<", date).delete();
 }
+
+export function deleteExternalApiRequestsByUserEmail(email: string, db = directDatabaseConnection) {
+  const users = db("auth_user").where({ email }).select("id");
+  return db("external_api_request").whereIn("user_id", users).delete();
+}

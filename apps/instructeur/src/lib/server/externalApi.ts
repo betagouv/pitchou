@@ -13,7 +13,13 @@ import { externalApiRequestTarget } from "./externalApi/requestTarget.ts";
 import { apiNotFound, apiProblem, apiUnavailable } from "./externalApi/responses.ts";
 
 export function isExternalApiPath(path: string) {
-  return path === "/api/v1" || path.startsWith("/api/v1/");
+  const [root, namespace, version] = path.split("/", 3);
+  if (root !== "" || !namespace || !version) return false;
+  try {
+    return decodeURI(namespace) === "api" && decodeURI(version) === "v1";
+  } catch {
+    return false;
+  }
 }
 
 function unauthorized(invalid = false) {

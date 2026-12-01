@@ -56,6 +56,7 @@ export async function verifyExternalApiToken(token: string) {
       typeof clientId !== "string" ||
       !clientId ||
       clientId.length > 255 ||
+      clientId.includes("\u0000") ||
       sub !== clientId ||
       typeof jti !== "string" ||
       !jti ||

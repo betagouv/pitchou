@@ -158,6 +158,10 @@ test("records rejected requests and public docs without retaining untrusted inpu
     endpoint: null,
     key_id: key.id,
   });
+  const encoded = await fetch(`${INTEGRATION_BASE_URL}/%61pi/v1/unknown/foo/bar`, {
+    headers: { Authorization: `Bearer ${secret}` },
+  });
+  await expectRequest(encoded, 404, { endpoint: null, key_id: key.id });
   await expectRequest(await request("/account", "PUT", secret), 405, {
     endpoint: "/api/v1/account",
     method: "PUT",
@@ -175,5 +179,5 @@ test("records rejected requests and public docs without retaining untrusted inpu
     endpoint: "/api/v1/openapi.json",
     ...anon,
   });
-  expect(await db("external_api_request")).toHaveLength(7);
+  expect(await db("external_api_request")).toHaveLength(8);
 });

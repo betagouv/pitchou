@@ -121,6 +121,7 @@ test.each([
   ["another audience", { aud: "https://another-api.example" }, "at+jwt"],
   ["another issuer", { iss: "https://another-issuer.example" }, "at+jwt"],
   ["a human subject", { sub: "personne" }, "at+jwt"],
+  ["an invalid client ID", { sub: "client\u0000test", client_id: "client\u0000test" }, "at+jwt"],
   ["an ID token", {}, "JWT"],
   ["an expired token", { iat: 1, exp: 2 }, "at+jwt"],
 ])("rejects a signed token with %s", async (_case, claims, typ) => {

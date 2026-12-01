@@ -20,7 +20,9 @@ Open **Intégrations API** and add one service per partner integration. In **Hab
 
 Create a key for the service with the agreed scopes. Service key lifetimes are 7, 30, 90, 180, or 365 days. Existing keys keep their original expiration dates. Share the token through a private channel and give the partner the API URL. A service can have multiple keys during rotation. Revoking a key removes its access. Disabling the service blocks all its keys and other credentials. The integration owns its keys, and the administration audit log records administrative changes.
 
-On first deployment, the Instructeur app applies the API migration to the shared database. Scalingo deploys both apps automatically. **Intégrations API** temporarily returns `503` if the admin app starts before the migration finishes.
+On first deployment, the Instructeur app applies the API migrations to the shared database. Scalingo deploys both apps automatically. **Intégrations API** temporarily returns `503` if the admin app starts before the migrations finish.
+
+After the API migrations run, use a forward fix or retain all applied migration files in any build that reverts the app code. At startup, Instructeur runs Knex, which requires the files for the migrations recorded in the database. Rolling back the API schema removes its keys, grants, and request history.
 
 ## Scopes and resources
 
@@ -71,7 +73,11 @@ The row includes the account or service ID, the key ID when recognized, and vali
 
 For an authorized dossier list request, `query` records the supplied filters and pagination values after validation, including the trimmed `q` search text. The history omits raw query strings, credentials from headers, IP addresses, request headers and bodies, and response bodies. The same weekly job that removes old AARRI events deletes API request rows older than 50 weeks.
 
+The existing email-based activity cleanup also deletes API requests attributed to that personal account.
+
 Pitchou saves the row before sending the response. If the write fails, the API returns `503` and logs the request ID. Requests stopped by the proxy or framework before the API handler are outside this history. For downloads, the status and duration describe the prepared HTTP response.
+
+Database write volume follows all requests that reach the API handler. Credential quotas limit access to data, and requests that exceed the quota still create history rows.
 
 ## OAuth integrations
 
