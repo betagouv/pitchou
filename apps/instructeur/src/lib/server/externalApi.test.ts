@@ -3,6 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { admitExternalApiRequest } from "@pitchou/server/database/externalApi.ts";
 import { withExternalDossier } from "@pitchou/server/database/externalApi/access.ts";
+import { recordExternalApiRequest } from "@pitchou/server/database/externalApi/requests.ts";
 import { dossierReadScope as scope } from "@pitchou/types/externalApi.ts";
 import { GET } from "../../routes/api/v1/dossiers/[id]/+server.ts";
 import { handleExternalApi } from "./externalApi.ts";
@@ -14,6 +15,9 @@ vi.mock("@pitchou/server/database/externalApi.ts", () => ({
 const issuer = "https://oauth.pitchou.example";
 const audience = "https://api.pitchou.example";
 vi.mock("@pitchou/server/database/externalApi/access.ts", () => ({ withExternalDossier: vi.fn() }));
+vi.mock("@pitchou/server/database/externalApi/requests.ts", () => ({
+  recordExternalApiRequest: vi.fn(),
+}));
 const clientId = "partenaire-test";
 const { privateKey, publicKey } = await generateKeyPair("ES256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "test-key" };
@@ -79,6 +83,9 @@ test("ignores browser authentication and returns a Bearer challenge", async () =
   expect(response.headers.get("Location")).toBeNull();
   expect(response.headers.get("Content-Type")).toBe("application/problem+json");
   expect(admitExternalApiRequest).not.toHaveBeenCalled();
+  expect(recordExternalApiRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ status: 401, identity: undefined }),
+  );
 });
 
 test("rejects JWT credentials when OAuth is disabled", async () => {
@@ -164,4 +171,23 @@ test("returns retry guidance when the shared per-client quota is exhausted", asy
   expect(response.status).toBe(429);
   expect(response.headers.get("Retry-After")).toBe("60");
   expect(withExternalDossier).not.toHaveBeenCalled();
+  expect(recordExternalApiRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ status: 429, identity: { kind: "service", clientId } }),
+  );
+});
+
+test("withholds the response when its request record cannot be saved", async () => {
+  const recordFailure = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(withExternalDossier).mockResolvedValue({ id: 123 });
+  vi.mocked(recordExternalApiRequest).mockRejectedValueOnce(new Error("Database unavailable"));
+  const response = await callDossier(await signToken());
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ status: 503 });
+  const requestId = response.headers.get("X-Request-Id");
+  expect(recordExternalApiRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ requestId, status: 200 }),
+  );
+  expect(recordFailure).toHaveBeenCalledWith(
+    JSON.stringify({ event: "external_api_request_record_failed", requestId }),
+  );
 });

@@ -61,7 +61,15 @@ The dossier list and details return `status` and `status_changed_at`. When a dos
 - A missing or invalid token, or one belonging to a disabled account or service, receives `401`. A token without the required scope receives `403`.
 - Missing dossiers and dossiers outside the holder's grants both return `404`.
 - The limit is 60 requests per minute per personal key or service. Requests over the limit receive `429` and a `Retry-After` header.
-- Data and error responses include `Cache-Control: no-store` and `X-Request-Id`. The `external_api_request` log records the account or service and the key ID when available.
+- API responses include `Cache-Control: no-store` and `X-Request-Id`.
+
+## Request history
+
+PostgreSQL stores one row in `external_api_request` for each request handled by `/api/v1`, including public documentation, authentication failures, and rate-limited requests. `request_id` matches `X-Request-Id`. Each row records the HTTP method, endpoint template, status, start time, and time to prepare the response. The endpoint template distinguishes documented resources and replaces variable path segments with placeholders. A request without a matching route has a null endpoint.
+
+The row includes the account or service ID, the key ID when recognized, and valid dossier, group, and attachment IDs from the route. Public requests and unrecognized credentials have no caller IDs. The history omits tokens, query strings, IP addresses, request headers and bodies, and response bodies. It is separate from the application events used to calculate AARRI.
+
+Pitchou saves the row before sending the response. If the write fails, the API returns `503` and logs the request ID. Requests stopped by the proxy or framework before the API handler are outside this history. For downloads, the status and duration describe the prepared HTTP response.
 
 ## OAuth integrations
 

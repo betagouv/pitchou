@@ -116,10 +116,12 @@ export function usableApiKeys(db: Knex) {
     );
 }
 
-type AdmittedKey = Pick<KeyRow, "id" | "user_id" | "client_id" | "scopes">;
+type AdmittedKey = Pick<KeyRow, "id" | "scopes"> &
+  ({ user_id: UserId; client_id: null } | { user_id: null; client_id: string });
 
 export async function admitApiKey(secret: string, db: Knex = directDatabaseConnection) {
-  const key = usableApiKeys(db).where({ secret_hash: hashSecret(secret) });
+  const secretHash = hashSecret(secret);
+  const key = usableApiKeys(db).where({ secret_hash: secretHash });
   const window = "date_trunc('minute', statement_timestamp())";
   const [admitted] = await key
     .clone()
@@ -138,6 +140,15 @@ export async function admitApiKey(secret: string, db: Knex = directDatabaseConne
     .returning<AdmittedKey[]>(["id", "user_id", "client_id", "scopes"])
     .timeout(3000, { cancel: true });
   if (admitted) return { admission: "admitted", key: admitted } as const;
-  const usable = await key.first("id").timeout(3000, { cancel: true });
-  return { admission: usable ? "limited" : "disabled" } as const;
+  const known = await db("external_api_key as candidate")
+    .where({ secret_hash: secretHash })
+    .first<AdmittedKey & { usable: boolean }>(
+      "id",
+      "user_id",
+      "client_id",
+      "scopes",
+      db.raw("exists (?) as usable", [key.clone().select("id")]),
+    )
+    .timeout(3000, { cancel: true });
+  return { admission: known?.usable ? "limited" : "disabled", key: known } as const;
 }
