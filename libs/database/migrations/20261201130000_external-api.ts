@@ -27,6 +27,12 @@ export async function up(db: Knex) {
     );
     CREATE INDEX ON external_api_groupe_grant (groupe_instructeurs);
 
+    CREATE TABLE external_api_all_dossiers_grant (
+      client_id text NOT NULL REFERENCES external_api_client ON DELETE CASCADE,
+      scope text NOT NULL CHECK (scope IN ('dossiers:read', 'dossiers:read:internal')),
+      PRIMARY KEY (client_id, scope)
+    );
+
     CREATE TABLE external_api_key (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       secret_hash text NOT NULL UNIQUE CHECK (length(secret_hash) = 64),
@@ -45,11 +51,33 @@ export async function up(db: Knex) {
     );
     CREATE INDEX ON external_api_key (user_id);
     CREATE INDEX ON external_api_key (client_id);
+
+    -- Request history is independent of the lifetime of its keys and objects.
+    CREATE TABLE external_api_request (
+      request_id uuid PRIMARY KEY,
+      requested_at timestamptz NOT NULL,
+      method text NOT NULL,
+      endpoint text,
+      status smallint NOT NULL CHECK (status BETWEEN 100 AND 599),
+      duration_ms integer NOT NULL CHECK (duration_ms >= 0),
+      user_id integer,
+      client_id text,
+      key_id uuid,
+      dossier_id integer,
+      groupe_id uuid,
+      file_id uuid,
+      query jsonb,
+      CHECK (num_nonnulls(user_id, client_id) <= 1),
+      CHECK (key_id IS NULL OR num_nonnulls(user_id, client_id) = 1)
+    );
+    CREATE INDEX ON external_api_request (requested_at);
   `);
 }
 
 export async function down(db: Knex) {
+  await db.schema.dropTable("external_api_request");
   await db.schema.dropTable("external_api_key");
+  await db.schema.dropTable("external_api_all_dossiers_grant");
   await db.schema.dropTable("external_api_groupe_grant");
   await db.schema.dropTable("external_api_dossier_grant");
   await db.schema.dropTable("external_api_client");
