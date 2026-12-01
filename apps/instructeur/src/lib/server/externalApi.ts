@@ -9,6 +9,7 @@ import {
 import { admitApiKey, apiKeyPattern } from "@pitchou/server/database/externalApi/keys.ts";
 import { recordExternalApiRequest } from "@pitchou/server/database/externalApi/requests.ts";
 import { verifyExternalApiToken } from "./externalApi/authentication.ts";
+import { createExternalApiRateLimiter } from "./externalApi/rateLimit.ts";
 import { externalApiRequestTarget } from "./externalApi/requestTarget.ts";
 import { apiNotFound, apiProblem, apiUnavailable } from "./externalApi/responses.ts";
 
@@ -28,8 +29,8 @@ function unauthorized(invalid = false) {
   });
 }
 
-function limited() {
-  return apiProblem(429, "Trop de requêtes", { "Retry-After": "60" });
+function limited(retryAfter = "60") {
+  return apiProblem(429, "Trop de requêtes", { "Retry-After": retryAfter });
 }
 
 async function authenticateCredential(
@@ -85,63 +86,73 @@ async function resolveProtectedApi(
   return response;
 }
 
-export const handleExternalApi: Handle = async (input) => {
-  const { event, resolve } = input;
-  event.locals.user = null;
-  const requestId = randomUUID() as ExternalApiRequestRequestId;
-  const requestedAt = new Date();
-  const start = performance.now();
-  const method = event.request.method;
-  const isPublic = event.route.id === "/api/v1/docs" || event.route.id === "/api/v1/openapi.json";
-  let identity: ExternalApiIdentity | undefined;
-  let response: Response;
-  try {
-    response = isPublic
-      ? await resolve(event)
-      : await resolveProtectedApi(input, (known) => {
-          identity = known;
-        });
-  } catch {
-    response = apiUnavailable();
-  }
-  const durationMs = Math.round(performance.now() - start);
-  const target = externalApiRequestTarget(event);
-  try {
-    await recordExternalApiRequest({
-      requestId,
-      requestedAt,
-      method,
-      ...target,
-      status: response.status,
-      durationMs,
-      identity,
-      query: event.locals.externalApiQuery,
-    });
-  } catch {
-    console.error(JSON.stringify({ event: "external_api_request_record_failed", requestId }));
-    void response.body?.cancel().catch(() => {});
-    response = apiUnavailable();
-  }
-
+function apiResponse(response: Response, method: string, requestId: string) {
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Request-Id", requestId);
-  console.info(
-    JSON.stringify({
-      event: "external_api_request",
-      requestId,
-      clientId: identity?.kind === "service" ? identity.clientId : undefined,
-      userId: identity?.kind === "personal" ? identity.userId : undefined,
-      keyId: identity?.keyId,
-      method,
-      route: target.endpoint,
-      status: response.status,
-      durationMs,
-    }),
-  );
   return new Response(method === "HEAD" ? null : response.body, {
     status: response.status,
     headers,
   });
-};
+}
+
+export function createExternalApiHandler(admit: () => boolean): Handle {
+  return async (input) => {
+    const { event, resolve } = input;
+    event.locals.user = null;
+    const requestId = randomUUID() as ExternalApiRequestRequestId;
+    const method = event.request.method;
+    if (!admit()) return apiResponse(limited("1"), method, requestId);
+
+    const requestedAt = new Date();
+    const start = performance.now();
+    const isPublic = event.route.id === "/api/v1/docs" || event.route.id === "/api/v1/openapi.json";
+    let identity: ExternalApiIdentity | undefined;
+    let response: Response;
+    try {
+      response = isPublic
+        ? await resolve(event)
+        : await resolveProtectedApi(input, (known) => {
+            identity = known;
+          });
+    } catch {
+      response = apiUnavailable();
+    }
+    const durationMs = Math.round(performance.now() - start);
+    const target = externalApiRequestTarget(event);
+    try {
+      await recordExternalApiRequest({
+        requestId,
+        requestedAt,
+        method,
+        ...target,
+        status: response.status,
+        durationMs,
+        identity,
+        query: event.locals.externalApiQuery,
+      });
+    } catch {
+      console.error(JSON.stringify({ event: "external_api_request_record_failed", requestId }));
+      void response.body?.cancel().catch(() => {});
+      response = apiUnavailable();
+    }
+
+    console.info(
+      JSON.stringify({
+        event: "external_api_request",
+        requestId,
+        clientId: identity?.kind === "service" ? identity.clientId : undefined,
+        userId: identity?.kind === "personal" ? identity.userId : undefined,
+        keyId: identity?.keyId,
+        method,
+        route: target.endpoint,
+        status: response.status,
+        durationMs,
+      }),
+    );
+    return apiResponse(response, method, requestId);
+  };
+}
+
+export const handleExternalApi = createExternalApiHandler(createExternalApiRateLimiter());

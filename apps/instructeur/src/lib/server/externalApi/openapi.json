@@ -2498,7 +2498,7 @@
         }
       },
       "RateLimited": {
-        "description": "Request quota exceeded for this client",
+        "description": "API traffic limit or credential quota exceeded",
         "headers": {
           "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
           "Retry-After": { "schema": { "type": "integer" } }

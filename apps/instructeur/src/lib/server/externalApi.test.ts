@@ -6,7 +6,7 @@ import { withExternalDossier } from "@pitchou/server/database/externalApi/access
 import { recordExternalApiRequest } from "@pitchou/server/database/externalApi/requests.ts";
 import { dossierReadScope as scope } from "@pitchou/types/externalApi.ts";
 import { GET } from "../../routes/api/v1/dossiers/[id]/+server.ts";
-import { handleExternalApi } from "./externalApi.ts";
+import { createExternalApiHandler } from "./externalApi.ts";
 
 vi.mock("@pitchou/server/database/externalApi.ts", () => ({
   admitExternalApiRequest: vi.fn(),
@@ -21,6 +21,7 @@ vi.mock("@pitchou/server/database/externalApi/requests.ts", () => ({
 const clientId = "partenaire-test";
 const { privateKey, publicKey } = await generateKeyPair("ES256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "test-key" };
+const handleExternalApi = createExternalApiHandler(() => true);
 
 beforeEach(() => {
   vi.stubEnv("EXTERNAL_API_ISSUER", issuer);
