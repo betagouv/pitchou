@@ -155,7 +155,7 @@ test("checks dossier grants and revocation for each call with the same token", a
   );
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(response.headers.get("X-Request-Id")).toMatch(/^[\da-f-]{36}$/u);
+  expect(response.headers.get("X-Pitchou-Request-Id")).toMatch(/^[\da-f-]{36}$/u);
   expect(await response.json()).toEqual(dossier);
   expect(console.info).toHaveBeenCalledWith(
     expect.stringContaining('"clientId":"partenaire-test"'),
@@ -185,7 +185,7 @@ test("withholds the response when its request record cannot be saved", async () 
   const response = await callDossier(await signToken());
   expect(response.status).toBe(503);
   expect(await response.json()).toMatchObject({ status: 503 });
-  const requestId = response.headers.get("X-Request-Id");
+  const requestId = response.headers.get("X-Pitchou-Request-Id");
   expect(recordExternalApiRequest).toHaveBeenCalledWith(
     expect.objectContaining({ requestId, status: 200 }),
   );
