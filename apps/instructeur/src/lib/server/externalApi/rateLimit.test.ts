@@ -89,7 +89,7 @@ test("blocks requests before authentication, endpoint handling or audit writes",
   expect(blocked.status).toBe(429);
   expect(blocked.headers.get("Retry-After")).toBe("1");
   expect(blocked.headers.get("Cache-Control")).toBe("no-store");
-  expect(blocked.headers.get("X-Request-Id")).toMatch(/^[\da-f-]{36}$/u);
+  expect(blocked.headers.get("X-Pitchou-Request-Id")).toMatch(/^[\da-f-]{36}$/u);
   const docs = await call("/api/v1/openapi.json", "HEAD");
   expect(docs.status).toBe(429);
   expect(await docs.text()).toBe("");

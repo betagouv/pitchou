@@ -55,7 +55,7 @@
         "responses": {
           "200": {
             "description": "List accessible dossiers",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/DossiersPage" }
@@ -88,7 +88,7 @@
         "responses": {
           "200": {
             "description": "Get dossier details",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/Dossier" } }
             }
@@ -120,7 +120,7 @@
         "responses": {
           "200": {
             "description": "List expert opinions",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -157,7 +157,7 @@
         "responses": {
           "200": {
             "description": "List administrative decisions",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -194,7 +194,7 @@
         "responses": {
           "200": {
             "description": "List accessible attachments",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -231,7 +231,7 @@
         "responses": {
           "200": {
             "description": "List impacts on species",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -268,7 +268,7 @@
         "responses": {
           "200": {
             "description": "List phase events",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -305,7 +305,7 @@
         "responses": {
           "200": {
             "description": "List prescriptions",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -342,7 +342,7 @@
         "responses": {
           "200": {
             "description": "List inspections",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -379,7 +379,7 @@
         "responses": {
           "200": {
             "description": "List internal comments",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -416,7 +416,7 @@
         "responses": {
           "200": {
             "description": "Get internal history",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -453,7 +453,7 @@
         "responses": {
           "200": {
             "description": "List CNPN emails",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -490,7 +490,7 @@
         "responses": {
           "200": {
             "description": "List dossier followers",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -538,7 +538,7 @@
           "200": {
             "description": "List people who can follow a dossier",
             "headers": {
-              "X-Request-Id": {
+              "X-Pitchou-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
               }
             },
@@ -598,7 +598,7 @@
         "responses": {
           "200": {
             "description": "Download an attachment",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "*/*": {
                 "schema": { "type": "string", "format": "binary" }
@@ -624,7 +624,7 @@
         "responses": {
           "200": {
             "description": "Get the key holder's Pitchou account",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/Account" } }
             }
@@ -651,7 +651,7 @@
           "200": {
             "description": "List the holder's personal keys",
             "headers": {
-              "X-Request-Id": {
+              "X-Pitchou-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
               }
             },
@@ -691,7 +691,7 @@
         "responses": {
           "200": {
             "description": "List the holder's instructeur groups and their members",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -723,7 +723,7 @@
           "200": {
             "description": "Search for people to add to a group",
             "headers": {
-              "X-Request-Id": {
+              "X-Pitchou-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
               }
             },
@@ -747,7 +747,7 @@
           "403": {
             "description": "Insufficient token scope or the key holder does not belong to the active group",
             "headers": {
-              "X-Request-Id": {
+              "X-Pitchou-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
               },
               "WWW-Authenticate": {
@@ -801,7 +801,7 @@
         "responses": {
           "200": {
             "description": "List the holder's dossier notifications",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -828,7 +828,7 @@
         "responses": {
           "200": {
             "description": "Get the holder's notification preferences",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/NotificationPreferences" }
@@ -852,7 +852,7 @@
         "responses": {
           "200": {
             "description": "List the holder's recent searches",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": { "type": "array", "items": { "type": "string" } }
@@ -917,7 +917,7 @@
         "responses": {
           "200": {
             "description": "Search TAXREF",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/TaxrefPage" } }
             }
@@ -940,7 +940,7 @@
         "responses": {
           "200": {
             "description": "List TAXREF filters",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -1009,7 +1009,7 @@
         "responses": {
           "200": {
             "description": "Search BDC-Statuts",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/BdcStatutsPage" }
@@ -1034,7 +1034,7 @@
         "responses": {
           "200": {
             "description": "List BDC-Statuts status types",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -1064,7 +1064,7 @@
         "responses": {
           "200": {
             "description": "List protected species",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -1091,7 +1091,7 @@
         "responses": {
           "200": {
             "description": "Get the activity reference data",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/Activites" } }
             }
@@ -1113,7 +1113,7 @@
         "responses": {
           "200": {
             "description": "Get impact types, methods, and means of pursuit",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/EspeceImpactReferences" }
@@ -1137,7 +1137,7 @@
         "responses": {
           "200": {
             "description": "Get public statistics",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/Stats" } }
             }
@@ -1164,7 +1164,7 @@
           "200": {
             "description": "List published release notes",
             "headers": {
-              "X-Request-Id": {
+              "X-Pitchou-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
               }
             },
@@ -1209,7 +1209,7 @@
           "200": {
             "description": "Get the latest Démarches Numériques synchronization",
             "headers": {
-              "X-Request-Id": {
+              "X-Pitchou-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
               }
             },
@@ -1253,7 +1253,7 @@
         "responses": {
           "200": {
             "description": "Get public AARRI indicators",
-            "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+            "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -1281,7 +1281,7 @@
     },
     "headers": {
       "RequestId": {
-        "description": "Request ID for support",
+        "description": "Pitchou request ID to quote when contacting support",
         "schema": { "type": "string", "format": "uuid" }
       },
       "Authenticate": { "schema": { "type": "string" } }
@@ -2480,7 +2480,7 @@
       "Unauthorized": {
         "description": "Missing or invalid token, or disabled account or service",
         "headers": {
-          "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+          "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" },
           "WWW-Authenticate": { "$ref": "#/components/headers/Authenticate" }
         },
         "content": {
@@ -2490,7 +2490,7 @@
       "Forbidden": {
         "description": "Insufficient token scope",
         "headers": {
-          "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+          "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" },
           "WWW-Authenticate": { "$ref": "#/components/headers/Authenticate" }
         },
         "content": {
@@ -2500,7 +2500,7 @@
       "RateLimited": {
         "description": "API traffic limit or credential quota exceeded",
         "headers": {
-          "X-Request-Id": { "$ref": "#/components/headers/RequestId" },
+          "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" },
           "Retry-After": { "schema": { "type": "integer" } }
         },
         "content": {
@@ -2509,21 +2509,21 @@
       },
       "Unavailable": {
         "description": "Service temporarily unavailable",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+        "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
       },
       "InvalidParameters": {
         "description": "Invalid ID or filter",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+        "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
       },
       "ResourceNotFound": {
         "description": "Resource unavailable or outside the caller's access",
-        "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } },
+        "headers": { "X-Pitchou-Request-Id": { "$ref": "#/components/headers/RequestId" } },
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }

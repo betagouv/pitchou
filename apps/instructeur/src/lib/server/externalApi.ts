@@ -90,7 +90,7 @@ function apiResponse(response: Response, method: string, requestId: string) {
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("X-Request-Id", requestId);
+  headers.set("X-Pitchou-Request-Id", requestId);
   return new Response(method === "HEAD" ? null : response.body, {
     status: response.status,
     headers,

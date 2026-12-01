@@ -64,11 +64,11 @@ The dossier list and details return `status` and `status_changed_at`. When a dos
 - Missing dossiers and dossiers outside the holder's grants both return `404`.
 - By default each Instructeur web container refills its `/api/v1` request budget at 5 requests per second and can save up to 10 for bursts. Set `EXTERNAL_API_REQUESTS_PER_SECOND` and `EXTERNAL_API_REQUEST_BURST` to positive integers to adjust the cap. Excess requests receive `429` with `Retry-After: 1` before authentication or database access.
 - Each personal key or service can make 60 admitted requests per minute. Requests over this quota receive `429` with `Retry-After: 60`.
-- API responses include `Cache-Control: no-store` and `X-Request-Id`.
+- API responses include `Cache-Control: no-store` and `X-Pitchou-Request-Id`. Give Pitchou support this ID when asking about a request. Scalingo uses `X-Request-Id` for its router logs.
 
 ## Request history
 
-PostgreSQL stores one row in `external_api_request` for each request that passes the per-container cap, including public documentation, authentication failures, and requests that exceed the credential quota. `request_id` matches `X-Request-Id`. Each row records the HTTP method, endpoint template, status, start time, and time to prepare the response. The endpoint template distinguishes documented resources and replaces variable path segments with placeholders. A request without a matching route has a null endpoint.
+PostgreSQL stores one row in `external_api_request` for each request that passes the per-container cap, including public documentation, authentication failures, and requests that exceed the credential quota. `request_id` matches `X-Pitchou-Request-Id`. Each row records the HTTP method, endpoint template, status, start time, and time to prepare the response. The endpoint template distinguishes documented resources and replaces variable path segments with placeholders. A request without a matching route has a null endpoint.
 
 The row includes the account or service ID, the key ID when recognized, and valid dossier, group, and attachment IDs from the route. Public requests and unrecognized credentials have no caller IDs.
 

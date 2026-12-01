@@ -22,7 +22,8 @@ function request(path: string, method: string, credential?: string) {
 
 async function expectRequest(response: Response, status: number, fields: object) {
   expect(response.status).toBe(status);
-  const requestId = response.headers.get("X-Request-Id");
+  expect(response.headers.has("X-Request-Id")).toBe(false);
+  const requestId = response.headers.get("X-Pitchou-Request-Id");
   expect(requestId).toMatch(/^[\da-f-]{36}$/u);
   const record = await db("external_api_request").where({ request_id: requestId }).first();
   expect(record).toMatchObject({ ...fields, status, requested_at: expect.any(Date) });
