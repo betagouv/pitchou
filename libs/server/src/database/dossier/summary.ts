@@ -10,7 +10,7 @@ import type { UserId } from "@pitchou/types/permissions.ts";
 import { joinPorteurDeProjet, porteurDeProjetColumns, withPorteurDeProjet } from "./porteur.ts";
 import { getDossierActeurs } from "./acteurs.ts";
 import { joinDossierActivite } from "./fullColumns.ts";
-import { summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
+import { summaryActeurs, summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 import type EvenementPhaseDossier from "@pitchou/types/database/public/EvenementPhaseDossier.ts";
 import type { DossierSummary, FrontEndDecisionAdministrative } from "@pitchou/types/API_Pitchou.ts";
@@ -58,7 +58,7 @@ export async function getDossiersSummariesForUser(
       events.map((event) => [event.dossier, event]),
     );
     for (const dossier of dossiers) {
-      dossier.acteurs = acteurs.get(dossier.id) ?? [];
+      dossier.acteurs = summaryActeurs(acteurs.get(dossier.id) ?? []);
       const event = eventByDossier.get(dossier.id);
       dossier.phase = event?.phase ?? "Accompagnement amont";
       dossier.phase_start_date = event?.timestamp ?? dossier.depot_date;

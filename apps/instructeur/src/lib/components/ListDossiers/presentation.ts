@@ -1,7 +1,7 @@
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import { porteurDeProjetName } from "#lib/dossier/displayDossier.ts";
 
-export type Applicant = { role: "Porteur de projet" | "Bénéficiaire"; name: string };
+type Applicant = { role: "Porteur de projet" | "Bénéficiaire"; name: string };
 
 /**
  * Cards show the porteur de projet's name only; other dossier views still include the SIRET.

@@ -64,7 +64,7 @@ export function porteurDeProjetSearchTerms(porteur: DossierSummary["porteur_de_p
   return [];
 }
 
-/** What the searches match the acteurs on: the names of the déposants and mandataires. */
+/** What the searches match the acteurs on: the names of their summary involvements. */
 export function acteursSearchTerms(acteurs: DossierActeur[] | undefined): string[] {
   return (acteurs ?? [])
     .filter(({ involvements }) =>

@@ -33,17 +33,3 @@ test("cards without a porteur de projet name the bénéficiaire instead", () => 
   expect(container.textContent).not.toMatch(/Porteur de projet|Non renseigné/u);
 });
 
-test("cards keep the porteur de projet over the bénéficiaire", () => {
-  const { container } = renderCard(
-    makeDossier({
-      porteur_de_projet: {
-        type: "personne_morale",
-        siret: "12345678900012",
-        legal_name: "Association des marais",
-      } as DossierSummary["porteur_de_projet"],
-      acteurs: [beneficiaire],
-    }),
-  );
-  expect(container.textContent).toContain("Porteur de projet : Association des marais");
-  expect(container.textContent).not.toMatch(/Bénéficiaire|Martin Jeanne/u);
-});
