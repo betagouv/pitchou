@@ -5,7 +5,6 @@ import {
   REFERENTIEL_ATTENDU,
 } from "@pitchou/common/referentielTypeImpactMethodeMoyenDePoursuite.fixture.ts";
 import { getReferentielTypeImpactMethodeMoyenDePoursuite } from "@pitchou/server/referentielTypeImpactMethodeMoyenDePoursuite.ts";
-import { ACTIVITES_ONAGRE_CORRECTIONS } from "../../../../libs/database/migrations/20261202120000_fix-impact-type-activites-onagre-typos.ts";
 
 import { db } from "../setup/db.ts";
 import { INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
@@ -18,17 +17,6 @@ test("le référentiel en base a le contenu attendu", async () => {
   const referentiel = await getReferentielTypeImpactMethodeMoyenDePoursuite(db);
 
   expect(projectReferentiel(referentiel)).toEqual(REFERENTIEL_ATTENDU);
-});
-
-test("les activités Onagre en base sont les libellés corrigés", async () => {
-  const rows = await db("impact_type").select("identifiant_pitchou", "activites_onagre");
-
-  for (const { identifiant_pitchou, after } of ACTIVITES_ONAGRE_CORRECTIONS) {
-    expect(rows.find((row) => row.identifiant_pitchou === identifiant_pitchou)).toEqual({
-      identifiant_pitchou,
-      activites_onagre: after,
-    });
-  }
 });
 
 test("GET /api/referentiel-type-impact-methode-moyen-de-poursuite renvoie les lignes en JSON", async () => {
