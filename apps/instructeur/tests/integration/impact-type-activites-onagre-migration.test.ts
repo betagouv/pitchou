@@ -40,8 +40,12 @@ test("la correction des activités Onagre s'applique, s'annule et refuse une val
         ]),
       );
 
-    for (const name of names.filter((name) => name < migration))
-      await db.migrate.up({ ...config, name });
+    await db.migrate.latest({
+      migrationSource: {
+        ...config.migrationSource,
+        getMigrations: async () => names.filter((name) => name < migration),
+      },
+    });
     const untouched = await activites();
     expect(untouched).toMatchObject(expected("before"));
 

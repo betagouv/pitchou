@@ -7,10 +7,11 @@ import type { Knex } from "knex";
  * activities on these labels, so each label must be the exact Onagre one.
  *
  * Splitting P-70-1 keeps only its détention activities: the purchase and transport labels merged
- * into it already belong to P-70-3 and P-70-2, and keeping them would make them ambiguous.
+ * into it already belong to P-70-3 and P-70-2.
  *
  * Each update checks the stored value first, so that a value changed since the seed is never
- * silently overwritten.
+ * silently overwritten: knex runs the migration in a transaction, so a mismatch rolls back every
+ * update.
  */
 
 type Correction = {
