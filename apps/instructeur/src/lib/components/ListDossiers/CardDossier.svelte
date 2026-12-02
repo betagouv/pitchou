@@ -8,7 +8,7 @@
   import DossierNotificationBadges from "#lib/components/DossierNotificationBadges.svelte";
   import { store } from "#lib/state/store.svelte.ts";
   import { dossierIsFollowed } from "./filtering.ts";
-  import { applicantName } from "./presentation.ts";
+  import { applicant } from "./presentation.ts";
   import PhaseProgress from "./PhaseProgress.svelte";
   import { PROJECT_GRID, TILE_GRID } from "./rowLayout.ts";
 
@@ -37,7 +37,7 @@
   const canEdit = $derived(dossier.access === "complet" && !readOnly);
   const unread = $derived(!readOnly && notificationViewed === false);
   const followed = $derived(dossierIsFollowed(dossier.id, store.followRelations));
-  const porteurDeProjet = $derived(applicantName(dossier));
+  const dossierApplicant = $derived(applicant(dossier));
   const localisation = $derived(formatLocalisation(dossier) || "(non renseignée)");
 </script>
 
@@ -94,10 +94,10 @@
   <div class="min-w-0">
     <p
       class="dossier-text fr-mb-0 truncate {unread ? 'font-bold' : 'font-normal'}"
-      title={porteurDeProjet}
+      title={dossierApplicant.name}
     >
-      <span class="fr-sr-only">Porteur de projet&nbsp;:</span>
-      {porteurDeProjet}
+      <span class="fr-sr-only">{dossierApplicant.role}&nbsp;:</span>
+      {dossierApplicant.name}
     </p>
     <p
       class="dossier-text fr-mb-0 flex min-w-0 items-center gap-1 text-[color:var(--text-mention-grey)]"
