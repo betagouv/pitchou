@@ -74,7 +74,7 @@ export async function savePorteursDeProjet(
           .insert({ personne_physique: personnePhysiqueId })
           .returning("id");
       }
-    } else if (porteur?.type === "personne_morale") {
+    } else if (porteur?.type === "entreprise") {
       porteurId = await porteurDeProjetIdForSiret(porteur.siret, databaseConnection);
     }
 

@@ -82,7 +82,7 @@ test("a personne morale porteur shows its entreprise in the porteur block, witho
     dossier: {
       ...dossier,
       porteur_de_projet: {
-        type: "personne_morale",
+        type: "entreprise",
         siret: "12345678900001",
         legal_name: "Société test",
         address: "2 rue du Parc",
@@ -125,6 +125,6 @@ test("the porteur block lists every column of its personne physique or entrepris
   for (const label of [...Object.values(identityPropertyLabels), "Adresse"])
     expect(physique).toContain(label);
 
-  const morale = labels({ type: "personne_morale", siret: "12345678900001" });
+  const morale = labels({ type: "entreprise", siret: "12345678900001" });
   for (const label of Object.values(companyPropertyLabels)) expect(morale).toContain(label);
 });

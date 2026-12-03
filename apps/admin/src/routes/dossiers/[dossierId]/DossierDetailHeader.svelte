@@ -26,7 +26,7 @@
     {#if detail.groupes.length}Groupes instructeurs : {detail.groupes.map((g) => g.name).join(", ")} ·{/if}
     Porteur de projet :
     {porteurDeProjetName(detail.porteur_de_projet) ??
-      (detail.porteur_de_projet?.type === "personne_morale"
+      (detail.porteur_de_projet?.type === "entreprise"
         ? `SIRET ${detail.porteur_de_projet.siret}`
         : "Non renseigné")}
   </p>

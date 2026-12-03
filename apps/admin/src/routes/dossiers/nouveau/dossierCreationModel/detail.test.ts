@@ -100,7 +100,7 @@ describe("dossier creation detail", () => {
       depot_date: "2026-08-03",
     });
     source.porteur_de_projet = {
-      type: "personne_morale",
+      type: "entreprise",
       siret: "12345678901234",
       siren: "123456789",
       legal_name: "Entreprise actuelle",

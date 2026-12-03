@@ -68,7 +68,7 @@ test("a native dossier can switch to a legal demandeur without changing shared c
 
   const detail = await getDossierDetailForAdmin(id, db);
   expect(detail.porteur_de_projet).toMatchObject({
-    type: "personne_morale",
+    type: "entreprise",
     legal_name: "Nom officiel",
   });
   expect(detail.acteurs).toEqual([

@@ -18,7 +18,7 @@ test("the share capital is shown in euros", () => {
 
 test("a personne morale porteur lists every entreprise column once, with its change key", () => {
   const groups = porteurDeProjetGroups({
-    type: "personne_morale",
+    type: "entreprise",
     siret: "43229623400029",
     admin_status: "Ferme",
   } as PorteurDeProjet);

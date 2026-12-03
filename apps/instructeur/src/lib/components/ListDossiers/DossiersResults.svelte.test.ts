@@ -37,7 +37,7 @@ test.each([1440, 1024, 390])("list geometry and typography at %ipx", async (widt
   const dossier = makeDossier({
     name: "Restauration des marais et protection des espaces naturels".repeat(4),
     porteur_de_projet: {
-      type: "personne_morale",
+      type: "entreprise",
       siret: "12345678900012",
       legal_name: porteurName,
     } as DossierSummary["porteur_de_projet"],

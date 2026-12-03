@@ -13,7 +13,7 @@ afterEach(cleanup);
 const dossier = makeDossier({
   name: "Restauration des marais",
   porteur_de_projet: {
-    type: "personne_morale",
+    type: "entreprise",
     siret: "12345678900012",
     legal_name: "Association des marais",
   } as DossierSummary["porteur_de_projet"],

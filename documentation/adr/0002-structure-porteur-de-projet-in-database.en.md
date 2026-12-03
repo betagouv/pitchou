@@ -42,7 +42,7 @@ Démarche Numérique dossiers without a porteur section, those declaring a perso
 
 The `{demandeur}` document tag becomes `{porteur_de_projet}`. The former one remains available for existing templates.
 
-When read, the porteur is a union type told apart by `type` (`personne_physique` or `personne_morale`). When written, `PorteurDeProjetInitializer` only carries the SIRET of a personne morale.
+When read, the porteur is a union type told apart by `type` (`personne_physique` or `entreprise`, first named `personne_morale`). The `entreprise` type covers any personne morale identified by its SIRET, including an association or a local authority. When written, `PorteurDeProjetInitializer` only carries the SIRET of an entreprise.
 
 The admin requires a porteur when creating a dossier, as when editing it.
 

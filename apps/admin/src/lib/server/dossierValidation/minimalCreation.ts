@@ -33,7 +33,7 @@ export function parseMinimalCreationRelations(
     };
   }
 
-  if (porteur.type === "personne_morale") {
+  if (porteur.type === "entreprise") {
     rejectUnknownProperties(porteur, new Set(["type", "siret"]));
     const siret = trimmed(porteur.siret).replaceAll(" ", "");
     if (!/^\d{14}$/u.test(siret)) {

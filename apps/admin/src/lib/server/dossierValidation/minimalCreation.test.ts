@@ -22,7 +22,7 @@ describe("parseMinimalCreationRelations", () => {
 
   test("builds the relations of a personne morale porteur, without identity", () => {
     expect(
-      parseMinimalCreationRelations(body({ type: "personne_morale", siret: "432 296 234 00029" })),
+      parseMinimalCreationRelations(body({ type: "entreprise", siret: "432 296 234 00029" })),
     ).toMatchObject({
       demandeur_type: "personne_morale",
       demandeur_personne_morale: { siret: "43229623400029", legal_name: null },
@@ -35,8 +35,8 @@ describe("parseMinimalCreationRelations", () => {
       undefined,
       { type: "autre" },
       { type: "personne_physique", last_name: "Martin", first_names: "" },
-      { type: "personne_morale", siret: "1234" },
-      { type: "personne_morale", siret: "43229623400029", legal_name: "EDF" },
+      { type: "entreprise", siret: "1234" },
+      { type: "entreprise", siret: "43229623400029", legal_name: "EDF" },
     ])
       expect(() => parseMinimalCreationRelations(body(porteur))).toThrow();
   });

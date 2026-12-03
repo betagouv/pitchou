@@ -43,7 +43,7 @@ test("a legal dossier creation only stores its representative identity", async (
   );
 
   const detail = await getDossierDetailForAdmin(id, db);
-  expect(detail.porteur_de_projet).toMatchObject({ type: "personne_morale", legal_name: null });
+  expect(detail.porteur_de_projet).toMatchObject({ type: "entreprise", legal_name: null });
   expect(detail.acteurs).toEqual([
     expect.objectContaining({ involvements: ["personne_contact"], email: "lou@example.org" }),
   ]);
@@ -129,7 +129,7 @@ test("a dossier created with only the SIRET of its porteur has a personne morale
   );
   const detail = await getDossierDetailForAdmin(id, db);
   expect(detail.porteur_de_projet).toMatchObject({
-    type: "personne_morale",
+    type: "entreprise",
     siret: "43229623400029",
   });
   expect(detail.acteurs).toEqual([]);

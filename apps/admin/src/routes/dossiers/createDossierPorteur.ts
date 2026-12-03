@@ -2,7 +2,7 @@ import type { AdminDossierMinimalCreationPayload } from "#lib/actions/adminDossi
 import { legalSiretError } from "./nouveau/dossierCreationModel.ts";
 
 export type PorteurForm = {
-  type: "" | "personne_physique" | "personne_morale";
+  type: "" | "personne_physique" | "entreprise";
   lastName: string;
   firstNames: string;
   siret: string;
@@ -29,7 +29,7 @@ export function porteurFormErrors(form: PorteurForm): Partial<Record<PorteurFiel
   if (!form.type) {
     return { type: "Indiquez si le porteur de projet est une personne physique ou morale." };
   }
-  if (form.type === "personne_morale") {
+  if (form.type === "entreprise") {
     const siret = legalSiretError(form.siret);
     return siret ? { siret } : {};
   }
@@ -42,8 +42,8 @@ export function porteurFormErrors(form: PorteurForm): Partial<Record<PorteurFiel
 export function porteurPayload(
   form: PorteurForm,
 ): AdminDossierMinimalCreationPayload["porteur_de_projet"] {
-  return form.type === "personne_morale"
-    ? { type: "personne_morale", siret: form.siret.replaceAll(" ", "") }
+  return form.type === "entreprise"
+    ? { type: "entreprise", siret: form.siret.replaceAll(" ", "") }
     : {
         type: "personne_physique",
         last_name: form.lastName.trim(),

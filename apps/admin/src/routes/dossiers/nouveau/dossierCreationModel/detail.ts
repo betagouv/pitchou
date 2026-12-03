@@ -26,7 +26,7 @@ function hydrateDemandeur(model: DossierCreationModel, detail: AdminDossierDetai
   const demandeurIdentity = demandeurActeur(detail);
   const personneContact = acteurOf(detail, "personne_contact") ?? demandeurIdentity;
   const porteur = detail.porteur_de_projet;
-  if (porteur?.type === "personne_morale") {
+  if (porteur?.type === "entreprise") {
     model.demandeurType = "personne_morale";
     model.legalSiret = porteur.siret;
     model.personneContactLastName = personneContact?.last_name ?? "";

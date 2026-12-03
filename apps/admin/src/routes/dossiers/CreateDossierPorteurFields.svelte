@@ -41,7 +41,7 @@
   aria-describedby={errors.type ? errorId("type") : undefined}
 >
   <legend class="fr-fieldset__legend font-normal">Le porteur de projet est... *</legend>
-  {#each [["personne_physique", "une personne physique"], ["personne_morale", "une personne morale"]] as [value, label] (value)}
+  {#each [["personne_physique", "une personne physique"], ["entreprise", "une personne morale"]] as [value, label] (value)}
     <div class="fr-fieldset__element">
       <div class="fr-radio-group">
         <input
@@ -67,7 +67,7 @@
 {#if form.type === "personne_physique"}
   {@render textInput("lastName", "Nom")}
   {@render textInput("firstNames", "Prénom")}
-{:else if form.type === "personne_morale"}
+{:else if form.type === "entreprise"}
   {@render textInput(
     "siret",
     "Numéro de SIRET",

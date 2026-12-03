@@ -112,7 +112,7 @@ function personnePhysiqueGroups(personne: PorteurDeProjetPersonnePhysique): Port
 
 /** Every column of the porteur de projet, grouped and formatted for display. */
 export function porteurDeProjetGroups(porteur: PorteurDeProjet): PorteurGroup[] {
-  return porteur.type === "personne_morale"
+  return porteur.type === "entreprise"
     ? personneMoraleGroups(porteur)
     : personnePhysiqueGroups(porteur);
 }

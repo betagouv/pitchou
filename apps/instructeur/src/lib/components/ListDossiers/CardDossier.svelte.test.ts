@@ -22,7 +22,7 @@ const dossier = makeDossier({
   source: "demarche_numerique",
   demarche_numerique_number: "987654",
   porteur_de_projet: {
-    type: "personne_morale",
+    type: "entreprise",
     siret: "12345678900012",
     legal_name: "Association des marais",
   } as DossierSummary["porteur_de_projet"],

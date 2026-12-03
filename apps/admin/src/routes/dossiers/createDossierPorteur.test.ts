@@ -14,7 +14,7 @@ describe("porteurFormErrors", () => {
   });
 
   test("requires a 14 digits SIRET for a personne morale", () => {
-    const form = { ...emptyPorteurForm(), type: "personne_morale" as const };
+    const form = { ...emptyPorteurForm(), type: "entreprise" as const };
     expect(porteurFormErrors(form).siret).toBe("Renseignez le numéro de SIRET.");
     expect(porteurFormErrors({ ...form, siret: "1234" }).siret).toBe(
       "Le numéro de SIRET doit contenir 14 chiffres.",
@@ -25,12 +25,12 @@ describe("porteurFormErrors", () => {
 
 test("the payload only carries the fields of the chosen type", () => {
   const form = {
-    type: "personne_morale" as const,
+    type: "entreprise" as const,
     lastName: "x",
     firstNames: "y",
     siret: "432 296 234 00029",
   };
-  expect(porteurPayload(form)).toEqual({ type: "personne_morale", siret: "43229623400029" });
+  expect(porteurPayload(form)).toEqual({ type: "entreprise", siret: "43229623400029" });
   expect(porteurPayload({ ...form, type: "personne_physique", lastName: " Martin " })).toEqual({
     type: "personne_physique",
     last_name: "Martin",

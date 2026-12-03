@@ -42,7 +42,7 @@ Les dossiers Démarche Numérique sans section porteur, ceux qui déclarent une 
 
 La balise de document `{demandeur}` devient `{porteur_de_projet}`. L'ancienne reste disponible pour les modèles existants.
 
-En lecture, le porteur est un type union distingué par `type` (`personne_physique` ou `personne_morale`). En écriture, `PorteurDeProjetInitializer` ne porte que le SIRET d'une personne morale.
+En lecture, le porteur est un type union distingué par `type` (`personne_physique` ou `entreprise`, d'abord nommé `personne_morale`). Le type `entreprise` désigne toute personne morale identifiée par son SIRET, y compris une association ou une collectivité. En écriture, `PorteurDeProjetInitializer` ne porte que le SIRET d'une entreprise.
 
 L'admin exige un porteur à la création d'un dossier, comme à son édition.
 

@@ -7,7 +7,7 @@ import type { DossierActeur } from "@pitchou/types/dossierActeur.ts";
 
 const morale = (legal_name: string | null) =>
   makeDossier({
-    porteur_de_projet: { type: "personne_morale", siret: "12345678900012", legal_name },
+    porteur_de_projet: { type: "entreprise", siret: "12345678900012", legal_name },
   } as Partial<DossierSummary>);
 const physique = (last_name: string | null, first_names: string | null) =>
   makeDossier({
