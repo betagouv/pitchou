@@ -29,7 +29,7 @@ const beneficiaire = {
 test("cards without a porteur de projet name the bénéficiaire instead", () => {
   const { container } = renderCard(makeDossier({ acteurs: [beneficiaire] }));
   expect(screen.getByText("Martin Jeanne").getAttribute("title")).toBe("Martin Jeanne");
-  expect(container.textContent).toContain("Bénéficiaire : Martin Jeanne");
+  // The screen-reader label ends with a non-breaking space before the colon.
+  expect(container.textContent).toMatch(/Bénéficiaire\s*:\s*Martin Jeanne/u);
   expect(container.textContent).not.toMatch(/Porteur de projet|Non renseigné/u);
 });
-
