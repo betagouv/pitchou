@@ -26,6 +26,7 @@ test("the dossiers read by the instructeurs carry their acteurs, one per personn
           { involvements: ["beneficiaire_demarche_numerique"], porteur: true },
           { involvements: ["mandataire", "deposant"], personne: personne("Dupont") },
           { involvements: ["personne_contact"], personne: personne("Leroy", "0612345678") },
+          { involvements: ["beneficiaire"], personne: personne("Bernard", "0698765432") },
         ],
       ],
     ]),
@@ -45,6 +46,7 @@ test("the dossiers read by the instructeurs carry their acteurs, one per personn
     },
     { involvements: ["mandataire", "deposant"], ...personne("Dupont") },
     { involvements: ["personne_contact"], ...personne("Leroy", "0612345678") },
+    { involvements: ["beneficiaire"], ...personne("Bernard", "0698765432") },
   ]);
 
   const summary = (await getDossiersSummariesForUser(userId, db)).find(
@@ -52,6 +54,7 @@ test("the dossiers read by the instructeurs carry their acteurs, one per personn
   );
   expect(summary?.acteurs).toEqual([
     { involvements: ["mandataire", "deposant"], ...personne("Dupont") },
+    { involvements: ["beneficiaire"], ...personne("Bernard") },
   ]);
 });
 
