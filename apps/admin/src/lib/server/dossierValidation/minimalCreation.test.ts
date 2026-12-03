@@ -37,6 +37,7 @@ describe("parseMinimalCreationRelations", () => {
       { type: "personne_physique", last_name: "Martin", first_names: "" },
       { type: "entreprise", siret: "1234" },
       { type: "entreprise", siret: "43229623400029", legal_name: "EDF" },
+      { type: "personne_morale", siret: "43229623400029" },
     ])
       expect(() => parseMinimalCreationRelations(body(porteur))).toThrow();
   });
