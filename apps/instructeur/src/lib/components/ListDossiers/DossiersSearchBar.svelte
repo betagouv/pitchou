@@ -52,6 +52,7 @@
       name="texte-de-recherche"
       placeholder="Rechercher"
       type="search"
+      autocomplete="off"
       onfocus={() => (suggestionsOpen = true)}
       oninput={(e) => onSearch(e.currentTarget.value)}
     />

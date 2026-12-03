@@ -46,8 +46,10 @@ test.each([false, true])("desktop search and all controls share one row, all=%s"
   container.className = "pitchou-container";
   await document.fonts.ready;
   const search = getByRole("search").getBoundingClientRect();
+  const searchbox = getByRole("searchbox", { name: "Rechercher un dossier" });
   expect(search.height).toBe(32);
-  expect(getByRole("searchbox").getBoundingClientRect().height).toBe(32);
+  expect(searchbox.getAttribute("autocomplete")).toBe("off");
+  expect(searchbox.getBoundingClientRect().height).toBe(32);
   const controls = container.querySelector(".dossiers-toolbar-controls")!;
   for (const button of controls.querySelectorAll("button")) {
     const box = button.getBoundingClientRect();
