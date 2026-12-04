@@ -30,6 +30,29 @@ describe("filterDossiers — date range", () => {
     expect(result.map((d) => d.id)).toEqual([2, 3]);
   });
 
+  test("filters Onagre dossiers on their DDEP deposit date", () => {
+    const dossiers = [
+      makeDossier({
+        id: dossierId(1),
+        source: "onagre",
+        depot_date: new Date("2024-01-15T12:00:00"),
+        ddep_depot_date: new Date("2024-02-10T12:00:00"),
+      }),
+      makeDossier({
+        id: dossierId(2),
+        source: "onagre",
+        depot_date: new Date("2024-02-10T12:00:00"),
+        ddep_depot_date: null,
+      }),
+    ];
+    const result = filterDossiers(
+      dossiers,
+      makeQuery({ dateField: "deposit", dateStart: "2024-02-01", dateEnd: "2024-02-28" }),
+      makeContext(),
+    );
+    expect(result.map((d) => d.id)).toEqual([1]);
+  });
+
   test("filters on the phase start date when that field is chosen", () => {
     const dossiers = [
       makeDossier({ id: dossierId(1), phase_start_date: new Date("2024-06-15T12:00:00") }),

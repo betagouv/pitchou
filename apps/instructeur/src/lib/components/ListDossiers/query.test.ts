@@ -13,6 +13,7 @@ describe("parseDossiersQuery", () => {
     const query = parseDossiersQuery(new URLSearchParams());
 
     expect(query).toMatchObject({
+      source: [],
       text: "",
       phase: [],
       activite: [],
@@ -91,6 +92,13 @@ describe("parseDossiersQuery", () => {
     expect(query.page).toBe(1);
   });
 
+  test("keeps only known sources, once each, whatever the URL order", () => {
+    const params = new URLSearchParams(
+      "source=onagre&source=gunenv&source=demarche_numerique&source=onagre",
+    );
+    expect(parseDossiersQuery(params).source).toEqual(["demarche_numerique", "onagre"]);
+  });
+
   test.each(["", "0", "-10", "12", "25.5", "1000", "all", "NaN"])(
     "falls back to 10 dossiers for invalid page size %s",
     (pageSize) => {
@@ -126,6 +134,7 @@ describe("buildDossiersSearchParams", () => {
 
   test("round-trips every filter through the URL", () => {
     const query = makeQuery({
+      source: ["demarche_numerique", "onagre"],
       text: "photovoltaïque",
       phase: ["Instruction", "Contrôle"],
       activite: ["carrieres"],

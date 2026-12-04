@@ -30,6 +30,26 @@ describe("compareDossiers", () => {
     expect(sortIds(dossiers, "depositDate", "asc")).toEqual([1, 3, 2]);
   });
 
+  test("sorts Onagre dossiers by DDEP deposit date, those without one last", () => {
+    const dossiers = [
+      makeDossier({ id: dossierId(1), depot_date: new Date("2024-02-01") }),
+      makeDossier({
+        id: dossierId(2),
+        source: "onagre",
+        depot_date: new Date("2024-01-01"),
+        ddep_depot_date: new Date("2024-03-01"),
+      }),
+      makeDossier({
+        id: dossierId(3),
+        source: "onagre",
+        depot_date: new Date("2024-05-01"),
+        ddep_depot_date: null,
+      }),
+    ];
+    expect(sortIds(dossiers, "depositDate", "desc")).toEqual([2, 1, 3]);
+    expect(sortIds(dossiers, "depositDate", "asc")).toEqual([1, 2, 3]);
+  });
+
   test("sorts by last modification date, placing unknown dates last in both directions", () => {
     const dossiers = [
       makeDossier({ id: dossierId(1) }),

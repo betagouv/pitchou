@@ -1,6 +1,7 @@
 import { expect, test, describe } from "vitest";
 
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
+import type { FilterableDossierSource } from "@pitchou/types/dossierSource.ts";
 import { filterDossiers, toggleQuickFilter, WITHOUT_INSTRUCTEUR } from "./listModel.ts";
 import { dossierId, makeQuery, makeDossier, makeContext } from "./testHelpers.ts";
 
@@ -19,6 +20,19 @@ test.each([
 });
 
 describe("filterDossiers", () => {
+  test("keeps dossiers from any of the selected sources", () => {
+    const dossiers = [
+      makeDossier({ id: dossierId(1), source: "demarche_numerique" }),
+      makeDossier({ id: dossierId(2), source: "onagre" }),
+      makeDossier({ id: dossierId(3), source: "gunenv" }),
+    ];
+    const ids = (source: FilterableDossierSource[]) =>
+      filterDossiers(dossiers, makeQuery({ source }), makeContext()).map((d) => d.id);
+    expect(ids(["onagre"])).toEqual([2]);
+    expect(ids(["demarche_numerique", "onagre"])).toEqual([1, 2]);
+    expect(ids([])).toEqual([1, 2, 3]);
+  });
+
   test("keeps only the chosen phase", () => {
     const dossiers = [
       makeDossier({ id: dossierId(1), phase: "Instruction" }),

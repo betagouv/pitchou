@@ -5,6 +5,7 @@ import { navigateDossiers } from "./navigation.ts";
 const unsavedQueries = new Map<string, string>();
 
 const QUERY_PARAMS = [
+  "source",
   "q",
   "phase",
   "activite",
@@ -53,7 +54,7 @@ export function rememberDossiersQuery(
   getEmail: () => string,
   route: { url: { href: string } },
   goto: (url: string | URL, options: { replace: boolean; reset: boolean }) => unknown,
-): (next: DossiersQuery) => unknown {
+): (next: DossiersQuery, replace?: boolean) => unknown {
   $effect(() => {
     const email = getEmail();
     const url = new URL(route.url.href);
@@ -76,9 +77,9 @@ export function rememberDossiersQuery(
     }
   });
 
-  return (next) => {
+  return (next, replace) => {
     const url = new URL(route.url.href);
     saveDossiersQuery(getEmail(), url.pathname, next);
-    return navigateDossiers(goto, url.pathname, next);
+    return navigateDossiers(goto, url.pathname, next, replace);
   };
 }

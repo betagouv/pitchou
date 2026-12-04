@@ -1,3 +1,4 @@
+import { saveAccessForm } from "../helpers/saveAccess.ts";
 import { changeAssignments, changeDossierAccess } from "@pitchou/server/dossierRouting.ts";
 import { createDossier, createInstructeurWithCapToGroup } from "../factories/index.ts";
 import { expect, test } from "../fixtures/playwright.ts";
@@ -9,6 +10,8 @@ test("routing saves refresh assignments and effective access without losing doss
   db,
   loginAs,
 }) => {
+  // Several persisted routing changes and page refreshes share this scenario.
+  test.setTimeout(60_000);
   const administrator = await createInstructeurWithCapToGroup(db);
   await db("auth_permission_bundle").insert({
     user_id: administrator.id,
@@ -59,7 +62,13 @@ test("routing saves refresh assignments and effective access without losing doss
   await page.locator("#physical-first-names").fill("Camille");
   await page.locator("#location-primary-department").click();
   await page.getByRole("option", { name: "75 – Paris", exact: true }).click();
+  const refreshed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/dossiers/${dossier.id}/__data.json` &&
+      response.request().method() === "GET",
+  );
   await page.locator("header").getByRole("button", { name: "Enregistrer", exact: true }).click();
+  expect((await refreshed).status()).toBe(200);
   await accessTab.click();
   await expect(assignments.getByRole("heading", { name: "Service Paris" })).toBeVisible();
   await assignments.getByText("Détails de l'affectation", { exact: true }).click();
@@ -77,23 +86,20 @@ test("routing saves refresh assignments and effective access without losing doss
   await edit.click();
   await chooseInSelect(mode, "Exclure durablement");
   await expect(effectiveAccess).toContainText("Instruction");
-  await form.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(form).toHaveCount(0);
+  await saveAccessForm(page, form, `/api/dossiers/${dossier.id}/affectations`);
   await expect(effectiveAccess).toHaveCount(0);
   await expect(group).toContainText("Exclusion manuelle");
   await expect(accessTab).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#project-name")).toHaveValue("Modification non enregistrée");
   await edit.click();
   await chooseInSelect(mode, "Inclure manuellement");
-  await form.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(form).toHaveCount(0);
+  await saveAccessForm(page, form, `/api/dossiers/${dossier.id}/affectations`);
   await expect(effectiveAccess).toContainText("Instruction");
   await expect(group).toContainText("Ajout manuel");
   await edit.click();
   await form.getByRole("radio", { name: /^Lecture complète/u }).check();
   await expect(effectiveAccess).toContainText("Instruction");
-  await form.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(form).toHaveCount(0);
+  await saveAccessForm(page, form, `/api/dossiers/${dossier.id}/affectations`);
   await expect(effectiveAccess).toHaveCount(0);
   await expect(
     group.locator(".access-row-heading").getByText("Lecture complète", { exact: true }),

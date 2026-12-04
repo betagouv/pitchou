@@ -1,6 +1,7 @@
 import { formatDateAbsolute } from "@pitchou/common/formatDate.ts";
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import type { SortKey } from "./query.ts";
+import { depositDate } from "./depositDate.ts";
 
 export type DossierSection = {
   /** Stable key for the `{#each}` block; a month may open several sections */
@@ -61,7 +62,7 @@ export function dossierSortDate(
       return toDate(dossier.next_due_date);
     case "depositDate":
     default:
-      return toDate(dossier.depot_date);
+      return toDate(depositDate(dossier));
   }
 }
 

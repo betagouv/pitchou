@@ -5,7 +5,7 @@ export { dossierDate } from "./filtering/date.ts";
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import { removeAccents } from "@pitchou/common/stringManipulation.ts";
 import { isOfficialAvisExpert } from "@pitchou/common/avisExpert.ts";
-import { dossierMatchesSearch, searchTerms } from "./dossiersSearch.ts";
+import { createSearchMatcher, searchTerms } from "./dossiersSearch.ts";
 import { filterByLocalisation } from "./localisation.ts";
 import {
   WITHOUT_INSTRUCTEUR,
@@ -23,10 +23,12 @@ export function filterDossiers(
 ): DossierSummary[] {
   const { notificationByDossier, followRelations } = ctx;
   let result = filterByLocalisation(dossiers, query, ctx.followedOnly);
+  const sources = new Set<string>(query.source);
+  if (sources.size > 0) result = result.filter((dossier) => sources.has(dossier.source));
 
   if (query.text.trim()) {
     const terms = searchTerms(query.text);
-    result = result.filter((dossier) => dossierMatchesSearch(dossier, terms, ctx));
+    result = result.filter(createSearchMatcher(terms, ctx));
   }
   if (query.phase.length > 0) {
     result = result.filter((dossier) => query.phase.includes(dossier.phase));
@@ -96,6 +98,7 @@ export function filterDossiers(
 
 /** URL param keys driven by the Filtrer panel (text search, sort and page excluded) */
 const FILTER_PARAM_KEYS = [
+  "source",
   "phase",
   "activite",
   "espece",
