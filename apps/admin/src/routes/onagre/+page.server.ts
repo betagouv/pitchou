@@ -7,7 +7,6 @@ import {
   saveCommentDecision,
 } from "@pitchou/server/onagre/comments.ts";
 import { parseDecision } from "@pitchou/server/onagre/validation.ts";
-import { parseSharedRule, saveSharedRule } from "@pitchou/server/onagre/sharedRules.ts";
 import { stagePackage } from "@pitchou/server/onagre/package.ts";
 import { saveMapping, MappingConflict } from "@pitchou/server/onagre/mappings.ts";
 import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
@@ -73,17 +72,6 @@ export const actions: Actions = {
         saveQuestion(trx, actor.id, input),
       );
       return { message: "Question enregistrée." };
-    } catch (cause) {
-      return failure(cause);
-    }
-  },
-  saveSharedRule: async ({ request, locals }) => {
-    try {
-      const decision = parseSharedRule(await request.formData());
-      await withAdminWriteAccess(locals, "admin:onagre:manage", (trx, actor) =>
-        saveSharedRule(trx, actor.id, decision),
-      );
-      return { message: "Règle commune enregistrée." };
     } catch (cause) {
       return failure(cause);
     }

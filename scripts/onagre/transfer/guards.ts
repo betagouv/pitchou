@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { columnNames, relation, tables, textColumns, type TextRow } from "./catalog.ts";
+import { columnNames, relation, tables } from "./catalog.ts";
 import { TransferRefusal, type Connection } from "./connection.ts";
 
 export async function databaseIdentity(db: Connection) {
@@ -91,46 +90,12 @@ export async function assertSchemas(source: Connection, target: Connection) {
     throw new TransferRefusal("Target preparation tables have unexpected user triggers.");
 }
 
-// SHA-256 over [key,title,rule,notes,status,version,updated_at] in migration 20261027120000.
-const seedHashes: Record<string, string> = {
-  "dossier-unit": "ec6a8a25621d01a52864d2e57dc4aeadb79cbcdf8fb38b33cf35b41eece910ca",
-  "identity-updates": "1fe32fbf459e573e96136a54fddea613db86c8bb2b0b6a6a2b51c879e7772766",
-  "empty-values": "a9db1430c0db4075ef78e77a852c8d00047fee00a4b6580d4158e33f95ae6bdd",
-  comments: "92e4bb803ad030bbe05abcbb7288cd26f1b8742b53d5bc9abd3dc441ffc09003",
-  descriptions: "4f51deb6d12020863f10be7c09932ff6a47a396870db4782531fc6ad499a6551",
-  dates: "ab1d5cf026b80637e927f28ecc3bfe3ec38619492845ada4a9336b78785b13db",
-  people: "c099f2e54da5226d41bf805a07091f045103ff4cc0adc0ca5c73a7072f39fab9",
-  routing: "3b9240736509fc89330a29288654e6fb5c9366a2a16349c8e3c7676001e04cbf",
-  source: "3c8c696b657e60e7aaa83a459e517dcbe103b36834307e230fba01db9fd566d3",
-};
-
-export function isPristineSeed(rows: TextRow[]) {
-  const columns = "key title rule notes status version updated_at".split(" ");
-  return (
-    rows.length === Object.keys(seedHashes).length &&
-    new Set(rows.map((row) => row.key)).size === rows.length &&
-    rows.every(
-      (row) =>
-        row.key !== null &&
-        createHash("sha256")
-          .update(JSON.stringify(columns.map((column) => row[column])))
-          .digest("hex") === seedHashes[row.key],
-    )
-  );
-}
-
 export async function assertEmptyTarget(target: Connection) {
-  for (const table of tables.filter((table) => table.name !== "onagre_shared_rule")) {
+  for (const table of tables) {
     const { rows } = await target.query(`select 1 from ${relation(table.name)} limit 1`);
     if (rows.length > 0)
       throw new TransferRefusal(
         `Target ${table.name} is nonempty. Replays and overwrites are refused.`,
       );
   }
-  const { rows } = await target.query<TextRow>(`select
-    ${textColumns("key title rule notes status version updated_at".split(" "))}
-    from public.onagre_shared_rule limit 10`);
-  if (rows.length > 0 && !isPristineSeed(rows))
-    throw new TransferRefusal("Target shared rules contain existing work. Overwrite refused.");
-  return rows.length;
 }

@@ -2,7 +2,6 @@ export const technicalTabs = [
   "synthese",
   "sources",
   "correspondances",
-  "regles",
   "dossiers",
   "dump",
   "source",

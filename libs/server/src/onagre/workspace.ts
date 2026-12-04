@@ -2,7 +2,7 @@ import { loadHistory } from "./history.ts";
 import { loadMappings } from "./workbook.ts";
 import { fieldRelations } from "@pitchou/common/onagre/constraints.ts";
 import type { Knex } from "knex";
-import type { OnagreTable, OnagreSharedRule } from "@pitchou/types/onagre.ts";
+import type { OnagreTable } from "@pitchou/types/onagre.ts";
 import { directDatabaseConnection as db } from "../database.ts";
 import { compareSnapshots, browseDemandes, sourceDiagnostics } from "./queries.ts";
 import { browseSourceRows } from "./sourceRows.ts";
@@ -16,9 +16,6 @@ type Snapshot = {
   records_complete: boolean;
 };
 export async function loadWorkspace(url: URL, connection: Knex = db) {
-  const sharedRules = await connection<OnagreSharedRule>("onagre_shared_rule")
-    .select("*")
-    .orderBy("key");
   const snapshots = await connection<Snapshot>("onagre_snapshot")
     .select("id", "filename", "fingerprint", "created_at", "tables", "records_complete")
     .orderBy("id", "desc");
@@ -41,7 +38,6 @@ export async function loadWorkspace(url: URL, connection: Knex = db) {
       snapshots,
       selected: null,
       mappings,
-      sharedRules,
       targets,
       comparison: null,
       diagnostics: null,
@@ -62,7 +58,6 @@ export async function loadWorkspace(url: URL, connection: Knex = db) {
     snapshots,
     selected,
     mappings,
-    sharedRules,
     targets,
     comparison,
     diagnostics: await sourceDiagnostics(connection, selected.id),

@@ -12,10 +12,6 @@ export const tables = [
       "key section label context proposal confidence notes target rule status version updated_at",
   },
   {
-    name: "onagre_shared_rule",
-    columns: "key title rule notes status version updated_at",
-  },
-  {
     name: "onagre_source_demande",
     columns: "snapshot_id source_id projet_id code name fingerprint demande projet",
   },
@@ -43,12 +39,6 @@ export const tables = [
     sequence: true,
     actor: true,
   },
-  {
-    name: "onagre_shared_rule_revision",
-    columns: "id rule_key actor_id before after created_at",
-    sequence: true,
-    actor: true,
-  },
 ] satisfies Table[];
 
 export interface Table {
@@ -63,8 +53,7 @@ export type TextRow = Record<string, string | null>;
 export const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 export const relation = (name: string) => `public.${quote(name)}`;
 export const columnNames = (table: Table) => table.columns.split(" ");
-export const revisionActors = `select actor_id from public.onagre_mapping_revision
-  union select actor_id from public.onagre_shared_rule_revision`;
+export const revisionActors = "select actor_id from public.onagre_mapping_revision";
 
 // Keep the cursor result in PostgreSQL text form. JS Date would lose timestamp microseconds.
 // Text parameters also preserve bigint, bytea and JSON without number coercion.
