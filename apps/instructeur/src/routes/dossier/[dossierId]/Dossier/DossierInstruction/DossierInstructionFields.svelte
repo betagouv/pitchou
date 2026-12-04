@@ -5,6 +5,7 @@
   import DateInput from "#lib/components/DateInput.svelte";
   import Select from "@pitchou/ui/Select.svelte";
   import type { DossierFull } from "@pitchou/types/API_Pitchou.ts";
+  import { ICON_CLASS, LABEL_CLASS, ROW_CLASS } from "./fieldLayout.ts";
 
   type Props = {
     enjeu: boolean | null;
@@ -21,6 +22,8 @@
     consultationEnd?: Date | null;
     dismiss: () => void;
     disabled?: boolean;
+    /** Rows appended to « Informations liées au dossier ». */
+    children?: import("svelte").Snippet;
   };
   let {
     enjeu = $bindable(),
@@ -37,6 +40,7 @@
     consultationEnd = $bindable(),
     dismiss,
     disabled = false,
+    children,
   }: Props = $props();
 
   const phaseOptions = $derived([...phases].map((phase) => ({ value: phase, label: phase })));
@@ -74,24 +78,20 @@
   function setEnjeu(value: string) {
     enjeu = value === "oui" ? true : value === "non" ? false : null;
   }
-
-  const rowClass = "grid items-center gap-2 md:grid-cols-[minmax(14rem,22rem)_minmax(16rem,26rem)]";
-  const labelClass = "fr-m-0 flex items-center gap-2 font-medium";
-  const iconClass = "fr-icon--sm flex-none text-[color:var(--text-mention-grey)]";
 </script>
 
 <section class="flex flex-col gap-4" onfocusin={dismiss}>
-  <div class={rowClass}>
-    <label class={labelClass} for="phase">
-      <span class="fr-icon-time-line {iconClass}" aria-hidden="true"></span>
+  <div class={ROW_CLASS}>
+    <label class={LABEL_CLASS} for="phase">
+      <span class="fr-icon-time-line {ICON_CLASS}" aria-hidden="true"></span>
       Phase en cours
     </label>
     <Select id="phase" options={phaseOptions} bind:value={phase} {disabled} />
   </div>
 
-  <div class={rowClass}>
-    <label class={labelClass} for="next_action_expected_from">
-      <span class="fr-icon-user-star-fill {iconClass}" aria-hidden="true"></span>
+  <div class={ROW_CLASS}>
+    <label class={LABEL_CLASS} for="next_action_expected_from">
+      <span class="fr-icon-user-star-fill {ICON_CLASS}" aria-hidden="true"></span>
       Entité en charge de la prochaine action
     </label>
     <Select
@@ -103,18 +103,18 @@
     />
   </div>
 
-  <div class={rowClass}>
-    <label class={labelClass} for="next_due_date">
-      <span class="fr-icon-calendar-line {iconClass}" aria-hidden="true"></span>
+  <div class={ROW_CLASS}>
+    <label class={LABEL_CLASS} for="next_due_date">
+      <span class="fr-icon-calendar-line {ICON_CLASS}" aria-hidden="true"></span>
       Prochaine échéance
     </label>
     <DateInput id="next_due_date" label="Prochaine échéance" bind:date={nextDueDate} {disabled} />
   </div>
 
-  <div class={rowClass}>
-    <p class={labelClass} id="consultation-du-public-label">
+  <div class={ROW_CLASS}>
+    <p class={LABEL_CLASS} id="consultation-du-public-label">
       <span
-        class="fr-icon-megaphone-fill {iconClass}"
+        class="fr-icon-megaphone-fill {ICON_CLASS}"
         style:--megaphone-icon={`url('${megaphoneIcon}')`}
         aria-hidden="true"
       ></span>
@@ -138,9 +138,9 @@
   </div>
 
   {#if showDdepDepotDate}
-    <div class={rowClass}>
-      <label class={labelClass} for="ddep_depot_date">
-        <span class="fr-icon-calendar-line {iconClass}" aria-hidden="true"></span>
+    <div class={ROW_CLASS}>
+      <label class={LABEL_CLASS} for="ddep_depot_date">
+        <span class="fr-icon-calendar-line {ICON_CLASS}" aria-hidden="true"></span>
         Date de dépôt du DDEP
       </label>
       <DateInput
@@ -154,9 +154,9 @@
 
   <h4 class="fr-mt-4w fr-mb-0">Informations liées au dossier</h4>
 
-  <div class={rowClass}>
-    <label class={labelClass} for="ddep-necessaire">
-      <span class="fr-icon-especes-impactees {iconClass}" aria-hidden="true"></span>
+  <div class={ROW_CLASS}>
+    <label class={LABEL_CLASS} for="ddep-necessaire">
+      <span class="fr-icon-especes-impactees {ICON_CLASS}" aria-hidden="true"></span>
       Nécessité d’une DDEP
     </label>
     <Select
@@ -168,17 +168,17 @@
     />
   </div>
 
-  <div class={rowClass}>
-    <label class={labelClass} for="enjeu">
-      <span class="fr-icon-alarm-warning-line {iconClass}" aria-hidden="true"></span>
+  <div class={ROW_CLASS}>
+    <label class={LABEL_CLASS} for="enjeu">
+      <span class="fr-icon-alarm-warning-line {ICON_CLASS}" aria-hidden="true"></span>
       Dossier à enjeu
     </label>
     <Select id="enjeu" options={enjeuOptions} value={enjeuValue} onChange={setEnjeu} {disabled} />
   </div>
 
-  <div class={rowClass}>
-    <label class={labelClass} for="onagre_demande_identifier">
-      <span class="fr-icon-hashtag {iconClass}" aria-hidden="true"></span>
+  <div class={ROW_CLASS}>
+    <label class={LABEL_CLASS} for="onagre_demande_identifier">
+      <span class="fr-icon-hashtag {ICON_CLASS}" aria-hidden="true"></span>
       N° de dossier Onagre
     </label>
     <input
@@ -189,6 +189,7 @@
       {disabled}
     />
   </div>
+  {@render children?.()}
 </section>
 
 <style>

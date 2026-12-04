@@ -4,6 +4,7 @@
   import type { DossierWorkspace } from "@pitchou/types/dossierDemandes.ts";
   import { fetchDossierWorkspace } from "./demandes.ts";
   import DemandeSwitcher from "./DemandeSwitcher.svelte";
+  import { ICON_CLASS, LABEL_CLASS, ROW_CLASS } from "./fieldLayout.ts";
 
   let { dossierId }: { dossierId: number } = $props();
 
@@ -35,5 +36,11 @@
   <p role="alert" class="fr-error-text">{errorMessage}</p>
 {/if}
 {#if demandes.length > 1}
-  <DemandeSwitcher {demandes} {dossierId} onSelect={select} />
+  <div class={ROW_CLASS}>
+    <label id="active-demande-label" class={LABEL_CLASS} for="active-demande">
+      <span class="fr-icon-links-line {ICON_CLASS}" aria-hidden="true"></span>
+      Autres dossiers liés au projet
+    </label>
+    <DemandeSwitcher {demandes} {dossierId} onSelect={select} labelId="active-demande-label" />
+  </div>
 {/if}

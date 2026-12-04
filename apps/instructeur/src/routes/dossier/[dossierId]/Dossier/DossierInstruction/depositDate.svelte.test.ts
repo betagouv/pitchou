@@ -6,6 +6,8 @@ import { store, type PitchouState } from "#lib/state/store.svelte.ts";
 import { fakeDossierFull } from "../../../../fakeDossier.ts";
 import { reactive } from "../../../../../../tests/helpers/reactive.svelte.ts";
 
+vi.mock(import("./demandes.ts"));
+
 afterEach(() => {
   cleanup();
   store.fullDossiers.clear();
