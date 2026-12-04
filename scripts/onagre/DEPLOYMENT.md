@@ -17,8 +17,6 @@ An invalid role fails startup. Regular instructeur staging preserves data by def
 its destructive reset now requires `STAGING_RESET_DATA=true`.
 
 Set `ONAGRE_SOURCE_INSTANCE=onagre-national` consistently across dumps and environments.
-Only rehearsal may set `ONAGRE_IMPORT_ENABLED=true`. Leave it absent or false elsewhere.
-The importer offers full-dump analysis and background batches, plus a manual sample of at most ten demandes. Its experimental profile includes supported validated activity, motif and text mappings. See [IMPORT.md](IMPORT.md). A profile change invalidates previous analyses; recalculate before applying.
 
 Set `ORIGIN` and `PUBLIC_SITE_URL_ADMIN` to that app's HTTPS URL, and register its
 `/auth/callback` URL with the configured ProConnect client. Use a fresh
@@ -58,4 +56,4 @@ and database access before sharing the URL. A successful build alone is insuffic
 
 An owner-authorised demonstration of reviewed migration progress on regular staging
 uses the separate [staging import runbook](STAGING.md), without repointing either
-Onagre workspace/rehearsal app or enabling its experimental background importer.
+Onagre workspace/rehearsal app.

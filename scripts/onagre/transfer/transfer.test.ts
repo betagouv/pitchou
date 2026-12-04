@@ -166,8 +166,6 @@ test("apply copies every prep value across batches, remaps actors, and excludes 
     "user_groupe",
     "session",
     "dossier",
-    "onagre_import_run",
-    "onagre_import_identity",
   ])
     assert.equal(
       (await fixture.target.query(`select count(*)::int as count from ${relation(table)}`)).rows[0]

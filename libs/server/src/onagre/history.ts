@@ -16,20 +16,6 @@ export async function loadHistory(connection: Knex) {
     .limit(30);
   for (const revision of sharedHistory)
     history.push({ ...revision, mapping_key: `Règle commune · ${revision.after.title}` });
-  const serviceHistory = await connection("onagre_service_mapping_revision")
-    .select("id", "service_id", "actor_id", "created_at", "after", "groups")
-    .orderBy("id", "desc")
-    .limit(30);
-  for (const revision of serviceHistory)
-    history.push({
-      ...revision,
-      mapping_key: `Service · ${revision.after.source.nomservice}`,
-      after: {
-        version: revision.after.version,
-        target: revision.groups.map((group: { name: string }) => group.name).join(", "),
-        rule: revision.after.notes || revision.after.status,
-      },
-    });
   history.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   return history.slice(0, 30);
 }

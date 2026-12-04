@@ -61,7 +61,6 @@ try {
   assert.equal(result.changed.length, 464);
   assert.equal(await count("onagre_mapping_revision"), 464);
   assert.equal(await count("dossier"), 0);
-  assert.equal(await count("onagre_import_run"), 0);
   assert.deepEqual(await db("onagre_mapping").where({ key: "owner-decision" }).first(), owner);
   const history = await db("onagre_mapping_revision")
     .where({ mapping_key: initial[0].key })

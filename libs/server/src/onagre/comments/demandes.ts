@@ -55,10 +55,9 @@ export async function loadCommentDemandes(
 
 async function resolveDossiers(db: Knex, selectedKeys: string[]) {
   const references: { key: string; id: string | number }[] = [];
-  const [hasLocal, hasReconciled, hasApplication] = await Promise.all([
+  const [hasLocal, hasReconciled] = await Promise.all([
     db.schema.withSchema("onagre_local_import").hasTable("identity"),
     db.schema.withSchema("onagre_local_import").hasTable("reconciled_demande"),
-    db.schema.hasTable("onagre_import_identity"),
   ]);
   if (hasLocal) {
     references.push(
@@ -73,21 +72,6 @@ async function resolveDossiers(db: Knex, selectedKeys: string[]) {
       ...(await db("onagre_local_import.reconciled_demande")
         .select({ key: "source_key", id: "dossier_id" })
         .whereIn("source_key", selectedKeys)),
-    );
-  }
-  if (hasApplication) {
-    const ids = selectedKeys
-      .filter((key) => /^onagre-national:demandes:\d+$/u.test(key))
-      .map((key) => Number(key.split(":").at(-1)));
-    const rows = await db("onagre_import_identity")
-      .select("source_id", "dossier_id")
-      .where("source_instance", "onagre-national")
-      .whereIn("source_id", ids);
-    references.push(
-      ...rows.map((row) => ({
-        key: `onagre-national:demandes:${row.source_id}`,
-        id: row.dossier_id,
-      })),
     );
   }
   // Only persisted import/reconciliation identities can produce an instructeur link.

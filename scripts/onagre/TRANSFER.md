@@ -40,7 +40,7 @@ Le script copie toutes les lignes de ces tables, sans filtre sur le dernier snap
 | `onagre_shared_rule`, `onagre_shared_rule_revision`               | Règles communes et historique                                |
 | `onagre_document`, `onagre_document_sheet`, `onagre_document_row` | Documents, originaux binaires enregistrés, texte et feuilles |
 
-Tous les snapshots sources doivent avoir `records_complete=true`. Les colonnes, types, contraintes et noms de tables de préparation doivent correspondre. Une table Onagre inconnue, une partition, une politique de sécurité par ligne ou un déclencheur de préparation cible provoque un refus. Les tables `onagre_import_run` et `onagre_import_identity` sont connues mais exclues.
+Tous les snapshots sources doivent avoir `records_complete=true`. Les colonnes, types, contraintes et noms de tables de préparation doivent correspondre. Une table Onagre inconnue, une partition, une politique de sécurité par ligne ou un déclencheur de préparation cible provoque un refus.
 
 Les identifiants de préparation restent inchangés, notamment ceux des snapshots, documents et révisions. Les valeurs passent par leur représentation texte PostgreSQL pour conserver les timestamps à la microseconde, les grands nombres JSON et les données binaires.
 
