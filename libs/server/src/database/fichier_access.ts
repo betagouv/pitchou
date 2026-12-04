@@ -43,6 +43,9 @@ const attachmentQuery = `
       from edge_dossier__fichier_pieces_jointes_petitionnaire
     union all
     select dossier, fichier, 'attachment-autre', null::text from other_attachment
+    union all
+    select r.dossier, f.fichier, f.relation, nullif(f.expert, '')
+      from demande_revision_file f join demande_revision r on r.id = f.revision
   ) as attachment`;
 
 /**
