@@ -47,6 +47,31 @@ Reset only the rehearsal database, by an explicit operator operation. Never rest
 the rehearsal database over production. A later production import must reconcile
 against the production dossiers that exist at that time.
 
+## Removed preparation features
+
+The admin import, Services et groupes, Objets et activités, Règles communes,
+document library and Questions features were removed, with their seven
+migrations. Knex refuses to start on a database that already applied them
+(`The migration directory is corrupt`). Before deploying this version over such a
+database (shared workspace, rehearsal, local workspace), back it up, export
+anything the team wants to keep, then run in one transaction:
+
+```sql
+DROP TABLE IF EXISTS onagre_import_batch, onagre_import_job, onagre_import_identity,
+  onagre_import_run, onagre_service_mapping_revision, onagre_service_mapping,
+  onagre_group_catalog, onagre_question_revision, onagre_question,
+  onagre_shared_rule_revision, onagre_shared_rule, onagre_document_row,
+  onagre_document_sheet, onagre_document;
+ALTER TABLE onagre_mapping DROP COLUMN IF EXISTS activity_code;
+DELETE FROM knex_migrations WHERE name IN (
+  '20261027120000_onagre-shared-rules.ts', '20261028120000_onagre-documents.ts',
+  '20261029120000_onagre-import-runs.ts', '20261031120000_onagre-import-jobs.ts',
+  '20261101120000_onagre-service-mappings.ts', '20261102120000_onagre-activity-choice.ts',
+  '20261104120000_onagre-questions.ts');
+```
+
+A database restored from production never applied them and needs nothing.
+
 ## Delivery
 
 Deploy a reviewed, tested Git commit archive to these two apps. Their separate
