@@ -14,7 +14,7 @@ import IntegrationsApi from "./+page.svelte";
 
 vi.mock("$app/navigation", () => ({ invalidateAll: vi.fn().mockResolvedValue(undefined) }));
 
-const layoutData = { user: null, isAdmin: true, maxUploadSizeBytes: 1024 };
+const layoutData = { user: null, isAdmin: true, maxUploadSizeBytes: 1024, sidebarCollapsed: false };
 const grantUrl = "/api/integrations-api/service-geomce/grants";
 
 function renderIntegration(grants: ApiGrant[] = []) {
