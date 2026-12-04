@@ -1,0 +1,81 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+
+vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
+vi.mock("$app/state", async () => {
+  const { reactive } = await import("../../../../tests/helpers/reactive.svelte.ts");
+  return { page: reactive({ url: new URL("http://localhost/tous-les-dossiers") }) };
+});
+vi.mock("#lib/shared/aarri.ts", () => ({
+  sendEvenement: vi.fn(),
+  sendDossierSearchEvent: vi.fn(),
+}));
+import { page as route } from "$app/state";
+import { goto } from "$app/navigation";
+import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
+import { store } from "#lib/state/store.svelte.ts";
+import { makeDossier, makeServerPage } from "./testHelpers.ts";
+
+const state: Pick<typeof route, "url"> = route;
+const origin = "http://localhost/tous-les-dossiers";
+const storageKey = `pitchou:dossiers-query:${encodeURIComponent("test@example.fr")}:/tous-les-dossiers`;
+
+function mockRequests() {
+  const fetcher = vi.fn((url: string) =>
+    Promise.resolve(
+      Response.json(
+        url.startsWith("/dossiers/page")
+          ? makeServerPage({ items: [makeDossier({ name: "Representative" })], total: 1 })
+          : { groupes: [], activites: [], assignedDepartments: [], instructeurs: [] },
+      ),
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+const pageRequests = (fetcher: ReturnType<typeof mockRequests>) =>
+  fetcher.mock.calls
+    .map(([url]) => url)
+    .filter((url) => url.startsWith("/dossiers/page"))
+    .map((url) => new URL(url, origin).searchParams);
+
+beforeEach(() => {
+  localStorage.clear();
+  state.url = new URL(origin);
+  vi.mocked(goto).mockImplementation(async (url) => {
+    state.url = new URL(String(url), origin);
+  });
+  store.identité = { email: "test@example.fr", groupesInstructeurs: [], estAdmin: false };
+});
+afterEach(() => {
+  cleanup();
+  store.identité = undefined;
+  store.dossierSummaries.clear();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+test("a bare server list URL restores the saved query and requests it", async () => {
+  localStorage.setItem(storageKey, "phase=Instruction");
+  const fetcher = mockRequests();
+  render(TousPage);
+  await expect.poll(() => state.url.searchParams.get("phase")).toBe("Instruction");
+  expect(vi.mocked(goto).mock.calls[0][1]).toMatchObject({ replace: true });
+  await expect
+    .poll(() => pageRequests(fetcher).some((params) => params.get("phase") === "Instruction"))
+    .toBe(true);
+});
+
+test("a server list search is saved with the current filters and adds a history entry", async () => {
+  state.url = new URL(`${origin}?phase=Instruction`);
+  mockRequests();
+  render(TousPage);
+  await screen.findByText("Representative");
+  await fireEvent.input(screen.getByRole("searchbox"), { target: { value: "marais" } });
+  await expect.poll(() => state.url.searchParams.get("q")).toBe("marais");
+  expect(state.url.searchParams.get("phase")).toBe("Instruction");
+  expect(vi.mocked(goto).mock.lastCall?.[1]).toMatchObject({ replace: false });
+  const saved = new URLSearchParams(localStorage.getItem(storageKey) ?? "");
+  expect(saved.get("q")).toBe("marais");
+  expect(saved.get("phase")).toBe("Instruction");
+});
