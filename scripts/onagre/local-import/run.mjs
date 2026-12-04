@@ -274,7 +274,7 @@ async function prepareDossier(client, sample, projectName, excluded) {
   )
     throw new Error(`Existing unowned dossier for ${key}; automatic adoption is disabled.`);
   // Earlier imports attached a generated species workbook. Keep managing the field, now null,
-  // so replay detaches it unless it was edited since.
+  // so replay detaches it; a pointer edited locally since raises a conflict to reconcile.
   if (owned && Object.hasOwn(owned.last_fields, "especes_impactees"))
     fields.especes_impactees = null;
   return fields;

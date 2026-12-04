@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 
-// Mirrors demande_files from migrationSupport/demandeHistory/state.sql, which only applies on fresh installs.
+// Redefines demande_files, first installed from migrationSupport/demandeHistory/state.sql.
 const demandeFiles = (impactFilter: string) => `
 CREATE OR REPLACE FUNCTION demande_files(target integer)
 RETURNS TABLE(fichier uuid, relation text, expert text) LANGUAGE sql STABLE AS $$
