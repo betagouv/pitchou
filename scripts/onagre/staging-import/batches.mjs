@@ -25,7 +25,7 @@ export function batches({
         { files, attachments },
       );
       if (apply) {
-        // A failed DB commit can only leave immutable, unreferenced generated objects.
+        // A failed DB commit can only leave immutable, unreferenced attachment objects.
         await objects.upload(files);
         for (const entry of items.filter(
           ({ project }) =>

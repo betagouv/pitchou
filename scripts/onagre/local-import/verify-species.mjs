@@ -3,11 +3,8 @@ import { connect, initialize } from "./connection.mjs";
 import { importSamples } from "./run.mjs";
 import { projectForSample } from "./fixtures.mjs";
 import { getReviewer } from "./routing.mjs";
-import { speciesWorkbook, uploadSpeciesFiles } from "./species.mjs";
-import { dbRowToEspeceProtegee } from "../../../libs/common/src/especes/classification.ts";
-import { referentielRowsToBundle } from "../../../libs/common/src/referentielTypeImpactMethodeMoyenDePoursuite.ts";
-import { importDescriptionMenacesEspecesFromOdsArrayBuffer } from "../../../libs/common/src/especes/importSpreadsheet.ts";
-import { fromFileToDatabaseImpactEspeceRow } from "../../../libs/server/src/database/impact_espece/rows.ts";
+import { validateSpeciesReferences } from "./species.mjs";
+import { uploadLocalFiles } from "./files.mjs";
 const c = await connect(process.env);
 try {
   await c.begin();
@@ -33,7 +30,13 @@ try {
   ).rows[0];
   const sample = {
     formatVersion: 1,
-    identity: { sourceInstance: "onagre-national", sourceTable: "demandes", sourceId, key },
+    identity: {
+      sourceInstance: "onagre-national",
+      sourceTable: "demandes",
+      sourceId,
+      projetId: sourceId,
+      key,
+    },
     proposal: {
       dossier: {
         source: "onagre",
@@ -59,6 +62,8 @@ try {
       ],
     },
     issues: [],
+    // The depot date rule reads the source projet row.
+    source: { rows: { projet: [{ projetid: sourceId, datereceptionprojet: null }] } },
   };
   const run = async (s = sample) =>
     (await importSamples(c, [projectForSample(s)], reviewer.email))[0];
@@ -69,46 +74,25 @@ try {
     initial.outcomes.map((row) => row.targetId),
     replay.outcomes.map((row) => row.targetId),
   );
-  const body = await speciesWorkbook(c, sample.proposal.speciesImpacts, key);
-  assert.deepEqual(body, await speciesWorkbook(c, sample.proposal.speciesImpacts, key));
-  const bundle = referentielRowsToBundle({
-    typesImpact: (await c.query("SELECT * FROM impact_type")).rows,
-    methodes: (await c.query("SELECT * FROM impact_methode")).rows,
-    moyensDePoursuite: (await c.query("SELECT * FROM impact_moyen_de_poursuite")).rows,
-  });
-  const parsed = await importDescriptionMenacesEspecesFromOdsArrayBuffer(
-    body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
-    new Map([[species.cd_ref, dbRowToEspeceProtegee(species)]]),
-    bundle.activités,
-    bundle.méthodes,
-    bundle.moyensDePoursuite,
-  );
-  const file = initial.outcomes.find((row) => row.table === "file");
-  const roundtrip = fromFileToDatabaseImpactEspeceRow(parsed, initial.dossierId, file.targetId);
-  // Pitchou's native spreadsheet parser represents a blank individual count as an empty string.
-  // The migration stores unknown quantities as SQL NULL; both denote an unspecified count.
-  assert.equal(roundtrip[0].nombre_individus, "");
-  roundtrip[0].nombre_individus = null;
-  assert.deepEqual(roundtrip, [
-    {
-      ...sample.proposal.speciesImpacts[0].values,
-      dossier: initial.dossierId,
-      source_file: file.targetId,
-    },
-  ]);
-  assert.equal(roundtrip[0].impact_type, null);
+  assert(!initial.outcomes.some((row) => row.table === "file"));
+  const stored = (
+    await c.query(
+      "SELECT d.especes_impactees, i.source_file FROM dossier d JOIN impact_espece i ON i.dossier=d.id WHERE d.id=$1",
+      [initial.dossierId],
+    )
+  ).rows;
+  assert.deepEqual(stored, [{ especes_impactees: null, source_file: null }]);
   const invalidUnknown = structuredClone(sample.proposal.speciesImpacts);
   invalidUnknown[0].values.impact_moyen_de_poursuite = pursuit.code;
-  await assert.rejects(() => speciesWorkbook(c, invalidUnknown, key), /not applicable/u);
+  await assert.rejects(() => validateSpeciesReferences(c, invalidUnknown), /not applicable/u);
   const invalidType = structuredClone(sample.proposal.speciesImpacts);
   invalidType[0].values.impact_type = "unknown-reference";
-  await assert.rejects(() => speciesWorkbook(c, invalidType, key), /reference no longer/u);
+  await assert.rejects(() => validateSpeciesReferences(c, invalidType), /reference no longer/u);
   sample.proposal.speciesImpacts[0].values.impact_type = type.identifiant_pitchou;
   sample.proposal.speciesImpacts[0].values.impact_moyen_de_poursuite = pursuit.code;
   sample.proposal.speciesImpacts[0].values.nombre_individus = "11-100";
   const changed = await run();
   assert.equal(changed.outcomes.find((row) => row.table === "impact_espece").status, "updated");
-  assert.notEqual(changed.outcomes.find((row) => row.table === "file").targetId, file.targetId);
   assert.equal(
     changed.outcomes.find((row) => row.table === "impact_espece").targetId,
     initial.outcomes.find((row) => row.table === "impact_espece").targetId,
@@ -125,23 +109,17 @@ try {
     await run(empty);
   }, /removal requires/u);
   await rejected(async () => {
-    await c.query("UPDATE dossier SET especes_impactees=$2 WHERE id=$1", [
-      initial.dossierId,
-      file.targetId,
-    ]);
-    await run();
-  }, /attachment was edited/u);
-  await rejected(async () => {
     await c.query("UPDATE impact_espece SET nombre_individus='999' WHERE dossier=$1", [
       initial.dossierId,
     ]);
     await run();
   }, /edited locally/u);
   await rejected(async () => {
-    await c.query(
-      "INSERT INTO impact_espece (dossier,source_file,cd_ref,classification) VALUES ($1,$2,$3,$4)",
-      [initial.dossierId, file.targetId, species.cd_ref, species.classification],
-    );
+    await c.query("INSERT INTO impact_espece (dossier,cd_ref,classification) VALUES ($1,$2,$3)", [
+      initial.dossierId,
+      species.cd_ref,
+      species.classification,
+    ]);
     await run();
   }, /Unowned species/u);
   await rejected(async () => {
@@ -149,18 +127,45 @@ try {
     wrong.proposal.speciesImpacts[0].values.classification = "oiseau";
     await run(wrong);
   }, /reference no longer/u);
+  await verifyLegacyWorkbookDetached(c, run, initial.dossierId, key);
   await assert.rejects(
     () =>
-      uploadSpeciesFiles([{ result: { targetId: "unused" }, body }], {
+      uploadLocalFiles([{ result: { targetId: "unused" }, body: Buffer.from("") }], {
         AWS_ENDPOINT_URL_S3: "https://example.com",
         S3_BUCKET: "pitchou-dev",
       }),
     /only be uploaded to local/u,
   );
   console.log(
-    "Passed species checks: stable IDs and workbook bytes, native spreadsheet roundtrip, update without duplicates, immutable file versions, rejection of removed/unowned/edited impacts and replaced attachment, reference checks, local storage guard. All database writes rolled back; no storage writes.",
+    "Passed species checks: stable IDs, no species file, update without duplicates, rejection of removed/unowned/edited impacts, reference checks, detachment of a previously generated workbook, local storage guard. All database writes rolled back; no storage writes.",
   );
 } finally {
   await c.finish(false);
   await c.end();
+}
+
+// A replay detaches the workbook an earlier import generated, on the dossier and its impacts.
+async function verifyLegacyWorkbookDetached(c, run, dossierId, key) {
+  const [file] = (
+    await c.query(
+      "INSERT INTO file (name, media_type, size) VALUES ('especes-onagre-genere.xlsx', 'application/octet-stream', 1) RETURNING id",
+    )
+  ).rows;
+  await c.query("UPDATE dossier SET especes_impactees=$2 WHERE id=$1", [dossierId, file.id]);
+  await c.query("UPDATE impact_espece SET source_file=$2 WHERE dossier=$1", [dossierId, file.id]);
+  await c.query(
+    `UPDATE onagre_local_import.identity SET last_fields = last_fields || jsonb_build_object(
+      CASE WHEN table_name='dossier' THEN 'especes_impactees' ELSE 'source_file' END, $2::text)
+    WHERE dossier_key=$1 AND table_name IN ('dossier','impact_espece')`,
+    [key, file.id],
+  );
+  await run();
+  const detached = (
+    await c.query(
+      "SELECT d.especes_impactees, i.source_file FROM dossier d JOIN impact_espece i ON i.dossier=d.id WHERE d.id=$1",
+      [dossierId],
+    )
+  ).rows;
+  assert.deepEqual(detached, [{ especes_impactees: null, source_file: null }]);
+  assert((await run()).outcomes.every((row) => row.status === "unchanged"));
 }

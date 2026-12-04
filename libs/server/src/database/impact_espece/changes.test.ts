@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { changedImpactTypes } from "./changes.ts";
 import { fromFileToDatabaseImpactEspeceRow } from "./rows.ts";
 import type ImpactEspece from "@pitchou/types/database/public/ImpactEspece.ts";
+import type { FileId } from "@pitchou/types/database/public/File.ts";
 import type { DescriptionMenacesEspeces } from "@pitchou/types/especesImpact.d.ts";
 
 function impact(type: string | null = "P-2-1", values: Partial<ImpactEspece> = {}): ImpactEspece {
@@ -88,7 +89,7 @@ test("file normalization agrees with persisted values and preserves zero", () =>
       flore: [],
     } as unknown as DescriptionMenacesEspeces,
     1 as ImpactEspece["dossier"],
-    "file" as ImpactEspece["source_file"],
+    "file" as FileId,
   );
   expect(
     changedImpactTypes(

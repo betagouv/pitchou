@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { connect, initialize } from "./local-import/connection.mjs";
 import { importSamples } from "./local-import/run.mjs";
 import { assertIgnoredFile } from "./local-import/files.mjs";
-import { uploadSpeciesFiles } from "./local-import/species.mjs";
+import { uploadLocalFiles } from "./local-import/files.mjs";
 import { readAttachmentManifest } from "./local-import/attachments.mjs";
 const args = process.argv.slice(2),
   apply = args[0] === "--apply";
@@ -30,13 +30,13 @@ let committed = false;
 try {
   await client.begin();
   await initialize(client);
-  const generatedFiles = [];
+  const attachmentFiles = [];
   const dossiers = await importSamples(client, samples, reviewerEmail, {
-    files: generatedFiles,
+    files: attachmentFiles,
     attachments,
   });
   // Immutable, content-addressed file identities make a failed DB commit safe to retry.
-  if (apply) await uploadSpeciesFiles(generatedFiles, process.env);
+  if (apply) await uploadLocalFiles(attachmentFiles, process.env);
   await client.finish(apply);
   committed = apply;
   const report = { applied: apply, checkedAt: new Date().toISOString(), dossiers };

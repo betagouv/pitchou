@@ -2,7 +2,7 @@ import { validateSample } from "./validation.mjs";
 import { writeRecord } from "./writer.mjs";
 import { writeActors } from "./actors.mjs";
 import { writePhase } from "./phase.mjs";
-import { prepareSpeciesFile, writeSpecies } from "./species.mjs";
+import { validateSpeciesReferences, writeSpecies } from "./species.mjs";
 import { validateProjects } from "./projects.mjs";
 import { writeProject, writeMembership } from "./grouping.mjs";
 import { getReviewer, grantLocalReview, finalizeRouting } from "./routing.mjs";
@@ -124,8 +124,8 @@ async function importDemandes(client, samples, reviewer, options, projectName, e
   for (const sample of samples) {
     const key = sample.identity.key;
     const fields = await prepareDossier(client, sample, projectName, excluded);
-    const speciesFile = await prepareSpeciesFile(client, sample);
-    if (speciesFile) fields.especes_impactees = speciesFile.result.targetId;
+    if (sample.proposal.speciesImpacts?.length)
+      await validateSpeciesReferences(client, sample.proposal.speciesImpacts);
     const dossier = await writeRecord(client, key, key, "dossier", fields, {});
     // Historical Onagre dossiers are not new arrivals: drop the insert trigger's marker.
     await client.query("DELETE FROM notification_arrival WHERE dossier=$1", [
@@ -137,19 +137,11 @@ async function importDemandes(client, samples, reviewer, options, projectName, e
       outcomes.push(result);
       targets.set(result.sourceKey, result.targetId);
     }
-    if (speciesFile) {
-      const speciesResults = await writeSpecies(
-        client,
-        sample,
-        Number(dossier.targetId),
-        speciesFile.result.targetId,
-      );
-      for (const result of [speciesFile.result, ...speciesResults]) {
+    if (sample.proposal.speciesImpacts !== undefined)
+      for (const result of await writeSpecies(client, sample, Number(dossier.targetId))) {
         outcomes.push(result);
         targets.set(result.sourceKey, result.targetId);
       }
-      options.files?.push(speciesFile);
-    }
     outcomes.push(...(await writeRelatedRecords(client, sample, dossier.targetId, targets)));
     const attachments = await writeAttachments(client, sample, Number(dossier.targetId), options);
     for (const result of attachments.outcomes) {
@@ -281,16 +273,9 @@ async function prepareDossier(client, sample, projectName, excluded) {
     )
   )
     throw new Error(`Existing unowned dossier for ${key}; automatic adoption is disabled.`);
-  if (sample.proposal.speciesImpacts !== undefined && owned) {
-    const current = (
-      await client.query("SELECT especes_impactees FROM dossier WHERE id=$1 FOR UPDATE", [
-        owned.target_id,
-      ])
-    ).rows[0];
-    if ((current?.especes_impactees ?? null) !== (owned.last_fields.especes_impactees ?? null))
-      throw new Error("Species attachment was edited locally; reconcile before importing");
-    if (sample.proposal.speciesImpacts.length === 0 && current?.especes_impactees)
-      throw new Error("Species impact removal requires explicit reconciliation");
-  }
+  // Earlier imports attached a generated species workbook. Keep managing the field, now null,
+  // so replay detaches it unless it was edited since.
+  if (owned && Object.hasOwn(owned.last_fields, "especes_impactees"))
+    fields.especes_impactees = null;
   return fields;
 }
