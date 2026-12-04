@@ -2,7 +2,7 @@
 
 Ce script copie une préparation Onagre vers une copie de production dédiée à la répétition de l'import. Il ne crée aucun dossier Pitchou.
 
-Les deux bases doivent avoir les mêmes migrations de préparation, jusqu'à `20261028120000_onagre-documents.ts`. La migration du registre d'import peut aussi être présente. Le script exclut ce registre.
+Les deux bases doivent avoir les mêmes migrations de préparation, jusqu'à `20261026120000_onagre-review-status.ts`.
 
 ## Exécution locale
 
@@ -32,16 +32,15 @@ Les seules options d'URL acceptées concernent TLS, avec `sslmode`, `sslcert`, `
 
 Le script copie toutes les lignes de ces tables, sans filtre sur le dernier snapshot.
 
-| Tables                                                            | Contenu                                                      |
-| ----------------------------------------------------------------- | ------------------------------------------------------------ |
-| `onagre_snapshot`                                                 | Métadonnées du dump et du classeur                           |
-| `onagre_source_demande`, `onagre_source_row`                      | Demandes et lignes sources                                   |
-| `onagre_mapping`, `onagre_mapping_revision`                       | Correspondances et historique                                |
-| `onagre_document`, `onagre_document_sheet`, `onagre_document_row` | Documents, originaux binaires enregistrés, texte et feuilles |
+| Tables                                       | Contenu                            |
+| -------------------------------------------- | ---------------------------------- |
+| `onagre_snapshot`                            | Métadonnées du dump et du classeur |
+| `onagre_source_demande`, `onagre_source_row` | Demandes et lignes sources         |
+| `onagre_mapping`, `onagre_mapping_revision`  | Correspondances et historique      |
 
 Tous les snapshots sources doivent avoir `records_complete=true`. Les colonnes, types, contraintes et noms de tables de préparation doivent correspondre. Une table Onagre inconnue, une partition, une politique de sécurité par ligne ou un déclencheur de préparation cible provoque un refus.
 
-Les identifiants de préparation restent inchangés, notamment ceux des snapshots, documents et révisions. Les valeurs passent par leur représentation texte PostgreSQL pour conserver les timestamps à la microseconde, les grands nombres JSON et les données binaires.
+Les identifiants de préparation restent inchangés, notamment ceux des snapshots et révisions. Les valeurs passent par leur représentation texte PostgreSQL pour conserver les timestamps à la microseconde, les grands nombres JSON et les données binaires.
 
 ## Cible vide et auteurs
 
@@ -59,7 +58,7 @@ La source reste dans une transaction `REPEATABLE READ READ ONLY` pendant tout le
 
 La cible utilise une seule transaction et verrouille les tables de préparation contre les écritures et lectures concurrentes. Elle verrouille aussi `auth_user` contre les écritures. Utiliser une cible de répétition sans trafic applicatif. Une attente de verrou de plus de dix secondes provoque un échec.
 
-Les curseurs lisent au plus 1 000 lignes par lot. Les documents passent un par un pour limiter la mémoire occupée par les originaux binaires. La mémoire dépend donc du lot courant et de la taille du plus gros document, pas du nombre total de lignes. Prévoir de la place pour les données, les index et les journaux PostgreSQL. Le temps dépend aussi de la latence entre le terminal et chaque base.
+Les curseurs lisent au plus 1 000 lignes par lot. La mémoire dépend donc du lot courant, pas du nombre total de lignes. Prévoir de la place pour les données, les index et les journaux PostgreSQL. Le temps dépend aussi de la latence entre le terminal et chaque base.
 
 Chaque compteur cible doit correspondre au compteur source avant le commit. Les lignes JSON `mode=copying` indiquent des lots de tables encore non validés, avec une empreinte du flux transféré après rapprochement des auteurs. Ces empreintes ne servent pas à autoriser un rejeu. Seul le résultat final `mode=applied` confirme le commit.
 
@@ -75,4 +74,4 @@ Définir `ONAGRE_TRANSFER_TEST_ADMIN_URL` vers un PostgreSQL local jetable avec 
 node --import tsx --test scripts/onagre/transfer/*.test.ts
 ```
 
-Les tests couvrent le rapprochement des auteurs, les documents binaires, les valeurs exactes, les limites de lots, le refus de cible non vide, le rollback des séquences et la cohérence du snapshot pendant une modification concurrente. Ils ne se connectent pas aux environnements distants.
+Les tests couvrent le rapprochement des auteurs, les valeurs exactes, les limites de lots, le refus de cible non vide, le rollback des séquences et la cohérence du snapshot pendant une modification concurrente. Ils ne se connectent pas aux environnements distants.

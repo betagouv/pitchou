@@ -1,6 +1,5 @@
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
 import type { RequestHandler } from "./$types";
-import { listDocuments } from "@pitchou/server/onagre/documents.ts";
 import { loadDuplicateWorkspace } from "@pitchou/server/onagre/duplicates.ts";
 import { loadConfirmedDuplicates } from "@pitchou/server/onagre/confirmedDuplicates.ts";
 export const GET: RequestHandler = async () => {
@@ -8,7 +7,6 @@ export const GET: RequestHandler = async () => {
     mappings,
     revisions,
     snapshots,
-    sources,
     questions,
     questionRevisions,
     duplicateReview,
@@ -25,7 +23,6 @@ export const GET: RequestHandler = async () => {
       "workbook_fingerprint",
       "created_at",
     ),
-    listDocuments(db),
     db("onagre_question").select("*"),
     db("onagre_question_revision").select("*"),
     loadDuplicateWorkspace(db),
@@ -41,8 +38,7 @@ export const GET: RequestHandler = async () => {
         mappings,
         revisions,
         snapshots,
-        sources,
-        questions,
+            questions,
         questionRevisions,
         duplicateReview,
         confirmedDuplicates,

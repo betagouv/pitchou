@@ -1,6 +1,6 @@
 # Original correspondence workbook
 
-`Correspondance Pitchou onagre.xlsx`, SHA-256 `718741d4c7c5450a946b47fab622c8dca5b5cb11185007c83dff51745310a548`, is now retained as cell data in `libs/common/src/onagre/workbook/source.json`. The original Excel file is no longer required for dump preparation. The local workspace also retains its exact original bytes in `onagre_document`; the audit verified their fingerprint.
+`Correspondance Pitchou onagre.xlsx`, SHA-256 `718741d4c7c5450a946b47fab622c8dca5b5cb11185007c83dff51745310a548`, is now retained as cell data in `libs/common/src/onagre/workbook/source.json`. The original Excel file is no longer required for dump preparation.
 
 ## Coverage
 
@@ -14,7 +14,7 @@
 
 The 193 rows contain 190 nonempty proposals. All five original comments are preserved. The confidence column is populated only on Projet. General notes include approximate historical project/demande counts, the warning about multiple demandes per project and the Projet reminder to discuss its mapping. The motif legend is shared sheet context, not seven additional row-specific decisions.
 
-Every nonempty cell, including headers, numeric zero and boolean false, is retained with its original sheet and row number. The audit found no embedded Excel cell comments or formulas. Formatting and empty spreadsheet rows are not migration data. The original bytes remain available in the document archive.
+Every nonempty cell, including headers, numeric zero and boolean false, is retained with its original sheet and row number. The audit found no embedded Excel cell comments or formulas. Formatting and empty spreadsheet rows are not migration data.
 
 ## In the app
 
