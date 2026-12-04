@@ -55,6 +55,8 @@ test.each([false, true])(
       `Le 01/02/2025 par ${hasAction ? "claire.morin" : "agent"}`,
     );
     expect(entries[0]).not.toMatchTextContent("à 00:00");
+    // Comparing demande states stays hidden until the redesigned interface ships.
+    expect(screen.queryByRole("button", { name: /comparer/iu })).toBeNull();
   },
 );
 
