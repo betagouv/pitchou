@@ -100,12 +100,6 @@ Files and findings:
 
 The database has 89,377 attachment metadata records. Their file paths do not supply the attachment bytes. Obtain a corresponding file archive before attachment migration.
 
-## Beyond the experimental sample importer
-
-The experimental importer provides previews, a demande-to-dossier identity ledger and transactional sample creation. It refuses existing Onagre-code matches and source or target changes. Extend it as the team resolves mappings, including explicit adoption of existing dossiers and child identities for decisions, comments, species impacts and attachments. Source codes are not unique.
-
-For later updates, compare the last imported source values, incoming source values and current Pitchou values. Flag conflicts instead of overwriting instructeur changes. The sample importer retains raw demande/project payloads and exact mapping versions, but does not apply updates, adopt existing dossiers or migrate child data. Dossier routing and notifications remain disabled for these first trials.
-
 ## Verification
 
 ```sh

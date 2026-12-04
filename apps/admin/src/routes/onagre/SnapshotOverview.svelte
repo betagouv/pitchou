@@ -20,7 +20,7 @@
   </div>
   <div class="admin-panel">
     {#if rehearsal}
-      <strong>Tout le dump</strong><span>analyse et import expérimental par lots</span>
+      <strong>Tout le dump</strong><span>analyse sur une copie de la production</span>
     {:else}
       <strong>Préparation</strong><span>dump et décisions, sans création de dossier</span>
     {/if}

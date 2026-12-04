@@ -41,7 +41,7 @@
     >
     <span
       >{data.deploymentRole === "rehearsal"
-        ? "Environnement de test. Les imports créent des dossiers dans cette base."
+        ? "Environnement de test, sur une copie de la production."
         : "Cet espace conserve le dump et les décisions de reprise."}</span
     >
   </div>
