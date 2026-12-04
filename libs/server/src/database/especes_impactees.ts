@@ -105,7 +105,8 @@ async function synchronizeDossierImpacts(
 
   // An old file may still be shared elsewhere, so its cascade is not enough to clear rows.
   const obsolete = databaseConnection("impact_espece").where({ dossier: current.id });
-  if (fileId) obsolete.whereNot({ source_file: fileId });
+  if (fileId)
+    obsolete.where((rows) => rows.whereNot({ source_file: fileId }).orWhereNull("source_file"));
   await obsolete.delete();
 
   // Materializing an existing file is not an applicant edit, even if no rows existed yet.

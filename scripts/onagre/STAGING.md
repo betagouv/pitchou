@@ -65,9 +65,9 @@ to the first prepared occurrence, as in the full local importer.
 Progress is recorded transactionally in `onagre_local_import.staging_progress`.
 Rerunning the exact bundle resumes committed projects; the underlying importer
 preserves human edits and rejects unowned conflicts. Reports are retained under
-`onagre-import/<bundle-sha256>/` in the private staging bucket. Generated species
-workbooks are uploaded before their database transaction commits. A failed commit
-can leave unreferenced objects; it cannot leave a committed missing attachment.
+`onagre-import/<bundle-sha256>/` in the private staging bucket. Onagre attachments
+are uploaded before their database transaction commits. A failed commit can leave
+unreferenced objects; it cannot leave a committed missing attachment.
 
 Check the final failure list, database counts, sample project membership, reviewer
 access, attachments and both staging URLs before sharing the demonstration.

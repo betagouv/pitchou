@@ -99,3 +99,33 @@ test("un dossier sans impact expose une liste vide", async () => {
 
   expect(result!.especesImpactees).toEqual({ sourceFile: undefined, impacts: [] });
 });
+
+test("des impacts sans fichier source sont servis sans fichier à télécharger", async () => {
+  const { cap, dossier } = await createInstructeurWithDossier(db);
+  await seedEspeceProtegeeReference(
+    [
+      {
+        cd_ref: "2437",
+        classification: "oiseau",
+        noms_scientifiques: ["Morus bassanus"],
+        noms_vernaculaires: ["Fou de Bassan"],
+        cd_type_statuts: ["PN"],
+        codes_liste_rouge: ["LC"],
+      },
+    ],
+    db,
+  );
+  // Onagre provides species rows but no species file.
+  await db("impact_espece").insert({
+    dossier: dossier.id,
+    source_file: null,
+    cd_ref: "2437",
+    classification: "oiseau",
+    impact_type: null,
+  });
+
+  const result = await getDossierFull(dossier.id as DossierId, sessionUserId(cap), db);
+
+  expect(result!.especesImpactees.sourceFile).toBeUndefined();
+  expect(result!.especesImpactees.impacts).toHaveLength(1);
+});

@@ -4,7 +4,7 @@ RETURNS TABLE(fichier uuid, relation text, expert text) LANGUAGE sql STABLE AS $
   UNION SELECT saisine_fichier, 'saisine', coalesce(expert, '') FROM avis_expert WHERE dossier = target AND saisine_fichier IS NOT NULL
   UNION SELECT fichier, 'decision-administrative', '' FROM decision_administrative WHERE dossier = target AND fichier IS NOT NULL
   UNION SELECT especes_impactees, 'especes-impactees', '' FROM dossier WHERE id = target AND especes_impactees IS NOT NULL
-  UNION SELECT source_file, 'especes-impactees', '' FROM impact_espece WHERE dossier = target
+  UNION SELECT source_file, 'especes-impactees', '' FROM impact_espece WHERE dossier = target AND source_file IS NOT NULL
   UNION SELECT fichier, 'piece-jointe-petitionnaire', '' FROM edge_dossier__fichier_pieces_jointes_petitionnaire WHERE dossier = target
   UNION SELECT fichier, 'attachment-autre', '' FROM other_attachment WHERE dossier = target;
 $$;

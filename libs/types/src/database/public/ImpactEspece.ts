@@ -22,8 +22,8 @@ export default interface ImpactEspece {
 
   dossier: DossierId;
 
-  /** The file this row was parsed from. */
-  source_file: FileId;
+  /** The file this row was parsed from. Null when the source provides no species file, as for Onagre imports. */
+  source_file: FileId | null;
 
   /** TAXREF identifier of the impacted espece. No foreign key: 'espece_protegee' is a view, so Postgres cannot enforce one. A CD_REF missing from the referential is reported to the instructrice rather than imported. */
   cd_ref: string;
@@ -54,6 +54,8 @@ export default interface ImpactEspece {
   created_at: Date;
 
   updated_at: Date;
+
+  onagre_activity: string | null;
 }
 
 /**
@@ -66,8 +68,8 @@ export interface ImpactEspeceInitializer {
 
   dossier: DossierId;
 
-  /** The file this row was parsed from. */
-  source_file: FileId;
+  /** The file this row was parsed from. Null when the source provides no species file, as for Onagre imports. */
+  source_file?: FileId | null;
 
   /** TAXREF identifier of the impacted espece. No foreign key: 'espece_protegee' is a view, so Postgres cannot enforce one. A CD_REF missing from the referential is reported to the instructrice rather than imported. */
   cd_ref: string;
@@ -100,6 +102,8 @@ export interface ImpactEspeceInitializer {
 
   /** Default value: CURRENT_TIMESTAMP */
   updated_at?: Date;
+
+  onagre_activity?: string | null;
 }
 
 /**
@@ -111,8 +115,8 @@ export interface ImpactEspeceMutator {
 
   dossier?: DossierId;
 
-  /** The file this row was parsed from. */
-  source_file?: FileId;
+  /** The file this row was parsed from. Null when the source provides no species file, as for Onagre imports. */
+  source_file?: FileId | null;
 
   /** TAXREF identifier of the impacted espece. No foreign key: 'espece_protegee' is a view, so Postgres cannot enforce one. A CD_REF missing from the referential is reported to the instructrice rather than imported. */
   cd_ref?: string;
@@ -143,4 +147,6 @@ export interface ImpactEspeceMutator {
   created_at?: Date;
 
   updated_at?: Date;
+
+  onagre_activity?: string | null;
 }
