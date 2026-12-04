@@ -3,7 +3,7 @@ import { connect, initialize } from "./connection.mjs";
 import { importSamples } from "./run.mjs";
 import { projectForSample } from "./fixtures.mjs";
 import { disposableClient, seedReviewer } from "./disposable.mjs";
-import { verifyOrganisations } from "./actors/verify-organisations.mjs";
+import { verifyPersonnesMoralesSansSiret } from "./actors/verify-personnes-morales-sans-siret.mjs";
 import { verifySourceActors } from "./actors/verify-source.mjs";
 const disposable = process.argv[2] === "--disposable";
 const email = disposable ? "actors-verifier@example.test" : process.argv[2];
@@ -40,7 +40,7 @@ try {
         type: "personne_morale",
         siret,
         values: {
-          legal_name: "Synthetic organisation",
+          legal_name: "Synthetic company",
           address: "Historical address",
           postal_code: "75001",
           insee_code: "75056",
@@ -119,7 +119,7 @@ try {
     await client.query("SELECT porteur_de_projet FROM dossier WHERE id=$1", [first.dossierId])
   ).rows[0].porteur_de_projet;
   sample.proposal.contacts[0].values.phone = "0102030405";
-  sample.proposal.porteur.values.legal_name = "Corrected synthetic organisation";
+  sample.proposal.porteur.values.legal_name = "Corrected synthetic company";
   const corrected = await run();
   assert.equal(corrected.outcomes.find((x) => x.table === "personne_physique").targetId, personId);
   assert.equal(corrected.outcomes.filter((x) => x.status === "updated").length, 2);
@@ -206,7 +206,7 @@ try {
       .rows[0].legal_name,
     "Existing legal name",
   );
-  await verifyOrganisations(client, sample, run);
+  await verifyPersonnesMoralesSansSiret(client, sample, run);
   await verifySourceActors(client, sample, run);
   console.log(
     "Passed PostgreSQL actor checks: stable replay, demande creator admin note and comment, shared SIRET porteurs, separate persons, corrections, local-edit preservation/conflicts, deleted/reassigned/shared-person protection, retained contacts, physical porteurs, unowned company preservation, pétitionnaire decision (Bénéficiaire, coordinator contact, physical porteur, former contact removal and edit protection). All fixtures rolled back.",

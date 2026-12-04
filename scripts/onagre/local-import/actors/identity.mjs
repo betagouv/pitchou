@@ -19,15 +19,19 @@ export async function assertPrivatePerson(client, personId, dossierId) {
     );
 }
 
-export async function assertPrivateOrganisation(client, organisationId, dossierId) {
+export async function assertPrivatePersonneMoraleSansSiret(
+  client,
+  personneMoraleSansSiretId,
+  dossierId,
+) {
   const other = await client.query(
     `SELECT 1 FROM porteur_de_projet p JOIN dossier d ON d.porteur_de_projet=p.id
-    WHERE p.organisation=$1 AND d.id<>$2`,
-    [organisationId, dossierId],
+    WHERE p.personne_morale_sans_siret=$1 AND d.id<>$2`,
+    [personneMoraleSansSiretId, dossierId],
   );
   if (other.rows.length > 0)
     throw new Error(
-      "Imported organisation is now shared with another demande; reconcile before importing",
+      "Imported personne morale sans SIRET is now shared with another demande; reconcile before importing",
     );
 }
 
@@ -42,16 +46,22 @@ export async function assertPorteurRelationship(client, previous, key, sourceKey
     !link ||
     link.personne_morale !== previous.siret ||
     link.personne_physique !== previous.personId ||
-    link.organisation !== (previous.organisationId ?? null)
+    link.personne_morale_sans_siret !== (previous.personneMoraleSansSiretId ?? null)
   )
     throw new Error("Imported porteur relationship changed");
-  if (previous.organisationId) {
-    const organisation = await identity(client, key, `${sourceKey}:organisation`);
+  if (previous.personneMoraleSansSiretId) {
+    const owned = await identity(client, key, `${sourceKey}:personne_morale_sans_siret`);
     if (
-      organisation?.table_name !== "organisation" ||
-      organisation.target_id !== String(previous.organisationId)
+      owned?.table_name !== "personne_morale_sans_siret" ||
+      owned.target_id !== String(previous.personneMoraleSansSiretId)
     )
-      throw new Error("Imported organisation ownership changed; reconcile before importing");
-    await assertPrivateOrganisation(client, previous.organisationId, dossierId);
+      throw new Error(
+        "Imported personne morale sans SIRET ownership changed; reconcile before importing",
+      );
+    await assertPrivatePersonneMoraleSansSiret(
+      client,
+      previous.personneMoraleSansSiretId,
+      dossierId,
+    );
   }
 }

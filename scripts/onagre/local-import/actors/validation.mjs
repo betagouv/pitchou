@@ -1,9 +1,11 @@
-import { isOrganisation } from "../../../../libs/common/src/organisation.ts";
+import { isPersonneMoraleSansSiret } from "../../../../libs/common/src/personneMoraleSansSiret.ts";
 import { personFieldLength } from "./source.mjs";
 
 const personColumns = ["first_names", "last_name", "email", "address", "phone", "role"];
 const companyColumns = ["legal_name", "address", "postal_code", "insee_code"];
-const organisationColumns = [
+// Prepared files describe a personne morale without SIRET as an `organisation` with provenance
+// columns; only its name, address and SIREN are imported.
+const preparedOrganisationColumns = [
   "name",
   "address",
   "siren",
@@ -76,15 +78,14 @@ export function validateActors(proposal) {
         (url) => typeof url === "string" && url.startsWith("https://"),
       )
     )
-      throw new Error("Organisation requires a verified SIRET and supporting evidence");
+      throw new Error("Personne morale requires a verified SIRET and supporting evidence");
   } else if (porteur.type === "organisation") {
+    const { name, address, siren } = porteur.values ?? {};
     if (
       Object.keys(porteur).some((key) => !["type", "values"].includes(key)) ||
-      !fields(porteur.values, organisationColumns) ||
-      !isOrganisation({ ...porteur.values, type: "organisation" })
+      !fields(porteur.values, preparedOrganisationColumns) ||
+      !isPersonneMoraleSansSiret({ type: "personne_morale_sans_siret", name, address, siren })
     )
-      throw new Error(
-        "Organisation requires explicit provenance and consistent verification evidence",
-      );
+      throw new Error("Personne morale sans SIRET requires a name and, if any, a 9-digit SIREN");
   } else throw new Error("Invalid porteur type");
 }

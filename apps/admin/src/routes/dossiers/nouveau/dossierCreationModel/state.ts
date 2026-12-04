@@ -1,4 +1,4 @@
-import { organisationForm } from "../../organisation.ts";
+import { personneMoraleSansSiretForm } from "../../personneMoraleSansSiret.ts";
 export type CreationCommune = {
   name: string;
   code?: string;
@@ -17,7 +17,11 @@ export type CreationProjectMap = {
   [key: string]: unknown;
 };
 
-export type DemandeurType = "" | "personne_physique" | "personne_morale" | "organisation";
+export type DemandeurType =
+  | ""
+  | "personne_physique"
+  | "personne_morale"
+  | "personne_morale_sans_siret";
 export type DossierCreationModel = ReturnType<typeof createDossierCreationModel>;
 export type CompanyDetailsChoice = "" | "keep" | "reset";
 
@@ -98,7 +102,7 @@ export function createDossierCreationModel() {
 function createDemandeurFields() {
   return {
     demandeurType: "" as DemandeurType,
-    organisation: organisationForm(),
+    personneMoraleSansSiret: personneMoraleSansSiretForm(),
     physicalLastName: "",
     physicalFirstNames: "",
     physicalQualification: "",

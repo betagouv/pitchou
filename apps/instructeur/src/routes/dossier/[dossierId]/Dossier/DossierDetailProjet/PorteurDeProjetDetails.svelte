@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
-  import { organisationStatusLabel } from "@pitchou/common/porteurDeProjet.ts";
   import type { FieldChange } from "@pitchou/types/notification.ts";
   import type { PorteurDeProjet } from "@pitchou/types/porteurDeProjet.ts";
   import { porteurDeProjetName } from "#lib/dossier/displayDossier.ts";
@@ -27,11 +26,7 @@
     </h4>
     {#if porteur}
       <p class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon fr-mb-0">
-        {porteur.type === "organisation"
-          ? organisationStatusLabel(porteur)
-          : porteur.type === "entreprise"
-            ? "Personne morale"
-            : "Personne physique"}
+        {porteur.type === "personne_physique" ? "Personne physique" : "Personne morale"}
       </p>
     {/if}
   </div>

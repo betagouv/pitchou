@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { organisationErrors } from "./organisation.ts";
+  import { personneMoraleSansSiretErrors } from "./personneMoraleSansSiret.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { onMount, tick } from "svelte";
   import { goto } from "$app/navigation";
@@ -38,8 +38,8 @@
       showPorteurErrors = true;
       await tick();
       const fieldId =
-        invalidField === "organisation"
-          ? `organisation-${Object.keys(organisationErrors(porteur.organisation))[0]}`
+        invalidField === "personneMoraleSansSiret"
+          ? `personne-morale-sans-siret-${Object.keys(personneMoraleSansSiretErrors(porteur.personneMoraleSansSiret))[0]}`
           : porteurFieldIds[invalidField];
       document.querySelector<HTMLElement>(`#${CSS.escape(fieldId)}`)?.focus();
       return;

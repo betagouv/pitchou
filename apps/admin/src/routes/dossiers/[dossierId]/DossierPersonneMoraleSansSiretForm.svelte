@@ -4,9 +4,13 @@
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import type { AdminDossierDetail } from "#lib/actions/adminDossiers.ts";
   import { updateDossierPorteur } from "#lib/actions/adminPorteur.ts";
-  import { organisationErrors, organisationForm, organisationPayload } from "../organisation.ts";
+  import {
+    personneMoraleSansSiretErrors,
+    personneMoraleSansSiretForm,
+    personneMoraleSansSiretPayload,
+  } from "../personneMoraleSansSiret.ts";
   import { legalSiretError } from "../nouveau/dossierCreationModel.ts";
-  import OrganisationFields from "../OrganisationFields.svelte";
+  import PersonneMoraleSansSiretFields from "../PersonneMoraleSansSiretFields.svelte";
 
   let {
     detail,
@@ -16,12 +20,14 @@
     onSaved: (updated: AdminDossierDetail) => Promise<void> | void;
   } = $props();
   // svelte-ignore state_referenced_locally
-  let organisation = $state(
-    organisationForm(
-      detail.porteur_de_projet?.type === "organisation" ? detail.porteur_de_projet : null,
+  let personneMorale = $state(
+    personneMoraleSansSiretForm(
+      detail.porteur_de_projet?.type === "personne_morale_sans_siret"
+        ? detail.porteur_de_projet
+        : null,
     ),
   );
-  let type = $state<"organisation" | "entreprise">("organisation");
+  let type = $state<"personne_morale_sans_siret" | "entreprise">("personne_morale_sans_siret");
   let siret = $state("");
   let saving = $state(false);
   let showErrors = $state(false);
@@ -34,8 +40,8 @@
     showErrors = true;
     saveError = null;
     const field =
-      type === "organisation"
-        ? Object.keys(organisationErrors(organisation))[0]
+      type === "personne_morale_sans_siret"
+        ? Object.keys(personneMoraleSansSiretErrors(personneMorale))[0]
         : legalSiretError(siret)
           ? "siret"
           : undefined;
@@ -49,8 +55,8 @@
     try {
       const updated = await updateDossierPorteur(
         detail.dossier.id,
-        type === "organisation"
-          ? { type, ...organisationPayload(organisation) }
+        type === "personne_morale_sans_siret"
+          ? { type, ...personneMoraleSansSiretPayload(personneMorale) }
           : { type, siret: siret.replaceAll(" ", "") },
       );
       await onSaved(updated);
@@ -63,28 +69,31 @@
   }
 </script>
 
-<form
-  class="dossier-form"
-  onsubmit={save}
-  novalidate
-  aria-label="Vérifier le porteur de projet Onagre"
->
-  <h2>Porteur de projet</h2>
+<form class="dossier-form" onsubmit={save} novalidate aria-labelledby="onagre-porteur-title">
+  <h2 id="onagre-porteur-title">Porteur de projet</h2>
   <fieldset disabled={saving} class="fr-fieldset">
     <legend class="fr-fieldset__legend">Identification du porteur de projet</legend>
     <div class="fr-radio-group fr-fieldset__element">
-      <input id="onagre-porteur-organisation" type="radio" value="organisation" bind:group={type} />
-      <label class="fr-label" for="onagre-porteur-organisation"
-        >Organisation sans SIRET confirmé</label
-      >
+      <input
+        id="onagre-porteur-sans-siret"
+        type="radio"
+        value="personne_morale_sans_siret"
+        bind:group={type}
+      />
+      <label class="fr-label" for="onagre-porteur-sans-siret">Personne morale sans SIRET</label>
     </div>
     <div class="fr-radio-group fr-fieldset__element">
       <input id="onagre-porteur-establishment" type="radio" value="entreprise" bind:group={type} />
       <label class="fr-label" for="onagre-porteur-establishment">Personne morale avec SIRET</label>
     </div>
   </fieldset>
-  {#if type === "organisation"}
-    <OrganisationFields {organisation} {showErrors} disabled={saving} idPrefix="onagre-porteur" />
+  {#if type === "personne_morale_sans_siret"}
+    <PersonneMoraleSansSiretFields
+      {personneMorale}
+      {showErrors}
+      disabled={saving}
+      idPrefix="onagre-porteur"
+    />
   {:else}
     <div class="fr-input-group" class:fr-input-group--error={siretError}>
       <label class="fr-label" for="onagre-porteur-siret"

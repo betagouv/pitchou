@@ -3,7 +3,7 @@ import type {
   PorteurDeProjet,
   PorteurDeProjetEntreprise,
   PorteurDeProjetPersonnePhysique,
-  PorteurDeProjetOrganisation,
+  PorteurDeProjetPersonneMoraleSansSiret,
 } from "@pitchou/types/porteurDeProjet.ts";
 
 const personnePhysiqueColumns = [
@@ -31,27 +31,19 @@ const entrepriseColumns = [
   "department",
   "region",
 ] as const;
-const organisationColumns = [
-  "name",
-  "address",
-  "siren",
-  "verification_status",
-  "source",
-  "source_reference",
-  "verification_evidence",
-] as const;
+const personneMoraleSansSiretColumns = ["name", "address", "siren"] as const;
 
 // Flat columns of the porteur, gathered back into one object by `withPorteurDeProjet`.
 export const porteurDeProjetColumns = [
   "porteur_de_projet.personne_physique as porteur_personne_physique",
   "porteur_de_projet.personne_morale as porteur_personne_morale",
-  "porteur_de_projet.organisation as porteur_organisation",
+  "porteur_de_projet.personne_morale_sans_siret as porteur_personne_morale_sans_siret",
   ...personnePhysiqueColumns.map((column) => `porteur_pp.${column} as porteur_pp_${column}`),
   ...entrepriseColumns.map(
     (column) => `porteur_entreprise.${column} as porteur_entreprise_${column}`,
   ),
-  ...organisationColumns.map(
-    (column) => `porteur_organisation.${column} as porteur_organisation_${column}`,
+  ...personneMoraleSansSiretColumns.map(
+    (column) => `porteur_sans_siret.${column} as porteur_sans_siret_${column}`,
   ),
 ];
 
@@ -69,9 +61,9 @@ export function joinPorteurDeProjet<T extends Knex.QueryBuilder>(query: T): T {
       "porteur_de_projet.personne_morale",
     )
     .leftJoin(
-      "organisation as porteur_organisation",
-      "porteur_organisation.id",
-      "porteur_de_projet.organisation",
+      "personne_morale_sans_siret as porteur_sans_siret",
+      "porteur_sans_siret.id",
+      "porteur_de_projet.personne_morale_sans_siret",
     );
   return query;
 }
@@ -93,19 +85,26 @@ export function withPorteurDeProjet<T extends object>(
   const row = dossier as Record<string, unknown>;
   const personnePhysique = takeColumns(row, "porteur_pp_", personnePhysiqueColumns);
   const entreprise = takeColumns(row, "porteur_entreprise_", entrepriseColumns);
-  const organisation = takeColumns(row, "porteur_organisation_", organisationColumns);
+  const personneMoraleSansSiret = takeColumns(
+    row,
+    "porteur_sans_siret_",
+    personneMoraleSansSiretColumns,
+  );
   const isEntreprise = row.porteur_personne_morale != null;
   const isPersonnePhysique = row.porteur_personne_physique != null;
-  const isOrganisation = row.porteur_organisation != null;
+  const isPersonneMoraleSansSiret = row.porteur_personne_morale_sans_siret != null;
   delete row.porteur_personne_morale;
   delete row.porteur_personne_physique;
-  delete row.porteur_organisation;
+  delete row.porteur_personne_morale_sans_siret;
   row.porteur_de_projet = isEntreprise
     ? ({ type: "entreprise", ...entreprise } as PorteurDeProjetEntreprise)
     : isPersonnePhysique
       ? ({ type: "personne_physique", ...personnePhysique } as PorteurDeProjetPersonnePhysique)
-      : isOrganisation
-        ? ({ type: "organisation", ...organisation } as PorteurDeProjetOrganisation)
+      : isPersonneMoraleSansSiret
+        ? ({
+            type: "personne_morale_sans_siret",
+            ...personneMoraleSansSiret,
+          } as PorteurDeProjetPersonneMoraleSansSiret)
         : null;
   return dossier as T & { porteur_de_projet: PorteurDeProjet | null };
 }

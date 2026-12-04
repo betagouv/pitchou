@@ -22,14 +22,10 @@ afterAll(async () => {
 beforeEach(async () => truncateAll(fixture.db));
 
 const declared: AdminPorteurUpdate = {
-  type: "organisation",
+  type: "personne_morale_sans_siret",
   name: "Commune de Tours",
   address: null,
   siren: null,
-  verification_status: "source_declared",
-  source: "onagre",
-  source_reference: "acteur-42",
-  verification_evidence: null,
 };
 async function administrator(): Promise<UserId> {
   const [actor] = await fixture
@@ -54,7 +50,7 @@ async function snapshot(id: number) {
   };
 }
 
-test("Onagre organisation edits and SIRET upgrades preserve contacts and legacy identities", async () => {
+test("Onagre personne morale sans SIRET edits and SIRET upgrades preserve contacts and legacy identities", async () => {
   const { db } = fixture;
   const actor = await administrator();
   const [legacy] = await db("personne")
@@ -83,12 +79,7 @@ test("Onagre organisation edits and SIRET upgrades preserve contacts and legacy 
     email: "contact@example.org",
   });
   const before = await snapshot(id);
-  const verified: AdminPorteurUpdate = {
-    ...declared,
-    verification_status: "verified",
-    siren: "123456789",
-    verification_evidence: "Registry extract",
-  };
+  const verified: AdminPorteurUpdate = { ...declared, siren: "123456789" };
   await save(id, verified, actor);
   expect(await snapshot(id)).toEqual(before);
   await save(id, { type: "entreprise", siret: "12345678900001" as EntrepriseSiret }, actor);
@@ -97,10 +88,13 @@ test("Onagre organisation edits and SIRET upgrades preserve contacts and legacy 
     .join("porteur_de_projet", "porteur_de_projet.id", "dossier.porteur_de_projet")
     .where("dossier.id", id)
     .first("porteur_de_projet.*");
-  expect(porteur).toMatchObject({ personne_morale: "12345678900001", organisation: null });
-  expect(await db("organisation").first("verification_evidence", "source_reference")).toEqual({
-    verification_evidence: "Registry extract",
-    source_reference: "acteur-42",
+  expect(porteur).toMatchObject({
+    personne_morale: "12345678900001",
+    personne_morale_sans_siret: null,
+  });
+  expect(await db("personne_morale_sans_siret").first("name", "siren")).toEqual({
+    name: declared.name,
+    siren: "123456789",
   });
   const audit = await db("administration_event").orderBy("id");
   expect(audit).toHaveLength(2);
@@ -116,7 +110,7 @@ test("Pitchou dossiers can use the same narrow porteur update", async () => {
   const actor = await administrator();
   const dossier = await createDossier(fixture.db, { source: "pitchou" });
   await save(dossier.id, declared, actor);
-  expect(await fixture.db("organisation")).toHaveLength(1);
+  expect(await fixture.db("personne_morale_sans_siret")).toHaveLength(1);
 });
 
 test.each(["demarche_numerique", "unknown", "gunenv", "import_fichier"])(
@@ -130,13 +124,13 @@ test.each(["demarche_numerique", "unknown", "gunenv", "import_fichier"])(
     const before = await db("dossier").where({ id }).first();
     await expect(save(id, { ...declared, name: "Changed" }, actor)).rejects.toThrow();
     expect(await db("dossier").where({ id }).first()).toEqual(before);
-    expect(await db("organisation").first("name")).toEqual({ name: declared.name });
+    expect(await db("personne_morale_sans_siret").first("name")).toEqual({ name: declared.name });
     expect(await db("administration_event")).toHaveLength(0);
   },
 );
 
-test("missing dossiers cannot create an organisation or audit record", async () => {
+test("missing dossiers cannot create a personne morale sans SIRET or audit record", async () => {
   await expect(save(999999, declared, await administrator())).rejects.toThrow("introuvable");
-  expect(await fixture.db("organisation")).toHaveLength(0);
+  expect(await fixture.db("personne_morale_sans_siret")).toHaveLength(0);
   expect(await fixture.db("administration_event")).toHaveLength(0);
 });

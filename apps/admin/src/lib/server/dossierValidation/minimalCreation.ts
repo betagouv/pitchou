@@ -4,7 +4,7 @@ import type { AdminDossierRelations } from "@pitchou/server/database/dossier_adm
 import type { EntrepriseSiret } from "@pitchou/types/database/public/Entreprise.ts";
 
 import { rejectUnknownProperties } from "../requestValidation";
-import { parseOrganisation } from "./organisation.ts";
+import { parsePersonneMoraleSansSiret } from "./personneMoraleSansSiret.ts";
 
 const trimmed = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
@@ -18,13 +18,13 @@ export function parseMinimalCreationRelations(
   }
   const porteur = raw as Record<string, unknown>;
 
-  if (porteur.type === "organisation") {
+  if (porteur.type === "personne_morale_sans_siret") {
     const { type: _type, ...fields } = porteur;
     return {
-      demandeur_type: "organisation",
+      demandeur_type: "personne_morale_sans_siret",
       demandeur_personne_physique: null,
       demandeur_personne_morale: null,
-      demandeur_organisation: parseOrganisation(fields),
+      demandeur_personne_morale_sans_siret: parsePersonneMoraleSansSiret(fields),
       identites: [],
     };
   }

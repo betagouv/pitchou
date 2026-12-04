@@ -32,9 +32,9 @@ export function exportDossiersQuery(
       "porteur_pp.first_names as demandeur_personne_physique_first_names",
       "porteur_entreprise.legal_name as demandeur_personne_morale_legal_name",
       "porteur_entreprise.siret as demandeur_personne_morale_siret",
-      trx.raw(`case when porteur_organisation.id is null then null else
-        (to_jsonb(porteur_organisation) - 'id') || jsonb_build_object('type', 'organisation')
-        end as organisation`),
+      trx.raw(`case when porteur_sans_siret.id is null then null else
+        (to_jsonb(porteur_sans_siret) - 'id') || jsonb_build_object('type', 'personne_morale_sans_siret')
+        end as personne_morale_sans_siret`),
       "linked_to_ae_regime",
       "ddep_required",
       "er_mesures_sufficient",

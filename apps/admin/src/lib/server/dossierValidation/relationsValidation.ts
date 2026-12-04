@@ -11,7 +11,7 @@ import type {
 import type { EntrepriseSiret } from "@pitchou/types/database/public/Entreprise.ts";
 
 import { rejectUnknownProperties } from "../requestValidation";
-import { parseOrganisation } from "./organisation.ts";
+import { parsePersonneMoraleSansSiret } from "./personneMoraleSansSiret.ts";
 
 const RELATION_PROPERTIES = new Set([
   "demandeur_type",
@@ -132,27 +132,32 @@ function parseIdentites(raw: unknown): AdminDossierIdentite[] {
 export function parseDossierRelations(raw: unknown): AdminDossierRelations {
   const record =
     raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  const { demandeur_organisation, ...legacy } = record;
+  const { demandeur_personne_morale_sans_siret, ...legacy } = record;
   const value = parseExactObject(legacy, "relations", RELATION_PROPERTIES);
   const demandeurType = parseString(value, "demandeur_type");
   const identites = parseIdentites(value.identites);
 
-  if (demandeurType === "organisation") {
+  if (demandeurType === "personne_morale_sans_siret") {
     if (value.demandeur_personne_morale !== null || value.demandeur_personne_physique !== null)
       error(
         400,
-        "Une organisation sans SIRET ne peut pas également désigner une personne ou un établissement.",
+        "Une personne morale sans SIRET ne peut pas également désigner une personne ou un établissement.",
       );
     return {
-      demandeur_type: "organisation",
+      demandeur_type: "personne_morale_sans_siret",
       demandeur_personne_physique: null,
       demandeur_personne_morale: null,
-      demandeur_organisation: parseOrganisation(demandeur_organisation),
+      demandeur_personne_morale_sans_siret: parsePersonneMoraleSansSiret(
+        demandeur_personne_morale_sans_siret,
+      ),
       identites,
     };
   }
-  if (demandeur_organisation != null)
-    error(400, "Les informations d’organisation doivent être nulles pour ce type de porteur.");
+  if (demandeur_personne_morale_sans_siret != null)
+    error(
+      400,
+      "Les informations de personne morale sans SIRET doivent être nulles pour ce type de porteur.",
+    );
 
   if (demandeurType === "personne_physique") {
     if (value.demandeur_personne_morale !== null) {

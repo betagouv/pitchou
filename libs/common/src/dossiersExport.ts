@@ -1,6 +1,5 @@
 import type { ExportDossier, ExportEspece } from "@pitchou/types/dossierExport.ts";
 import { calendarDateLabel } from "./calendarDate.ts";
-import { organisationStatusLabel } from "./porteurDeProjet.ts";
 
 export const dossiersExportHeaders = [
   "N° dossier",
@@ -113,13 +112,11 @@ export function dossierExportRow(dossier: ExportDossier): (string | number)[] {
     [...new Set(dossier.followers)].sort().join(" ; "),
     dossier.primary_department ?? "",
     localisation(dossier),
-    dossier.organisation
+    dossier.personne_morale_sans_siret
       ? [
-          dossier.organisation.name,
-          organisationStatusLabel(dossier.organisation),
-          dossier.organisation.verification_status === "verified" && dossier.organisation.siren
-            ? `SIREN ${dossier.organisation.siren}`
-            : null,
+          dossier.personne_morale_sans_siret.name,
+          dossier.personne_morale_sans_siret.siren &&
+            `SIREN ${dossier.personne_morale_sans_siret.siren}`,
         ]
           .filter(Boolean)
           .join(" ; ")

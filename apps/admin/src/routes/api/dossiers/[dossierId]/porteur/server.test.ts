@@ -22,15 +22,11 @@ vi.mock("@pitchou/server/database/dossier_admin_list.ts", () => ({
   getDossierDetailForAdmin: vi.fn(),
 }));
 
-const organisation = {
-  type: "organisation",
+const personneMorale = {
+  type: "personne_morale_sans_siret",
   name: "Commune de Tours",
   address: null,
   siren: null,
-  verification_status: "source_declared",
-  source: "onagre",
-  source_reference: "acteur-42",
-  verification_evidence: null,
 };
 function event(body: unknown, id = "42") {
   return {
@@ -52,13 +48,8 @@ beforeEach(() => {
 });
 
 test.each([
-  organisation,
-  {
-    ...organisation,
-    verification_status: "verified",
-    siren: "123456789",
-    verification_evidence: "Registry",
-  },
+  personneMorale,
+  { ...personneMorale, siren: "123456789" },
   { type: "entreprise", siret: "12345678900001" },
 ])("updates only the porteur under the locked admin permission guard: %j", async (porteur) => {
   const input = event({ porteur_de_projet: porteur });
@@ -85,16 +76,16 @@ test.each([
   {
     porteur_de_projet: { type: "entreprise", siret: "12345678900001", legal_name: "New name" },
   },
-  { porteur_de_projet: organisation, relations: {} },
-  { porteur_de_projet: organisation, "": "Unexpected field" },
-  { porteur_de_projet: { ...organisation, "": "Unexpected field" } },
+  { porteur_de_projet: personneMorale, relations: {} },
+  { porteur_de_projet: personneMorale, "": "Unexpected field" },
+  { porteur_de_projet: { ...personneMorale, "": "Unexpected field" } },
   {
     porteur_de_projet: { type: "entreprise", siret: "12345678900001", "": "Unexpected field" },
   },
-  { porteur_de_projet: { ...organisation, id: 1 } },
-  { porteur_de_projet: { ...organisation, name: " " } },
-  { porteur_de_projet: { ...organisation, siren: "123456789" } },
-  { porteur_de_projet: { ...organisation, verification_status: "verified" } },
+  { porteur_de_projet: { ...personneMorale, id: 1 } },
+  { porteur_de_projet: { ...personneMorale, name: " " } },
+  { porteur_de_projet: { ...personneMorale, siren: "123" } },
+  { porteur_de_projet: { ...personneMorale, source: "onagre" } },
 ])("rejects invalid or broader payloads before opening the transaction: %j", async (body) => {
   await expect(PUT(event(body))).rejects.toMatchObject({ status: 400 });
   expect(withAdminWriteAccess).not.toHaveBeenCalled();
@@ -102,7 +93,7 @@ test.each([
 });
 
 test.each(["invalid", "1.5", "0", "-1"])("rejects invalid dossier id %s", async (id) => {
-  await expect(PUT(event({ porteur_de_projet: organisation }, id))).rejects.toMatchObject({
+  await expect(PUT(event({ porteur_de_projet: personneMorale }, id))).rejects.toMatchObject({
     status: 400,
   });
   expect(withAdminWriteAccess).not.toHaveBeenCalled();
@@ -114,13 +105,13 @@ test.each([
   [new DossierPorteurReadOnlyError(42 as DossierId), 409],
 ])("maps rejected dossier writes to HTTP errors", async (caught, status) => {
   vi.mocked(updatePorteurFromAdmin).mockRejectedValue(caught);
-  await expect(PUT(event({ porteur_de_projet: organisation }))).rejects.toMatchObject({ status });
+  await expect(PUT(event({ porteur_de_projet: personneMorale }))).rejects.toMatchObject({ status });
   expect(getDossierDetailForAdmin).not.toHaveBeenCalled();
 });
 
 test("a permission rejection after parsing prevents the update and response reload", async () => {
   vi.mocked(withAdminWriteAccess).mockRejectedValue({ status: 403 });
-  await expect(PUT(event({ porteur_de_projet: organisation }))).rejects.toMatchObject({
+  await expect(PUT(event({ porteur_de_projet: personneMorale }))).rejects.toMatchObject({
     status: 403,
   });
   expect(updatePorteurFromAdmin).not.toHaveBeenCalled();

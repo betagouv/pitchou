@@ -1,9 +1,9 @@
-import type { PorteurDeProjetOrganisation } from "@pitchou/types/porteurDeProjet.ts";
+import type { PorteurDeProjetPersonneMoraleSansSiret } from "@pitchou/types/porteurDeProjet.ts";
 import type { AdminDossierDetail } from "./adminDossierTypes.ts";
 import { checkResponse } from "./adminResponse.ts";
 
 export type AdminPorteurUpdate =
-  | PorteurDeProjetOrganisation
+  | PorteurDeProjetPersonneMoraleSansSiret
   | { type: "entreprise"; siret: string };
 
 export async function updateDossierPorteur(

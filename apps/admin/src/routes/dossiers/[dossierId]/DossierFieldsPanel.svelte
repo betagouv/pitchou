@@ -6,7 +6,7 @@
   import { activiteFormContext } from "#lib/activiteReferentiel.ts";
   import DossierAdminForm from "./DossierAdminForm.svelte";
   import DossierNativeIntakeForm from "./DossierNativeIntakeForm.svelte";
-  import DossierOrganisationForm from "./DossierOrganisationForm.svelte";
+  import DossierPersonneMoraleSansSiretForm from "./DossierPersonneMoraleSansSiretForm.svelte";
   import DossierDetailHeader from "./DossierDetailHeader.svelte";
   import DossierDeleteSection from "./DossierDeleteSection.svelte";
 
@@ -50,8 +50,8 @@
       </p>
     </div>
   {/if}
-  {#if detail.source === "onagre" && (!detail.porteur_de_projet || detail.porteur_de_projet.type === "organisation") && can("admin:dossiers:update")}
-    <DossierOrganisationForm {detail} onSaved={onChanged} />
+  {#if detail.source === "onagre" && (!detail.porteur_de_projet || detail.porteur_de_projet.type === "personne_morale_sans_siret") && can("admin:dossiers:update")}
+    <DossierPersonneMoraleSansSiretForm {detail} onSaved={onChanged} />
   {/if}
   {#if !referentiel && !referentielError}
     <Loader />

@@ -76,7 +76,7 @@ test("rejects invalid, duplicate and cross-project identities before writing", (
   assert.throws(() => validateProjects([blank]), /label/u);
 });
 
-test("shared organisations cannot receive contradictory prepared metadata in one batch", () => {
+test("shared companies cannot receive contradictory prepared metadata in one batch", () => {
   const project = groupPreparedDemandes([sample("1"), sample("2")])[0];
   const porteur = {
     type: "personne_morale",
