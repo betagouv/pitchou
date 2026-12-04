@@ -21,18 +21,32 @@ export async function listDossierAssignments(
   const dossier = await database("dossier").where({ id: dossierId }).first();
   if (!dossier) throw new TypeError("Dossier introuvable");
   const members = await sharedDossierIds(database, [dossierId]);
+  // Each demande of the project contributes its own matches and access; the strongest access wins.
+  const memberAccess = database("groupe_instructeurs as g")
+    .joinRaw("CROSS JOIN dossier d")
+    .whereIn("d.id", members)
+    .select(
+      "g.id as groupe",
+      database.raw(`${groupMatchesSql()} as matches, ${groupAccessSql()} as level`),
+    );
+  const projectAccess = database
+    .from(memberAccess.as("member_access"))
+    .groupBy("groupe")
+    .select(
+      "groupe",
+      database.raw(`bool_or(matches) as automatic, CASE WHEN bool_or(level = 'instruct')
+        THEN 'instruct' WHEN bool_or(level IS NOT NULL) THEN 'read' END as access_level`),
+    );
   const groups = await database("groupe_instructeurs as g")
     .leftJoin("dossier_group_override as o", (join) =>
       join.on("o.groupe_instructeurs", "g.id").andOnVal("o.dossier", dossierId),
     )
+    .join(projectAccess.as("a"), "a.groupe", "g.id")
     .select("g.id", "g.name", "g.active", "o.mode", "o.access_level as manualAccessLevel")
     .select(
-      database.raw(
-        ` ${groupMatchesSql()} as automatic, ${groupAccessSql()} IS NOT NULL as assigned, ${groupAccessSql()} as "accessLevel"`,
-      ),
+      "a.automatic",
+      database.raw(`a.access_level IS NOT NULL as assigned, a.access_level as "accessLevel"`),
     )
-    .joinRaw("CROSS JOIN dossier d")
-    .where("d.id", dossierId)
     .orderBy("g.name");
   const rules = await database("group_routing_rule as r")
     .distinct("r.*")
