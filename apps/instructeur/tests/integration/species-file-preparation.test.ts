@@ -69,3 +69,33 @@ test("preparation skips stored imports per dossier and file, retaining shared an
   expect(await db("impact_espece")).toHaveLength(3);
   expect(await db("action_dossier")).toHaveLength(0);
 });
+
+test("a synchronized species file replaces impacts that have no source file", async () => {
+  const [{ id }] = await db("file")
+    .insert({ id: randomUUID(), size: "0", name: "especes.ods", media_type: "text/plain" })
+    .returning("id");
+  const file = id as FileId;
+  const dossier = await createDossier(db, { demarche_numerique_number: "201" });
+  await db("impact_espece").insert({
+    dossier: dossier.id,
+    source_file: null,
+    cd_ref: "2437",
+    classification: "oiseau",
+  });
+  await db.transaction(async (trx) => {
+    const { preparedFiles } = await prepareDossierFiles(
+      { especesImpactees: new Map([[201, file]]), piecesJointesPetitionnaire: new Map() },
+      trx,
+    );
+    await synchronizeFichiersEspecesImpacteesFromDS88444(
+      new Map([[201, file]]),
+      new Map([[201, dossier.id as DossierId]]),
+      trx,
+      preparedFiles,
+    );
+  });
+  expect(await db("impact_espece").where({ dossier: dossier.id, source_file: null })).toEqual([]);
+  expect(await db("dossier").where({ id: dossier.id }).first("especes_impactees")).toEqual({
+    especes_impactees: file,
+  });
+});
