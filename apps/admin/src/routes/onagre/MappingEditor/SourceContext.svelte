@@ -1,16 +1,12 @@
 <script lang="ts">
-  import type { OnagreActivities } from "@pitchou/types/onagreActivities.ts";
-  import ActivityWorksheet from "../ActivityWorksheet.svelte";
   import { page } from "$app/state";
   import type { OnagreMapping, OnagreTable } from "@pitchou/types/onagre.ts";
   let {
     mapping,
     table,
-    activityWorkspace = null,
   }: {
     mapping: OnagreMapping;
     table?: OnagreTable;
-    activityWorkspace?: OnagreActivities | null;
   } = $props();
   import WorkbookOriginal from "./WorkbookOriginal.svelte";
   import SourceRelations from "./SourceRelations.svelte";
@@ -71,10 +67,6 @@
   {#if mapping.context}<p class="mapping-source-description">{mapping.context}</p>{/if}
   {#if field}<SourceRelations relations={mapping.relations} />{/if}
   <WorkbookOriginal {mapping} />
-  {#if activityWorkspace && mapping.section === "objet" && !field}<ActivityWorksheet
-      workspace={activityWorkspace}
-      mappingKey={mapping.key}
-    />{/if}
   {#if field && table}<section class="mapping-samples" aria-busy={loading}>
       <h4>Exemples du dump</h4>
       {#if loading}<p role="status">Chargement des exemples…</p>

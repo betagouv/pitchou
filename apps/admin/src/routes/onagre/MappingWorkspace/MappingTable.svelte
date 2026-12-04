@@ -1,15 +1,12 @@
 <script lang="ts">
-  import type { ActivityOption } from "@pitchou/types/onagreActivities.ts";
   import type { OnagreMapping } from "@pitchou/types/onagre.ts";
   import { statusLabels } from "../mappings.ts";
   let {
     mappings,
     onSelect,
-    activities = [],
   }: {
     mappings: OnagreMapping[];
     onSelect: (key: string) => void;
-    activities?: ActivityOption[];
   } = $props();
 </script>
 
@@ -38,10 +35,7 @@
         </span></span
       >
       <span class="mapping-row-target" class:muted={!mapping.target}
-        >{activities.find((activity) => activity.code === mapping.activity_code)?.label ||
-          mapping.activity_code ||
-          mapping.target ||
-          "À définir"}</span
+        >{mapping.target || "À définir"}</span
       >
       <span class="mapping-row-rule" class:muted={!mapping.rule}>{mapping.rule || "À rédiger"}</span
       >

@@ -7,14 +7,12 @@
   import SnapshotOverview from "./SnapshotOverview.svelte";
   import DumpExplorer from "./DumpExplorer.svelte";
   import DossierBrowser from "./DossierBrowser.svelte";
-  import ActivityWorkspace from "./ActivityWorkspace.svelte";
   import SharedRules from "./SharedRules.svelte";
   import "./workspace.css";
   let { data, form }: { data: PageData; form: ActionData } = $props();
   let tabs = $derived([
     "synthese",
     "correspondances",
-    "activites",
     "regles",
     "dossiers",
     "dump",
@@ -23,7 +21,6 @@
   const labels = [
     "Vue d'ensemble",
     "Correspondances",
-    "Objets et activités",
     "Règles communes",
     "Demandes Onagre",
     "Explorer le dump",
@@ -70,15 +67,6 @@
   </nav>
   {#if tab === "correspondances"}
     <MappingWorkspace
-      activityWorkspace={data.activityWorkspace}
-      mappings={data.mappings}
-      targets={data.targets}
-      tables={data.selected?.tables ?? []}
-      {writable}
-    />
-  {:else if tab === "activites" && data.activityWorkspace}
-    <ActivityWorkspace
-      workspace={data.activityWorkspace}
       mappings={data.mappings}
       targets={data.targets}
       tables={data.selected?.tables ?? []}

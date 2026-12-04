@@ -128,16 +128,5 @@ export function parseDecision(form: FormData) {
     throw new Error("Précisez la destination Pitchou et la règle avant de valider.");
   if (status === "excluded" && !rule)
     throw new Error("Expliquez pourquoi cette information est exclue.");
-  const activity = form.get("activity_code");
-  if (activity !== null && (typeof activity !== "string" || activity.length > 255))
-    throw new Error("Activité invalide.");
-  return {
-    key,
-    version,
-    status,
-    target,
-    rule,
-    notes,
-    ...(activity === null ? {} : { activity_code: String(activity).trim() }),
-  };
+  return { key, version, status, target, rule, notes };
 }

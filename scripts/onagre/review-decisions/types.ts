@@ -6,19 +6,10 @@ export type ReviewEntry = {
   evidence: string;
   expected: Pick<
     OnagreMapping,
-    | "version"
-    | "proposal"
-    | "confidence"
-    | "context"
-    | "status"
-    | "target"
-    | "rule"
-    | "notes"
-    | "activity_code"
+    "version" | "proposal" | "confidence" | "context" | "status" | "target" | "rule" | "notes"
   >;
   decision: Pick<OnagreMapping, "target" | "rule" | "notes"> & {
     status: "review" | "discuss" | "validated" | "excluded";
-    activity_code?: string;
   };
 };
 

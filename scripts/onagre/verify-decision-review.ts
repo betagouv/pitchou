@@ -16,13 +16,6 @@ const apply = (entries: ReviewEntry[], actor?: number) =>
   db.transaction((trx) => applyDecisionReview(trx, { ...review, entries }, actor));
 const count = async (table: string) => Number((await db(table).count("* as n").first())!.n);
 try {
-  await db.schema.createTable("activite", (table) => table.string("code").primary());
-  const codes = [
-    ...new Set(
-      review.entries.flatMap((e) => (e.decision.activity_code ? [e.decision.activity_code] : [])),
-    ),
-  ];
-  await db("activite").insert(codes.map((code) => ({ code })));
   await db("onagre_snapshot").insert({
     fingerprint: review.snapshotFingerprint,
     workbook_fingerprint: review.workbookFingerprint,
@@ -101,16 +94,13 @@ try {
     ),
     /snapshot is absent/u,
   );
-  // Deliberately fail the second write to verify the first write and its audit row roll back.
-  const activity = review.entries.find((e) => e.decision.activity_code)!;
-  for (const entry of [draft, activity])
+  // Deliberately fail the second entry to verify the first write and its audit row roll back.
+  const other = review.entries.find((e) => e.origin === "schema-inference" && e.key !== draft.key)!;
+  for (const entry of [draft, other])
     await db("onagre_mapping").where({ key: entry.key }).update(entry.expected);
   await assert.rejects(
-    apply(
-      [draft, { ...activity, decision: { ...activity.decision, activity_code: "missing" } }],
-      40,
-    ),
-    /activité n'existe plus/u,
+    apply([draft, { ...other, decision: { ...other.decision, status: "validated" } }], 40),
+    /Inferences must remain drafts/u,
   );
   assert.equal(
     (await db("onagre_mapping").where({ key: draft.key }).first()).version,
@@ -118,7 +108,7 @@ try {
   );
   assert.equal(await count("onagre_mapping_revision"), 464);
   console.log(
-    "PASS: full manifest preview/apply, 464 audit revisions, preserved owner decision, no dossier writes, replay, stale edits, inference approval refusal, source/actor guards and deliberate invalid-activity rollback",
+    "PASS: full manifest preview/apply, 464 audit revisions, preserved owner decision, no dossier writes, replay, stale edits, inference approval refusal, source/actor guards and deliberate invalid-entry rollback",
   );
 } finally {
   await db.destroy();

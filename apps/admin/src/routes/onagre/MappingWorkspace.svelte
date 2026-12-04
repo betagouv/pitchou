@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { OnagreActivities } from "@pitchou/types/onagreActivities.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import type { OnagreMapping, OnagreTable } from "@pitchou/types/onagre.ts";
@@ -14,13 +13,11 @@
     targets,
     writable,
     tables,
-    activityWorkspace = null,
   }: {
     mappings: OnagreMapping[];
     targets: Target[];
     writable: boolean;
     tables: OnagreTable[];
-    activityWorkspace?: OnagreActivities | null;
   } = $props();
   let url = $derived(page.shallow?.url ?? page.url);
   let search = $derived(url.searchParams.get("mappingSearch") ?? "");
@@ -95,7 +92,6 @@
     <MappingFilters {search} {status} {kind} {matches} onChange={filter} />
     {#if filtered.length}
       {#key `${section}:${search}:${status}:${kind}:${currentPage}`}<MappingTable
-          activities={activityWorkspace?.activities ?? []}
           mappings={filtered.slice((currentPage - 1) * 25, currentPage * 25)}
           onSelect={open}
         />{/key}
@@ -137,7 +133,6 @@
 {#if selected}
   {#key `${selected.key}:${selected.version}`}
     <MappingEditor
-      {activityWorkspace}
       mapping={selected}
       {targets}
       {writable}

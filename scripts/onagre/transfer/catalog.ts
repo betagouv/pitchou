@@ -9,7 +9,7 @@ export const tables = [
   {
     name: "onagre_mapping",
     columns:
-      "key section label context proposal confidence notes target rule status version updated_at activity_code",
+      "key section label context proposal confidence notes target rule status version updated_at",
   },
   {
     name: "onagre_shared_rule",

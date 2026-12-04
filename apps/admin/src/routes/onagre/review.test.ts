@@ -35,10 +35,7 @@ beforeEach(() => {
 test.each([
   "dump",
   "correspondances",
-  "services",
-  "activites",
   "regles",
-  "import",
   "historique",
   "dossiers",
   "synthese",
