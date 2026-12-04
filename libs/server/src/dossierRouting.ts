@@ -3,7 +3,7 @@ import { reconcileArrivalNotifications } from "./dossierNotificationEmails/arriv
 import { cancelIneligibleNotifications } from "./dossierNotificationEmails/cancellation.ts";
 import { dossierAccessSql } from "./dossierRouting/access.ts";
 import { groupAccessSql, ruleMatchesSql } from "./dossierRouting/sql.ts";
-import { sharedDossierIds, sharedDossierIdsSql } from "./dossierRouting/projet.ts";
+import { sharedDossierIds } from "./dossierRouting/projet.ts";
 
 export async function lockDossierAccess(trx: Knex.Transaction) {
   await trx.raw("select pg_advisory_xact_lock(2105102026)");
@@ -61,17 +61,22 @@ export async function recalculateAssignments(
   if (options.dossiers)
     options = { ...options, dossiers: await sharedDossierIds(trx, options.dossiers) };
   const { rows } = await trx.raw(
-    `WITH desired AS MATERIALIZED (
+    `WITH local AS MATERIALIZED (
       SELECT d.id AS dossier, candidates.groupe_instructeurs,
         ${groupAccessSql("d", "candidates.groupe_instructeurs")} AS access_level
       FROM dossier d JOIN LATERAL (
-        SELECT c.groupe_instructeurs FROM groupe_departement c JOIN dossier related ON c.department = related.primary_department
-          WHERE related.id IN (${sharedDossierIdsSql("d.id")})
-        UNION SELECT r.groupe_instructeurs FROM group_routing_rule r JOIN dossier related ON ${ruleMatchesSql("related")}
-          WHERE related.id IN (${sharedDossierIdsSql("d.id")})
+        SELECT c.groupe_instructeurs FROM groupe_departement c WHERE c.department = d.primary_department
+        UNION SELECT r.groupe_instructeurs FROM group_routing_rule r WHERE ${ruleMatchesSql()}
         UNION SELECT o.groupe_instructeurs FROM dossier_group_override o
-          WHERE o.dossier IN (${sharedDossierIdsSql("d.id")}) AND o.mode = 'include'
+          WHERE o.dossier = d.id AND o.mode = 'include'
       ) candidates ON true WHERE (?::integer[] IS NULL OR d.id = ANY(?::integer[]))
+    ), desired AS MATERIALIZED (
+      -- A demande receives every access granted to a demande of its project, including itself.
+      SELECT COALESCE(sibling.dossier, l.dossier) AS dossier, l.groupe_instructeurs,
+        CASE WHEN bool_or(l.access_level = 'instruct') THEN 'instruct' ELSE 'read' END AS access_level
+      FROM local l LEFT JOIN dossier_demande member ON member.dossier = l.dossier
+        LEFT JOIN dossier_demande sibling ON sibling.projet = member.projet
+      WHERE l.access_level IS NOT NULL GROUP BY 1, 2
     ), removed AS (
       DELETE FROM edge_groupe_instructeurs__dossier e
       WHERE (?::integer[] IS NULL OR e.dossier = ANY(?::integer[]))
