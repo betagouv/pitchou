@@ -127,7 +127,7 @@ try {
     wrong.proposal.speciesImpacts[0].values.classification = "oiseau";
     await run(wrong);
   }, /reference no longer/u);
-  await verifyLegacyWorkbookDetached(c, run, initial.dossierId, key);
+  await verifyLegacyWorkbookDetached(c, run, rejected, initial.dossierId, key);
   await assert.rejects(
     () =>
       uploadLocalFiles([{ result: { targetId: "unused" }, body: Buffer.from("") }], {
@@ -137,7 +137,7 @@ try {
     /only be uploaded to local/u,
   );
   console.log(
-    "Passed species checks: stable IDs, no species file, update without duplicates, rejection of removed/unowned/edited impacts, reference checks, detachment of a previously generated workbook, local storage guard. All database writes rolled back; no storage writes.",
+    "Passed species checks: stable IDs, no species file, update without duplicates, rejection of removed/unowned/edited impacts, reference checks, detachment of a previously generated workbook unless edited, local storage guard. All database writes rolled back; no storage writes.",
   );
 } finally {
   await c.finish(false);
@@ -145,12 +145,16 @@ try {
 }
 
 // A replay detaches the workbook an earlier import generated, on the dossier and its impacts.
-async function verifyLegacyWorkbookDetached(c, run, dossierId, key) {
-  const [file] = (
-    await c.query(
-      "INSERT INTO file (name, media_type, size) VALUES ('especes-onagre-genere.xlsx', 'application/octet-stream', 1) RETURNING id",
-    )
-  ).rows;
+// A pointer changed locally since that import raises a conflict instead.
+async function verifyLegacyWorkbookDetached(c, run, rejected, dossierId, key) {
+  const insertFile = async (name) =>
+    (
+      await c.query(
+        "INSERT INTO file (name, media_type, size) VALUES ($1, 'application/octet-stream', 1) RETURNING id",
+        [name],
+      )
+    ).rows[0];
+  const file = await insertFile("especes-onagre-genere.xlsx");
   await c.query("UPDATE dossier SET especes_impactees=$2 WHERE id=$1", [dossierId, file.id]);
   await c.query("UPDATE impact_espece SET source_file=$2 WHERE dossier=$1", [dossierId, file.id]);
   await c.query(
@@ -159,6 +163,11 @@ async function verifyLegacyWorkbookDetached(c, run, dossierId, key) {
     WHERE dossier_key=$1 AND table_name IN ('dossier','impact_espece')`,
     [key, file.id],
   );
+  await rejected(async () => {
+    const edited = await insertFile("especes-modifie.xlsx");
+    await c.query("UPDATE dossier SET especes_impactees=$2 WHERE id=$1", [dossierId, edited.id]);
+    await run();
+  }, /Conflict for .*especes_impactees/u);
   await run();
   const detached = (
     await c.query(
