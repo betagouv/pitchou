@@ -53,7 +53,6 @@ test("preview reads all preparation counts and actor plan without changing eithe
   const result = await runTransfer(options());
   assert.equal(result.mode, "preview");
   assert.equal(result.rows.onagre_source_row, 2501);
-  assert.equal(result.replacedSeedRules, 9);
   assert.deepEqual(result.actors, { matched: 1, historyOnly: 1 });
   const counts = await fixture.target.query(
     "select (select count(*) from onagre_snapshot)::int as snapshots, (select count(*) from auth_user)::int as actors",
@@ -67,12 +66,7 @@ test("actual SQL identity catches endpoint aliases", async () => {
   await assert.rejects(runTransfer({ ...options(), targetUrl: alias.href }), /same database/u);
 });
 
-test("modified seed rules, ambiguous or missing actor email, and incomplete snapshots refuse", async () => {
-  await fixture.target.query(
-    "update onagre_shared_rule set notes='existing work' where key='source'",
-  );
-  await assert.rejects(runTransfer(options(true)), /existing work/u);
-  await fixture.target.query("update onagre_shared_rule set notes='' where key='source'");
+test("ambiguous or missing actor email and incomplete snapshots refuse", async () => {
   await fixture.source.query("update auth_user set email=null where id=3");
   await assert.rejects(runTransfer(options(true)), /no email/u);
   await fixture.source.query("update auth_user set email='history@example.test' where id=3");
@@ -84,7 +78,7 @@ test("modified seed rules, ambiguous or missing actor email, and incomplete snap
   await fixture.source.query("update onagre_snapshot set records_complete=true");
 });
 
-test("an interrupted copy rolls back seeds, actors, prep rows and sequence restarts", async () => {
+test("an interrupted copy rolls back actors, prep rows and sequence restarts", async () => {
   const before = await fixture.target.query(
     "select last_value::text, is_called from onagre_snapshot_id_seq",
   );
@@ -98,11 +92,6 @@ test("an interrupted copy rolls back seeds, actors, prep rows and sequence resta
     (await fixture.target.query("select last_value::text, is_called from onagre_snapshot_id_seq"))
       .rows,
     before.rows,
-  );
-  assert.equal(
-    (await fixture.target.query("select count(*)::int as count from onagre_shared_rule")).rows[0]
-      .count,
-    9,
   );
   assert.equal(
     (await fixture.target.query("select count(*)::int as count from onagre_snapshot")).rows[0]
@@ -128,12 +117,8 @@ test("apply copies every prep value across batches, remaps actors, and excludes 
     );
   }
   assert.deepEqual(
-    (await fixture.target.query("select actor_id from onagre_mapping_revision")).rows,
-    [{ actor_id: 41 }],
-  );
-  assert.deepEqual(
-    (await fixture.target.query("select actor_id from onagre_shared_rule_revision")).rows,
-    [{ actor_id: 40 }],
+    (await fixture.target.query("select actor_id from onagre_mapping_revision order by id")).rows,
+    [{ actor_id: 41 }, { actor_id: 40 }],
   );
   assert.deepEqual(
     (

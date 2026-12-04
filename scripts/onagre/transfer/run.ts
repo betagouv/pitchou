@@ -17,7 +17,7 @@ export async function runTransfer(options: Options, progress: Progress = () => {
     await begin(source, false);
     await begin(target, options.apply);
     if (options.apply) {
-      // Blocks concurrent preparation edits/inserts and actor edits until commit, including seeds.
+      // Blocks concurrent preparation edits/inserts and actor edits until commit.
       await target.query(`lock table ${tables.map((table) => relation(table.name)).join(", ")}
         in access exclusive mode`);
       await target.query("lock table public.auth_user in share row exclusive mode");
@@ -28,11 +28,10 @@ export async function runTransfer(options: Options, progress: Progress = () => {
     if (targetIdentity.database !== options.expectedDatabase)
       throw new TransferRefusal("Actual target database does not match ONAGRE_EXPECTED_DATABASE.");
     await assertSchemas(source, target);
-    const replacedSeedRules = await assertEmptyTarget(target);
+    await assertEmptyTarget(target);
     const counts = await sourceCounts(source);
     const actors = await transferActors(source, target, options.apply);
     if (options.apply) {
-      if (replacedSeedRules > 0) await target.query("delete from public.onagre_shared_rule");
       await copyPreparation(source, target, counts, progress);
       if (actors.historyOnly > 0) await restartSequence(target, "auth_user");
     }
@@ -48,7 +47,6 @@ export async function runTransfer(options: Options, progress: Progress = () => {
       targetIdentity: fingerprint(targetIdentity),
       rows: counts,
       actors,
-      replacedSeedRules,
     };
   } finally {
     // Rollback also handles errors during validation or streaming. Never log raw pg errors/data.

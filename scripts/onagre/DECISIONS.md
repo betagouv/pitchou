@@ -31,4 +31,4 @@ ONAGRE_EXPECTED_DATABASE=pitchou_onagre_workspace \
 
 Append `--apply existing-actor-email` only to apply the reviewed decisions with an existing active actor for revision attribution. The completed local application used the owner's account. This command does not create dossiers, run an importer, change shared rules or deploy anything. Validated rules still need implementation in the importer.
 
-`verify-decision-review.ts` uses disposable local databases through `ONAGRE_TRANSFER_TEST_ADMIN_URL`. It verifies the full manifest, read-only preview, actor attribution, replay, intervening edits, inference approval refusal and transactional rollback after a deliberately invalid activity. It never migrates the preparation database.
+`verify-decision-review.ts` uses disposable local databases through `ONAGRE_TRANSFER_TEST_ADMIN_URL`. It verifies the full manifest, read-only preview, actor attribution, replay, intervening edits, inference approval refusal and transactional rollback after a deliberately invalid entry. It never migrates the preparation database.

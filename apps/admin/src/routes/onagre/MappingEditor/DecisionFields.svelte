@@ -26,10 +26,6 @@
       >{/each}
   </div>
   <p class="mapping-status-hint">{statusHints[draft.status]}</p>
-  <p class="onagre-context">
-    Décrivez ici uniquement cette correspondance. Les <a href="?tab=regles">règles communes</a> regroupent
-    les choix partagés.
-  </p>
   <TargetPicker {targets} bind:value={draft.target} disabled={!writable || draft.busy} />
   <div class="mapping-rule-label">
     <label for="mapping-rule"

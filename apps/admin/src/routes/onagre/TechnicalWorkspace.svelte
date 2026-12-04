@@ -7,21 +7,12 @@
   import SnapshotOverview from "./SnapshotOverview.svelte";
   import DumpExplorer from "./DumpExplorer.svelte";
   import DossierBrowser from "./DossierBrowser.svelte";
-  import SharedRules from "./SharedRules.svelte";
   import "./workspace.css";
   let { data, form }: { data: PageData; form: ActionData } = $props();
-  let tabs = $derived([
-    "synthese",
-    "correspondances",
-    "regles",
-    "dossiers",
-    "dump",
-    "historique",
-  ]);
+  let tabs = $derived(["synthese", "correspondances", "dossiers", "dump", "historique"]);
   const labels = [
     "Vue d'ensemble",
     "Correspondances",
-    "Règles communes",
     "Demandes Onagre",
     "Explorer le dump",
     "Historique",
@@ -72,8 +63,6 @@
       tables={data.selected?.tables ?? []}
       {writable}
     />
-  {:else if tab === "regles"}
-    <SharedRules rules={data.sharedRules} {writable} />
   {:else if tab === "dossiers"}
     <DossierBrowser {data} />
   {:else if tab === "dump" || tab === "source"}

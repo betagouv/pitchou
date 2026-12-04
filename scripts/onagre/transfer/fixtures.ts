@@ -4,7 +4,6 @@ import type { Knex } from "../../../libs/database/node_modules/knex/types/index.
 import { up as workspace } from "../../../libs/database/migrations/20261024120000_onagre-workspace.ts";
 import { up as sourceRows } from "../../../libs/database/migrations/20261025120000_onagre-source-rows.ts";
 import { up as reviewStatus } from "../../../libs/database/migrations/20261026120000_onagre-review-status.ts";
-import { up as sharedRules } from "../../../libs/database/migrations/20261027120000_onagre-shared-rules.ts";
 import { up as documents } from "../../../libs/database/migrations/20261028120000_onagre-documents.ts";
 import { connectTo, type Connection } from "./connection.ts";
 
@@ -85,7 +84,6 @@ async function createSchema(url: string, client: Connection) {
       workspace,
       sourceRows,
       reviewStatus,
-      sharedRules,
       documents,
     ])
       await migrate(db);
@@ -107,9 +105,8 @@ async function populate(source: Connection) {
       values ('field:fixture','fixture','label','context','proposal','high','validated',2);
     insert into onagre_mapping_revision (id,mapping_key,actor_id,before,after,created_at)
       values (29,'field:fixture',3,'{"version":1}','{"version":2}','2026-10-25 13:14:15.654321+00');
-    insert into onagre_shared_rule_revision (id,rule_key,actor_id,before,after)
-      values (39,'source',9,'{}','{}');
-    update onagre_shared_rule set version=2,status='validated',updated_at=now() where key='source';
+    insert into onagre_mapping_revision (id,mapping_key,actor_id,before,after)
+      values (39,'field:fixture',9,'{"version":2}','{"version":3}');
     insert into onagre_source_demande values (17,1,2,'code','name',repeat('c',64),'{"id":1}','{"id":2}');
     insert into onagre_source_row select 17,'fixture',n,jsonb_build_object('id',n,'text',E'é\\n\\t\\\\line','exact',9007199254740993::numeric)
       from generate_series(1,2501) n;
