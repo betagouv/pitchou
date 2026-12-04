@@ -7,7 +7,6 @@ import { getRelationSuivis } from "@pitchou/server/database/capabilities.ts";
 import { filterDossiers } from "../../../src/lib/components/ListDossiers/filtering.ts";
 import { readDossiersQuery } from "../../../src/lib/components/ListDossiers/query.ts";
 import { sortDossiers } from "../../../src/lib/components/ListDossiers/sorting.ts";
-import { groupDossiersByProjet } from "../../../src/lib/components/ListDossiers/projects.ts";
 import { calendarDateLabel, parseCalendarDate } from "@pitchou/common/calendarDate.ts";
 
 export async function expectedList(
@@ -63,8 +62,8 @@ export async function expectedList(
     const ordered = sortDossiers(filtered, query, ctx.notificationByDossier);
     return {
       ids: ordered.map((d) => d.id),
-      grouped: groupDossiersByProjet(ordered),
-      scopeTotal: groupDossiersByProjet(all).length,
+      ordered,
+      scopeTotal: all.length,
     };
   } finally {
     if (original === undefined) delete process.env.TZ;

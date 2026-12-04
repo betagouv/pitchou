@@ -7,7 +7,6 @@ export function makeServerPage(overrides: Partial<DossiersListPage> = {}): Dossi
   return {
     items: [],
     total: 0,
-    totalDemandes: 0,
     scopeTotal: 0,
     page: 1,
     pageSize: 10,

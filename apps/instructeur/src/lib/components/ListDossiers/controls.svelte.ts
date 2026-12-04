@@ -37,10 +37,10 @@ class DossiersControls {
     () => this.query,
   );
   numberFiltered = $derived(
-    this.props.server?.result?.total ?? this.collection.groupedDossiers.length,
+    this.props.server?.result?.total ?? this.collection.sortedDossiers.length,
   );
   displayedDossiers = $derived(
-    this.serverMode ? this.props.dossiers : this.collection.groupedDossiers,
+    this.serverMode ? this.props.dossiers : this.collection.sortedDossiers,
   );
   private activiteLabels = $derived(
     this.props.server?.options

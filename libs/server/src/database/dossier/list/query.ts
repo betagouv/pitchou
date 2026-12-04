@@ -11,9 +11,7 @@ import type { ListParams } from "./params.ts";
 export function scopedQuery(db: Knex, userId: UserId, scope: DossiersListScope) {
   const scoped = db("dossier as d")
     .join("accessible_dossiers as access", "access.dossier", "d.id")
-    .leftJoin("dossier_demande as member", "member.dossier", "d.id")
-    .select("d.id", "access.access")
-    .select(db.raw("coalesce(member.projet::text, 'd:' || d.id::text) as group_key"));
+    .select("d.id", "access.access");
   if (scope === "followed")
     scoped.whereExists(
       db("edge_personne_follows_dossier as own")
@@ -26,7 +24,7 @@ export function scopedQuery(db: Knex, userId: UserId, scope: DossiersListScope) 
     .withMaterialized("scoped_dossiers", scoped);
 }
 
-/** Every filter runs before the window groups the matching demandes. */
+/** Every filter runs before the page is cut, one row per demande. */
 export function filteredQuery(
   db: Knex,
   userId: UserId,
@@ -60,7 +58,7 @@ export function filteredQuery(
         .andOnVal("activite_label.needs_review", false),
     )
     .leftJoin("activite", "activite.code", "activite_label.activite_code")
-    .select("d.id", "access.group_key");
+    .select("d.id");
   if (needsNotification)
     filtered.leftJoin("notification_dates as notification", "notification.id", "d.id");
   if (needsPhase) filtered.leftJoin("latest_phase as phase", "phase.dossier", "d.id");
@@ -75,22 +73,13 @@ export function filteredQuery(
 
 export function pageQuery(db: Knex, userId: UserId, params: ListParams, scope: DossiersListScope) {
   const order = `sort_date ${params.order} nulls last, id asc`;
-  const ranked = db("filtered_demandes")
-    .select("*")
-    .select(
-      db.raw(`
-    row_number() over (partition by group_key order by ${order}) as position,
-    count(*) over (partition by group_key) as matching_count`),
-    );
   return filteredQuery(db, userId, params, scope)
-    .with("ranked_demandes", ranked)
     .with(
       "counts",
       db.select(
         db.raw(`
-      (select count(*) from ranked_demandes where position = 1)::integer as total,
-      (select count(*) from filtered_demandes)::integer as "totalDemandes",
-      (select count(distinct group_key) from scoped_dossiers)::integer as "scopeTotal"`),
+      (select count(*) from filtered_demandes)::integer as total,
+      (select count(*) from scoped_dossiers)::integer as "scopeTotal"`),
       ),
     )
     .from("counts")
@@ -104,7 +93,7 @@ export function pageQuery(db: Knex, userId: UserId, params: ListParams, scope: D
     .select(
       db.raw(
         `(select coalesce(jsonb_agg(to_jsonb(selected) order by ${order}), '[]'::jsonb)
-      from (select id, matching_count, sort_date from ranked_demandes where position = 1
+      from (select id, sort_date from filtered_demandes
         order by ${order} limit ? offset
           ((least(?, greatest(1, ceil(counts.total::numeric / ?))) - 1) * ?)) selected) as items`,
         [params.pageSize, params.page, params.pageSize, params.pageSize],

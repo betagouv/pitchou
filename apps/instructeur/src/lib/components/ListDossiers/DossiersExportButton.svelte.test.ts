@@ -103,7 +103,7 @@ test("server export sends the full query with no visible-page ids and announces 
   render(DossiersExportButton, {
     localisation: "france",
     query: "q=marais&page=3",
-    totalDemandes: 32,
+    total: 32,
   });
   await page.getByRole("button", { name: "Exporter les dossiers", exact: true }).click();
   await expect.element(page.getByText("32 demandes", { exact: true })).toBeVisible();

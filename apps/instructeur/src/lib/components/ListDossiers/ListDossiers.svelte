@@ -62,7 +62,7 @@
     {followedOnly}
     exportDossierIds={server ? undefined : controls.collection.sortedDossiers.map(({ id }) => id)}
     exportQuery={server ? buildDossiersSearchParams(controls.query).toString() : undefined}
-    exportCount={server?.result?.totalDemandes}
+    exportCount={server?.result?.total}
     chips={controls.chips}
     sortKey={controls.query.sort}
     sortOrder={controls.query.order}

@@ -66,7 +66,6 @@ test("after a DN synchronization, the tous-les-dossiers page displays the up-to-
           : makeServerPage({
               items: [fakeDossierSummary({ id: DOSSIER_ID, name: NOM_AFTER_SYNC })],
               total: 1,
-              totalDemandes: 1,
               scopeTotal: 1,
             }),
       ),

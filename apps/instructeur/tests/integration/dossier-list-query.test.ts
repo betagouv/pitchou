@@ -28,7 +28,7 @@ test("long searches retain every unique term and repeated words keep the same re
   });
   const expected = await expectedList(fixture.db, data.user, params, "all");
   expect((await getDossiersListPage(data.user, params, "all", fixture.db)).total).toBe(
-    expected.grouped.length,
+    expected.ordered.length,
   );
   expect(await getDossiersListIds(data.user, params, "all", fixture.db)).toEqual(expected.ids);
   const repeated = new URLSearchParams({ q: "Héron ".repeat(70) });
@@ -41,16 +41,15 @@ test.each(searches)("SQL page and export match existing rules for %s", async (se
   const page = await getDossiersListPage(data.user, params, "all", fixture.db);
   const number = Math.min(
     readDossiersQuery(params).page,
-    Math.max(1, Math.ceil(expected.grouped.length / page.pageSize)),
+    Math.max(1, Math.ceil(expected.ordered.length / page.pageSize)),
   );
   expect(page).toMatchObject({
-    total: expected.grouped.length,
-    totalDemandes: expected.ids.length,
+    total: expected.ordered.length,
     scopeTotal: expected.scopeTotal,
     page: number,
   });
   expect(page.items).toEqual(
-    expected.grouped.slice((number - 1) * page.pageSize, number * page.pageSize),
+    expected.ordered.slice((number - 1) * page.pageSize, number * page.pageSize),
   );
   expect(await getDossiersListIds(data.user, params, "all", fixture.db)).toEqual(expected.ids);
 });
@@ -66,8 +65,8 @@ test.each([
   const params = new URLSearchParams(search);
   const expected = await expectedList(fixture.db, data.user, params, "followed");
   const page = await getDossiersListPage(data.user, params, "followed", fixture.db);
-  expect(page.items).toEqual(expected.grouped);
-  expect(page.totalDemandes).toBe(expected.ids.length);
+  expect(page.items).toEqual(expected.ordered);
+  expect(page.total).toBe(expected.ids.length);
   expect(page.scopeTotal).toBe(4);
   expect(await getDossiersListIds(data.user, params, "followed", fixture.db)).toEqual(expected.ids);
 });
@@ -111,7 +110,7 @@ test("the page SQL limits IDs before summary hydration and retains unknown phase
   expect(
     sql.some(
       (statement) =>
-        statement.includes("ranked_demandes") && /limit\s+(?:\?|\$\d+)\s+offset/u.test(statement),
+        statement.includes("filtered_demandes") && /limit\s+(?:\?|\$\d+)\s+offset/u.test(statement),
     ),
   ).toBe(true);
   const summarySql = sql.find((statement) => statement.includes('as "especesImpacteesCD_REF"'))!;

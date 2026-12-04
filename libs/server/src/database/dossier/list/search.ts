@@ -64,7 +64,7 @@ export function applySearch(
   query.select("searchable.text as search_text", "species_matches.terms as species_terms");
   root.withMaterialized("searchable_demandes", query);
   return db("searchable_demandes")
-    .select("id", "group_key", "sort_date")
+    .select("id", "sort_date")
     .whereNotExists(
       db("search_terms as term")
         .select(db.raw("1"))

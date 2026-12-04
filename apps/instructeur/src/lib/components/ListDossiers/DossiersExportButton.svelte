@@ -12,7 +12,7 @@
     localisation = "assigned",
     dossierIds = [],
     query,
-    totalDemandes,
+    total,
     chips = [],
   }: {
     disabled?: boolean;
@@ -20,10 +20,10 @@
     localisation?: Localisation;
     dossierIds?: DossierSummary["id"][];
     query?: string;
-    totalDemandes?: number;
+    total?: number;
     chips?: FilterChip[];
   } = $props();
-  const count = $derived(totalDemandes ?? dossierIds.length);
+  const count = $derived(total ?? dossierIds.length);
   let dialog: HTMLDialogElement;
   let format = $state<DossiersExportFormat>("ods");
   let exporting = $state(false);

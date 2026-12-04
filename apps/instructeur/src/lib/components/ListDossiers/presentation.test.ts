@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { applicant } from "./presentation.ts";
+import { applicant, demandeTitle } from "./presentation.ts";
 import { dossierIsFollowed } from "./filtering.ts";
 import { dossierId, makeDossier } from "./testHelpers.ts";
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
@@ -80,4 +80,26 @@ test("unassigned status checks every loaded follower, not only the current user"
   expect(dossierIsFollowed(dossierId(3), relations)).toBe(false);
   relations.get("colleague@example.org")?.delete(dossierId(2));
   expect(dossierIsFollowed(dossierId(2), relations)).toBe(false);
+});
+
+test("a card keeps the rank ending an imported demande's name apart from the project name", () => {
+  const onagre = (name: string, onagre_demande_identifier?: string) =>
+    demandeTitle(makeDossier({ name, source: "onagre", onagre_demande_identifier }));
+  expect(onagre("Effarouchement oiseaux aéroport 005", "2021-01158-041-005")).toEqual({
+    name: "Effarouchement oiseaux aéroport",
+    number: "005",
+  });
+  // A name edited since the import, or imported before ranks were added, is shown as is.
+  expect(onagre("Effarouchement oiseaux aéroport", "2021-01158-041-005")).toEqual({
+    name: "Effarouchement oiseaux aéroport",
+  });
+  expect(onagre("Projet sans demande")).toEqual({ name: "Projet sans demande" });
+  // DN dossiers keep a free-text historical Onagre reference: their name is never split.
+  const dn = makeDossier({
+    name: "Parc éolien 005",
+    source: "demarche_numerique",
+    onagre_demande_identifier: "2021-01158-041-005",
+  });
+  expect(demandeTitle(dn)).toEqual({ name: "Parc éolien 005" });
+  expect(demandeTitle(makeDossier({ name: "" })).name).toBe("(nom non renseigné)");
 });

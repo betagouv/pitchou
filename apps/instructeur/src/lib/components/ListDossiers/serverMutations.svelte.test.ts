@@ -52,7 +52,6 @@ beforeEach(() => {
               ? [makeDossier({ name: "Followed project", next_due_date: dueDate })]
               : [],
             total: followed ? 1 : 0,
-            totalDemandes: followed ? 1 : 0,
             scopeTotal: followed ? 1 : 0,
             followRelations: followed ? [[email, [dossierId(1)]]] : [],
             notifications: followed

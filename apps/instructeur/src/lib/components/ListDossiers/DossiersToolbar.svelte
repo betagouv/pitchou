@@ -51,7 +51,7 @@
       {localisation}
       dossierIds={exportDossierIds}
       query={exportQuery}
-      totalDemandes={exportCount}
+      total={exportCount}
       disabled={loading || busy || !!loadError}
       {chips}
     />
