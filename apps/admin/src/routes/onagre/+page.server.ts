@@ -14,7 +14,6 @@ import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
 import type { Actions, PageServerLoad } from "./$types";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
 import { parseQuestion, saveQuestion } from "@pitchou/server/onagre/questions.ts";
-import { parseServiceDecision, saveServiceMapping } from "@pitchou/server/onagre/services.ts";
 import { loadConfirmedDuplicates } from "@pitchou/server/onagre/confirmedDuplicates.ts";
 import {
   loadDuplicateWorkspace,
@@ -74,17 +73,6 @@ export const actions: Actions = {
         saveQuestion(trx, actor.id, input),
       );
       return { message: "Question enregistrée." };
-    } catch (cause) {
-      return failure(cause);
-    }
-  },
-  saveService: async ({ request, locals }) => {
-    try {
-      const decision = parseServiceDecision(await request.formData());
-      await withAdminWriteAccess(locals, "admin:onagre:manage", (trx, actor) =>
-        saveServiceMapping(trx, actor.id, decision),
-      );
-      return { message: "Correspondance de service enregistrée." };
     } catch (cause) {
       return failure(cause);
     }

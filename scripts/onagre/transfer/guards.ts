@@ -57,13 +57,7 @@ async function schema(db: Connection) {
     `select relname, relkind, relrowsecurity from pg_class
      where relnamespace = 'public'::regnamespace and left(relname, 7) = 'onagre_'`,
   );
-  const allowed = new Set([
-    ...tables.map((table) => table.name),
-    "onagre_import_run",
-    "onagre_import_identity",
-    "onagre_import_job",
-    "onagre_import_batch",
-  ]);
+  const allowed = new Set(tables.map((table) => table.name));
   for (const row of relations.rows.filter((row) =>
     ["r", "p", "v", "m", "f"].includes(row.relkind),
   )) {
