@@ -30,18 +30,14 @@ describe("searchableText — porteur de projet", () => {
   });
 });
 
-test("organisation search includes its accented name and verified SIREN", () => {
+test("personne morale sans SIRET search includes its accented name and SIREN", () => {
   const text = searchableText(
     makeDossier({
       porteur_de_projet: {
-        type: "organisation",
+        type: "personne_morale_sans_siret",
         name: "Syndicat de l'Étang",
         siren: "123456789",
         address: null,
-        verification_status: "verified",
-        verification_evidence: "Registre",
-        source: "onagre",
-        source_reference: "ORG-45",
       },
     }),
     makeContext(),

@@ -18,24 +18,14 @@ afterAll(async () => {
   if (fixture) await fixture.close();
 });
 
-test("source-declared names and verified SIRENs are searchable and exported with provenance", async () => {
+test("names and SIRENs are searchable and exported", async () => {
   const declared = {
-    type: "organisation" as const,
-    name: "Organisation marécageuse",
+    type: "personne_morale_sans_siret" as const,
+    name: "Association marécageuse",
     address: null,
     siren: null,
-    verification_status: "source_declared" as const,
-    source: "Onagre",
-    source_reference: "Projet synthétique",
-    verification_evidence: null,
   };
-  const verified = {
-    ...declared,
-    name: "Organisation vérifiée",
-    verification_status: "verified" as const,
-    siren: "123456789",
-    verification_evidence: "Document officiel synthétique",
-  };
+  const verified = { ...declared, name: "Association identifiée", siren: "123456789" };
   await savePorteursDeProjet(
     new Map<DossierId, PorteurDeProjetInitializer>([
       [data.dossiers[4].id as DossierId, declared],
@@ -65,27 +55,19 @@ test("source-declared names and verified SIRENs are searchable and exported with
     [data.dossiers[4].id as DossierId, data.dossiers[5].id as DossierId],
     fixture.db,
   );
-  expect(exported?.map((d) => d.organisation)).toEqual([declared, verified]);
+  expect(exported?.map((d) => d.personne_morale_sans_siret)).toEqual([declared, verified]);
   expect(exported?.every((d) => d.demandeur_personne_morale_siret === null)).toBe(true);
 });
 
-test("admin relation updates support organisation without setting legacy company/person fields", async () => {
-  const organisation = {
-    name: "Organisation admin",
-    address: null,
-    siren: null,
-    verification_status: "source_declared" as const,
-    source: "Pitchou",
-    source_reference: "Saisie administrative",
-    verification_evidence: null,
-  };
+test("admin relation updates support a personne morale sans SIRET without setting legacy company/person fields", async () => {
+  const personneMorale = { name: "Association admin", address: null, siren: null };
   const id = data.dossiers[6].id as DossierId;
   await fixture.db.transaction((trx) =>
     updateDossierAdminRelations(
       id,
       {
-        demandeur_type: "organisation",
-        demandeur_organisation: organisation,
+        demandeur_type: "personne_morale_sans_siret",
+        demandeur_personne_morale_sans_siret: personneMorale,
         demandeur_personne_morale: null,
         demandeur_personne_physique: null,
         identites: [],
@@ -98,9 +80,12 @@ test("admin relation updates support organisation without setting legacy company
   expect(row.demandeur_personne_physique).toBeNull();
   const page = await getDossiersListPage(
     data.user,
-    new URLSearchParams({ q: "Organisation admin" }),
+    new URLSearchParams({ q: "Association admin" }),
     "all",
     fixture.db,
   );
-  expect(page.items[0].porteur_de_projet).toEqual({ type: "organisation", ...organisation });
+  expect(page.items[0].porteur_de_projet).toEqual({
+    type: "personne_morale_sans_siret",
+    ...personneMorale,
+  });
 });

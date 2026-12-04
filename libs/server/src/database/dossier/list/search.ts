@@ -30,7 +30,11 @@ export function applySearch(
     .leftJoin("dossier_projet as project", "project.id", "member.projet")
     .leftJoin("porteur_de_projet as porteur", "porteur.id", "d.porteur_de_projet")
     .leftJoin("entreprise as company", "company.siret", "porteur.personne_morale")
-    .leftJoin("organisation as organisation", "organisation.id", "porteur.organisation")
+    .leftJoin(
+      "personne_morale_sans_siret as sans_siret",
+      "sans_siret.id",
+      "porteur.personne_morale_sans_siret",
+    )
     .leftJoin("personne_physique as person", "person.id", "porteur.personne_physique")
     .crossJoin(
       db.raw(
@@ -39,7 +43,7 @@ export function applySearch(
       d.demarche_numerique_number, d.onagre_demande_identifier,
       case when porteur.personne_morale is not null then company.legal_name else person.last_name end,
       case when porteur.personne_morale is not null then company.siret else person.first_names end,
-      organisation.name, organisation.siren,
+      sans_siret.name, sans_siret.siren,
       (select string_agg(dep.value, ' ') from json_array_elements_text(d.departments) dep(value)),
       (select string_agg(reg.value, ' ') from json_array_elements_text(d.regions) reg(value)),
       (select string_agg(concat_ws(' ', commune->>'name', commune->>'postalCode'), ' ')

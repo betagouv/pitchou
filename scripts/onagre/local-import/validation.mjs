@@ -120,7 +120,7 @@ export function validateSample(sample) {
   const actorKeys = [
     `${identity.key}:porteur`,
     `${identity.key}:porteur:person`,
-    `${identity.key}:porteur:organisation`,
+    `${identity.key}:porteur:personne_morale_sans_siret`,
     ...[
       ...(sample.proposal.contacts ?? []),
       ...(actors.legacyContacts ? actors.contacts : []),

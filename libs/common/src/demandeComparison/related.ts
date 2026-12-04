@@ -1,31 +1,17 @@
 import type { ComparisonSection } from "@pitchou/types/demandeComparison.ts";
 import type { DossierFull } from "@pitchou/types/API_Pitchou.ts";
 import type { PorteurDeProjet } from "@pitchou/types/porteurDeProjet.ts";
-import { organisationSourceName, organisationStatusLabel } from "../porteurDeProjet.ts";
 import { companyPropertyLabels, identityPropertyLabels } from "@pitchou/types/notification.ts";
 import { involvementLabels } from "@pitchou/types/dossierActeur.ts";
 import { record, fileField } from "./fields.ts";
 
 function porteurRecord(porteur: PorteurDeProjet) {
-  if (porteur.type === "organisation") {
-    return record(
-      "porteur",
-      "Identité",
-      {
-        ...porteur,
-        verification_status: organisationStatusLabel(porteur),
-        source: organisationSourceName(porteur.source),
-      },
-      {
-        name: "Nom",
-        address: "Adresse",
-        siren: "SIREN",
-        verification_status: "Statut de vérification",
-        source: "Source",
-        source_reference: "Référence dans la source",
-        verification_evidence: "Justificatif de vérification",
-      },
-    );
+  if (porteur.type === "personne_morale_sans_siret") {
+    return record("porteur", "Identité", porteur, {
+      name: "Nom",
+      address: "Adresse",
+      siren: "SIREN",
+    });
   }
   if (porteur.type === "entreprise")
     return record("porteur", "Identité", porteur, companyPropertyLabels);

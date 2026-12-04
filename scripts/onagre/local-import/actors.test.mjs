@@ -35,12 +35,12 @@ test("prepared people require identities, explicit fields and valid emails", () 
     /identity/u,
   );
 });
-test("organisations require verifiable evidence, not only a SIRET candidate", () => {
+test("personnes morales require verifiable evidence, not only a SIRET candidate", () => {
   const porteur = {
     type: "personne_morale",
     siret: "00000000000000",
     values: {
-      legal_name: "Synthetic organisation",
+      legal_name: "Synthetic company",
       address: null,
       postal_code: null,
       insee_code: null,
@@ -69,7 +69,7 @@ test("organisations require verifiable evidence, not only a SIRET candidate", ()
   validateActors({ contacts: [], porteur: null });
 });
 
-test("organisations without SIRET keep declarations distinct from verified identities", () => {
+test("prepared organisations become personnes morales sans SIRET", () => {
   const values = {
     name: "Synthetic association",
     address: null,
@@ -82,33 +82,24 @@ test("organisations without SIRET keep declarations distinct from verified ident
   const validate = (overrides = {}) =>
     validateActors({ porteur: { type: "organisation", values: { ...values, ...overrides } } });
   validate();
-  validate({
-    verification_status: "verified",
-    verification_evidence: "Registry and historical address match",
-    siren: "123456789",
-  });
-  validate({
-    verification_status: "verified",
-    verification_evidence: "Official association directory without SIREN",
-  });
+  validate({ siren: "123456789" });
+  validate({ address: "1 rue de la Mairie", verification_status: "verified" });
   for (const invalid of [
-    { siren: "123456789" },
-    { verification_evidence: "Unverified candidate" },
-    { verification_status: "verified" },
-    { verification_status: "verified", verification_evidence: " " },
-    { verification_status: "candidate" },
     { name: null },
-    { source: " " },
-    { source_reference: " " },
+    { name: " " },
     { address: 123 },
-    { siren: "1234", verification_status: "verified", verification_evidence: "Evidence" },
+    { siren: "1234" },
     { verification_evidence: undefined },
     { unexpected: "ignored?" },
   ])
-    assert.throws(() => validate(invalid), /Organisation/u);
+    assert.throws(() => validate(invalid), /Personne morale sans SIRET/u);
   assert.throws(
     () => validateActors({ porteur: { type: "organisation", values, siret: "12345678901234" } }),
-    /Organisation/u,
+    /Personne morale sans SIRET/u,
+  );
+  assert.throws(
+    () => validateActors({ porteur: { type: "personne_morale_sans_siret", values } }),
+    /Invalid porteur type/u,
   );
 });
 

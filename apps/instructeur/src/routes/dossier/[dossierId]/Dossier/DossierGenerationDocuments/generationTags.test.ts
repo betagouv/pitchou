@@ -88,19 +88,15 @@ test.each(["onagre", "demarche_numerique", "pitchou"] as const)(
   },
 );
 
-test("organisation document tags keep name and address without fabricating an establishment", () => {
+test("personne morale sans SIRET document tags keep name and address without fabricating an establishment", () => {
   const result = getDocumentGenerationTags(
     {
-      id: "dossier-organisation",
+      id: "dossier-sans-siret",
       porteur_de_projet: {
-        type: "organisation",
+        type: "personne_morale_sans_siret",
         name: "Syndicat de l'Étang",
         address: "1 rue du Lac",
         siren: null,
-        verification_status: "source_declared",
-        verification_evidence: null,
-        source: "onagre",
-        source_reference: "ORG-42",
       },
     } as unknown as DossierFull,
     [],

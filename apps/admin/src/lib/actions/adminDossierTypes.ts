@@ -1,7 +1,7 @@
 import type { DossierSource } from "@pitchou/types/dossierSource.ts";
 import type {
   PorteurDeProjet,
-  PorteurDeProjetOrganisation,
+  PorteurDeProjetPersonneMoraleSansSiret,
 } from "@pitchou/types/porteurDeProjet.ts";
 import type { DossierActeur } from "@pitchou/types/dossierActeur.ts";
 
@@ -103,19 +103,19 @@ export type AdminDossierRelationsPayload = AdminDossierRelationsPayloadBase &
           role: string | null;
         };
         demandeur_personne_morale: null;
-        demandeur_organisation?: null;
+        demandeur_personne_morale_sans_siret?: null;
       }
     | {
         demandeur_type: "personne_morale";
         demandeur_personne_physique: null;
         demandeur_personne_morale: AdminDemandeurPersonneMorale;
-        demandeur_organisation?: null;
+        demandeur_personne_morale_sans_siret?: null;
       }
     | {
-        demandeur_type: "organisation";
+        demandeur_type: "personne_morale_sans_siret";
         demandeur_personne_physique: null;
         demandeur_personne_morale: null;
-        demandeur_organisation: Omit<PorteurDeProjetOrganisation, "type">;
+        demandeur_personne_morale_sans_siret: Omit<PorteurDeProjetPersonneMoraleSansSiret, "type">;
       }
   );
 
@@ -152,7 +152,7 @@ export type AdminDossierMinimalCreationPayload = {
   porteur_de_projet:
     | { type: "personne_physique"; last_name: string; first_names: string }
     | { type: "entreprise"; siret: string }
-    | PorteurDeProjetOrganisation;
+    | PorteurDeProjetPersonneMoraleSansSiret;
 };
 
 export type AdminDossierUpdatePayload = {

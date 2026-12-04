@@ -9,7 +9,7 @@ const writableTables = new Set([
   "onagre_dossier_note",
   "personne_physique",
   "entreprise",
-  "organisation",
+  "personne_morale_sans_siret",
   "dossier_acteur",
   "file",
   "other_attachment",

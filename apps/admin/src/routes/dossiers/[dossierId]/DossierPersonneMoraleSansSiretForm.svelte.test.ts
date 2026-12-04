@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import type { AdminDossierDetail } from "#lib/actions/adminDossiers.ts";
-import DossierOrganisationForm from "./DossierOrganisationForm.svelte";
+import DossierPersonneMoraleSansSiretForm from "./DossierPersonneMoraleSansSiretForm.svelte";
 
 vi.mock("$app/state", async () => ({
   page: {
@@ -17,14 +17,10 @@ afterEach(() => {
 });
 
 const porteur = {
-  type: "organisation" as const,
+  type: "personne_morale_sans_siret" as const,
   name: "Syndicat de l'Étang",
   address: "1 rue du Lac",
   siren: null,
-  verification_status: "source_declared" as const,
-  source: "onagre",
-  source_reference: "ORG-42",
-  verification_evidence: null,
 };
 const detail = {
   dossier: {
@@ -55,28 +51,18 @@ const detail = {
   especesImpactees: null,
 } satisfies AdminDossierDetail;
 
-test("Onagre verification sends only the porteur, leaves contacts untouched and passes updated detail to parent", async () => {
-  const updated = {
-    ...detail,
-    porteur_de_projet: {
-      ...porteur,
-      verification_status: "verified",
-      verification_evidence: "Registre consulté",
-    },
-  };
+test("Onagre porteur update sends only the porteur, leaves contacts untouched and passes updated detail to parent", async () => {
+  const updated = { ...detail, porteur_de_projet: { ...porteur, siren: "123456789" } };
   const fetchMock = vi.fn().mockResolvedValue(Response.json(updated));
   vi.stubGlobal("fetch", fetchMock);
   const onSaved = vi.fn();
-  render(DossierOrganisationForm, { detail, onSaved });
-  await fireEvent.change(screen.getByLabelText("Vérification de l'organisation"), {
-    target: { value: "verified" },
-  });
+  render(DossierPersonneMoraleSansSiretForm, { detail, onSaved });
+  const siren = screen.getByLabelText(/^SIREN/u);
+  await fireEvent.input(siren, { target: { value: "1234" } });
   await fireEvent.click(screen.getByRole("button", { name: "Enregistrer le porteur de projet" }));
   expect(fetchMock).not.toHaveBeenCalled();
-  expect(document.activeElement).toBe(screen.getByLabelText(/Justificatif de vérification/u));
-  await fireEvent.input(screen.getByLabelText(/Justificatif de vérification/u), {
-    target: { value: "Registre consulté" },
-  });
+  expect(document.activeElement).toBe(siren);
+  await fireEvent.input(siren, { target: { value: "123 456 789" } });
   await fireEvent.click(screen.getByRole("button", { name: "Enregistrer le porteur de projet" }));
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
   const [url, options] = fetchMock.mock.lastCall!;
@@ -86,21 +72,22 @@ test("Onagre verification sends only the porteur, leaves contacts untouched and 
   expect(onSaved.mock.lastCall?.[0].acteurs).toEqual(detail.acteurs);
 });
 
-test("an unresolved Onagre owner can be documented without inventing an identifier", async () => {
+test("an unresolved Onagre owner can be named without inventing an identifier", async () => {
   const updated = { ...detail, porteur_de_projet: { ...porteur, address: null } };
   const fetchMock = vi.fn().mockResolvedValue(Response.json(updated));
   vi.stubGlobal("fetch", fetchMock);
   const onSaved = vi.fn();
-  render(DossierOrganisationForm, { detail: { ...detail, porteur_de_projet: null }, onSaved });
+  render(DossierPersonneMoraleSansSiretForm, {
+    detail: { ...detail, porteur_de_projet: null },
+    onSaved,
+  });
+  expect(screen.getByRole("radio", { name: "Personne morale sans SIRET" })).toBeChecked();
   await fireEvent.click(screen.getByRole("button", { name: "Enregistrer le porteur de projet" }));
   expect(fetchMock).not.toHaveBeenCalled();
-  for (const [id, value] of [
-    ["name", porteur.name],
-    ["source", porteur.source],
-    ["source_reference", porteur.source_reference],
-  ]) {
-    await fireEvent.input(document.querySelector(`#onagre-porteur-${id}`)!, { target: { value } });
-  }
+  expect(document.activeElement).toBe(document.querySelector("#onagre-porteur-name"));
+  await fireEvent.input(document.querySelector("#onagre-porteur-name")!, {
+    target: { value: porteur.name },
+  });
   await fireEvent.click(screen.getByRole("button", { name: "Enregistrer le porteur de projet" }));
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
   expect(JSON.parse(fetchMock.mock.lastCall![1].body)).toEqual({
@@ -116,7 +103,7 @@ test("Onagre SIRET replacement validates input and retains edits after server fa
     );
   vi.stubGlobal("fetch", fetchMock);
   const onSaved = vi.fn();
-  render(DossierOrganisationForm, { detail, onSaved });
+  render(DossierPersonneMoraleSansSiretForm, { detail, onSaved });
   await fireEvent.click(screen.getByRole("radio", { name: "Personne morale avec SIRET" }));
   const siret = screen.getByLabelText(/Numéro de SIRET/u);
   expect(siret).toHaveValue("");

@@ -5,7 +5,7 @@ import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import type {
   PorteurDeProjetInitializer,
-  PorteurDeProjetOrganisation,
+  PorteurDeProjetPersonneMoraleSansSiret,
 } from "@pitchou/types/porteurDeProjet.ts";
 import { createDossier } from "../factories/dossier.ts";
 import { createInstructeurWithDossier } from "../factories/index.ts";
@@ -22,22 +22,13 @@ afterAll(async () => {
 });
 beforeEach(async () => truncateAll(fixture.db));
 
-const declared: PorteurDeProjetOrganisation = {
-  type: "organisation",
+const declared: PorteurDeProjetPersonneMoraleSansSiret = {
+  type: "personne_morale_sans_siret",
   name: "Commune de Tours",
   address: "1 rue de la Mairie",
   siren: null,
-  verification_status: "source_declared",
-  source: "onagre",
-  source_reference: "acteur-42",
-  verification_evidence: null,
 };
-const verified: PorteurDeProjetOrganisation = {
-  ...declared,
-  verification_status: "verified",
-  siren: "123456789",
-  verification_evidence: "Registry extract 2026-11-04",
-};
+const withSiren: PorteurDeProjetPersonneMoraleSansSiret = { ...declared, siren: "123456789" };
 async function save(entries: [number, PorteurDeProjetInitializer][]) {
   await savePorteursDeProjet(
     new Map(entries as [DossierId, PorteurDeProjetInitializer][]),
@@ -52,7 +43,7 @@ async function link(dossier: number) {
     .first("porteur_de_projet.*");
 }
 
-test("organisation provenance roundtrips through full and summary reads and updates in place", async () => {
+test("a personne morale sans SIRET roundtrips through full and summary reads and updates in place", async () => {
   const { db } = fixture;
   const instructeur = await createInstructeurWithDossier(db);
   const id = instructeur.dossier.id as DossierId;
@@ -61,31 +52,33 @@ test("organisation provenance roundtrips through full and summary reads and upda
   const before = await link(id);
   expect((await getDossierFull(id, user, db))?.porteur_de_projet).toEqual(declared);
   expect((await getDossiersSummariesForUser(user, db))[0].porteur_de_projet).toEqual(declared);
-  await save([[id, verified]]);
+  await save([[id, withSiren]]);
   expect(await link(id)).toEqual(before);
-  expect((await getDossierFull(id, user, db))?.porteur_de_projet).toEqual(verified);
-  expect(await count(db, "organisation")).toBe(1);
+  expect((await getDossierFull(id, user, db))?.porteur_de_projet).toEqual(withSiren);
+  expect(await count(db, "personne_morale_sans_siret")).toBe(1);
 });
 
-test("identical names, source references and verified SIRENs never merge organisations", async () => {
+test("identical names and SIRENs never merge personnes morales sans SIRET", async () => {
   const { db } = fixture;
   const a = await createDossier(db);
   const b = await createDossier(db);
   await save([
-    [a.id, verified],
-    [b.id, verified],
+    [a.id, withSiren],
+    [b.id, withSiren],
   ]);
   const first = await link(a.id);
   const second = await link(b.id);
   expect(first.id).not.toBe(second.id);
-  expect(first.organisation).not.toBe(second.organisation);
+  expect(first.personne_morale_sans_siret).not.toBe(second.personne_morale_sans_siret);
   await save([[a.id, { ...declared, name: "Commune renommée" }]]);
   expect(
-    await db("organisation").where({ id: second.organisation }).first("name", "siren"),
-  ).toEqual({ name: verified.name, siren: verified.siren });
+    await db("personne_morale_sans_siret")
+      .where({ id: second.personne_morale_sans_siret })
+      .first("name", "siren"),
+  ).toEqual({ name: withSiren.name, siren: withSiren.siren });
 });
 
-test("organisation transitions retain identity rows and delete only orphan porteur links", async () => {
+test("personne morale sans SIRET transitions retain identity rows and delete only orphan porteur links", async () => {
   const { db } = fixture;
   const a = await createDossier(db);
   const b = await createDossier(db);
@@ -97,7 +90,7 @@ test("organisation transitions retain identity rows and delete only orphan porte
   await save([[a.id, morale(SIRET)]]);
   expect(await link(a.id)).toEqual(await link(b.id));
   expect(await db("porteur_de_projet").where({ id: old.id })).toEqual([]);
-  expect(await count(db, "organisation")).toBe(1);
+  expect(await count(db, "personne_morale_sans_siret")).toBe(1);
   await save([[a.id, declared]]);
   await save([[a.id, physique("Martin")]]);
   expect((await link(a.id)).personne_physique).not.toBeNull();
@@ -105,37 +98,39 @@ test("organisation transitions retain identity rows and delete only orphan porte
   const last = await link(a.id);
   await save([[a.id, undefined]]);
   expect(await db("porteur_de_projet").where({ id: last.id })).toEqual([]);
-  expect(await count(db, "organisation")).toBe(3);
+  expect(await count(db, "personne_morale_sans_siret")).toBe(3);
   expect((await link(b.id)).personne_morale).toBe(SIRET);
 });
 
-test("updating a manually shared organisation copies it to preserve the other dossier", async () => {
+test("updating a manually shared personne morale sans SIRET copies it to preserve the other dossier", async () => {
   const { db } = fixture;
   const a = await createDossier(db);
   const b = await createDossier(db);
   await save([[a.id, declared]]);
   const old = await link(a.id);
   await db("dossier").where({ id: b.id }).update({ porteur_de_projet: old.id });
-  await save([[a.id, verified]]);
-  expect((await link(a.id)).organisation).not.toBe(old.organisation);
+  await save([[a.id, withSiren]]);
+  expect((await link(a.id)).personne_morale_sans_siret).not.toBe(old.personne_morale_sans_siret);
   expect(await link(b.id)).toEqual(old);
   expect(
-    await db("organisation").where({ id: old.organisation }).first("verification_status"),
-  ).toEqual({ verification_status: "source_declared" });
+    await db("personne_morale_sans_siret")
+      .where({ id: old.personne_morale_sans_siret })
+      .first("siren"),
+  ).toEqual({ siren: null });
 });
 
-test("invalid organisation writes roll back the batch and cannot persist extra fields", async () => {
+test("invalid personne morale sans SIRET writes roll back the batch and cannot persist extra fields", async () => {
   const { db } = fixture;
   const a = await createDossier(db);
   const b = await createDossier(db);
   await expect(
     save([
       [a.id, declared],
-      [b.id, { ...declared, siren: "123456789" }],
+      [b.id, { ...declared, siren: "123" }],
     ]),
-  ).rejects.toThrow("Invalid organisation");
-  expect(await count(db, "organisation")).toBe(0);
+  ).rejects.toThrow("Invalid personne morale sans SIRET");
+  expect(await count(db, "personne_morale_sans_siret")).toBe(0);
   expect(await count(db, "porteur_de_projet")).toBe(0);
-  await save([[a.id, { ...declared, id: 987654 } as PorteurDeProjetOrganisation]]);
-  expect((await link(a.id)).organisation).not.toBe(987654);
+  await save([[a.id, { ...declared, id: 987654 } as PorteurDeProjetPersonneMoraleSansSiret]]);
+  expect((await link(a.id)).personne_morale_sans_siret).not.toBe(987654);
 });

@@ -1,4 +1,4 @@
-import { organisationErrors } from "../organisation.ts";
+import { personneMoraleSansSiretErrors } from "../personneMoraleSansSiret.ts";
 import {
   requiresEspecesPriseDetentionLimiteeType,
   requiresScientificDemandeType,
@@ -23,8 +23,8 @@ function focusSpeciesFileButton() {
 }
 
 export function validateDossierCreation(model: DossierCreationModel): string | null {
-  if (model.demandeurType === "organisation") {
-    const [error] = Object.values(organisationErrors(model.organisation));
+  if (model.demandeurType === "personne_morale_sans_siret") {
+    const [error] = Object.values(personneMoraleSansSiretErrors(model.personneMoraleSansSiret));
     if (error) return error;
   }
   return validateDossierContent(model);

@@ -1,5 +1,5 @@
 import type { AdminDossierRelationsPayload } from "#lib/actions/adminDossiers.ts";
-import { organisationPayload } from "../../organisation.ts";
+import { personneMoraleSansSiretPayload } from "../../personneMoraleSansSiret.ts";
 import type { DossierCreationModel } from "./state.ts";
 
 const nullable = (value: string) => value.trim() || null;
@@ -21,10 +21,12 @@ export function buildCreationRelations(model: DossierCreationModel): AdminDossie
     phone,
     role,
   };
-  if (model.demandeurType === "organisation") {
+  if (model.demandeurType === "personne_morale_sans_siret") {
     return {
-      demandeur_type: "organisation",
-      demandeur_organisation: organisationPayload(model.organisation),
+      demandeur_type: "personne_morale_sans_siret",
+      demandeur_personne_morale_sans_siret: personneMoraleSansSiretPayload(
+        model.personneMoraleSansSiret,
+      ),
       demandeur_personne_physique: null,
       demandeur_personne_morale: null,
       identites: lastName || firstNames || email || phone || role ? [identity] : [],

@@ -1,4 +1,7 @@
-import { organisationForm, organisationPayload } from "../../organisation.ts";
+import {
+  personneMoraleSansSiretForm,
+  personneMoraleSansSiretPayload,
+} from "../../personneMoraleSansSiret.ts";
 import type {
   AdminDossierDetail,
   AdminDossierIdentite,
@@ -7,7 +10,7 @@ import type {
 } from "#lib/actions/adminDossiers.ts";
 import { acteurOf, demandeurActeur, identiteOf } from "#lib/dossierActeurs.ts";
 
-export type DemandeurType = "personne_physique" | "personne_morale" | "organisation";
+export type DemandeurType = "personne_physique" | "personne_morale" | "personne_morale_sans_siret";
 export type IdentityFormModel = {
   lastName: string;
   firstNames: string;
@@ -59,15 +62,17 @@ export function createDossierAdminRelationsModel(detail: AdminDossierDetail) {
   const mandataire = identiteOf("mandataire", acteurOf(detail, "mandataire"));
   const personneContact = identiteOf("representant", acteurOf(detail, "personne_contact"));
   const demandeurType: DemandeurType =
-    porteur?.type === "organisation"
-      ? "organisation"
+    porteur?.type === "personne_morale_sans_siret"
+      ? "personne_morale_sans_siret"
       : personneMorale
         ? "personne_morale"
         : "personne_physique";
 
   return {
     demandeurType,
-    organisation: organisationForm(porteur?.type === "organisation" ? porteur : null),
+    personneMoraleSansSiret: personneMoraleSansSiretForm(
+      porteur?.type === "personne_morale_sans_siret" ? porteur : null,
+    ),
     hasDemandeurIdentity: !!demandeurIdentity,
     demandeurIdentity: identity(demandeurIdentity),
     personnePhysique: {
@@ -119,11 +124,13 @@ export function buildDossierRelations(
   const base = {
     identites,
   };
-  if (model.demandeurType === "organisation") {
+  if (model.demandeurType === "personne_morale_sans_siret") {
     return {
       ...base,
-      demandeur_type: "organisation",
-      demandeur_organisation: organisationPayload(model.organisation),
+      demandeur_type: "personne_morale_sans_siret",
+      demandeur_personne_morale_sans_siret: personneMoraleSansSiretPayload(
+        model.personneMoraleSansSiret,
+      ),
       demandeur_personne_physique: null,
       demandeur_personne_morale: null,
     };

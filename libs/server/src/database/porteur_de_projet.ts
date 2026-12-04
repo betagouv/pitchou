@@ -1,23 +1,23 @@
 import type { Knex } from "knex";
 
 import { directDatabaseConnection } from "../database.ts";
-import { isOrganisation } from "@pitchou/common/organisation.ts";
+import { isPersonneMoraleSansSiret } from "@pitchou/common/personneMoraleSansSiret.ts";
 
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { EntrepriseSiret } from "@pitchou/types/database/public/Entreprise.ts";
 import type { PersonnePhysiqueId } from "@pitchou/types/database/public/PersonnePhysique.ts";
-import type { OrganisationId } from "@pitchou/types/database/public/Organisation.ts";
+import type { PersonneMoraleSansSiretId } from "@pitchou/types/database/public/PersonneMoraleSansSiret.ts";
 import type { PorteurDeProjetId } from "@pitchou/types/database/public/PorteurDeProjet.ts";
 import type {
   PorteurDeProjetInitializer,
-  PorteurDeProjetOrganisation,
+  PorteurDeProjetPersonneMoraleSansSiret,
 } from "@pitchou/types/porteurDeProjet.ts";
 
 type CurrentPorteur = {
   id: DossierId;
   porteur_de_projet: PorteurDeProjetId | null;
   personne_physique: PersonnePhysiqueId | null;
-  organisation: OrganisationId | null;
+  personne_morale_sans_siret: PersonneMoraleSansSiretId | null;
 };
 
 /**
@@ -43,47 +43,40 @@ async function porteurDeProjetIdForSiret(
   return id;
 }
 
-async function saveOrganisation(
-  porteur: PorteurDeProjetOrganisation,
+async function savePersonneMoraleSansSiret(
+  porteur: PorteurDeProjetPersonneMoraleSansSiret,
   before: CurrentPorteur | undefined,
   dossierId: DossierId,
   databaseConnection: Knex.Transaction | Knex,
 ): Promise<PorteurDeProjetId | null> {
-  if (!isOrganisation(porteur)) throw new Error("Invalid organisation porteur de projet");
-  const organisation = {
-    name: porteur.name,
-    address: porteur.address,
-    siren: porteur.siren,
-    verification_status: porteur.verification_status,
-    source: porteur.source,
-    source_reference: porteur.source_reference,
-    verification_evidence: porteur.verification_evidence,
-  };
+  if (!isPersonneMoraleSansSiret(porteur))
+    throw new Error("Invalid personne morale sans SIRET porteur de projet");
+  const values = { name: porteur.name, address: porteur.address, siren: porteur.siren };
   const shared =
-    before?.organisation &&
+    before?.personne_morale_sans_siret &&
     (await databaseConnection("dossier")
       .join("porteur_de_projet", "porteur_de_projet.id", "dossier.porteur_de_projet")
-      .where("porteur_de_projet.organisation", before.organisation)
+      .where("porteur_de_projet.personne_morale_sans_siret", before.personne_morale_sans_siret)
       .whereNot("dossier.id", dossierId)
       .first("dossier.id"));
-  if (before?.organisation && !shared) {
-    await databaseConnection("organisation")
-      .where({ id: before.organisation })
-      .update(organisation);
+  if (before?.personne_morale_sans_siret && !shared) {
+    await databaseConnection("personne_morale_sans_siret")
+      .where({ id: before.personne_morale_sans_siret })
+      .update(values);
     return before.porteur_de_projet;
   }
-  const [{ id: organisationId }] = await databaseConnection("organisation")
-    .insert(organisation)
+  const [{ id: personneMoraleSansSiretId }] = await databaseConnection("personne_morale_sans_siret")
+    .insert(values)
     .returning("id");
   const [{ id }] = await databaseConnection("porteur_de_projet")
-    .insert({ organisation: organisationId })
+    .insert({ personne_morale_sans_siret: personneMoraleSansSiretId })
     .returning("id");
   return id;
 }
 
 /**
  * Stores the porteur de projet of each dossier (Démarche Numérique synchronization or admin).
- * A personne physique or organisation belongs to its dossier and is updated in place. A porteur left
+ * A personne physique or personne morale sans SIRET belongs to its dossier and is updated in place. A porteur left
  * without dossier is deleted by the delete_orphan_porteur_de_projet trigger.
  */
 export async function savePorteursDeProjet(
@@ -100,7 +93,7 @@ export async function savePorteursDeProjet(
       "dossier.id",
       "dossier.porteur_de_projet",
       "porteur_de_projet.personne_physique",
-      "porteur_de_projet.organisation",
+      "porteur_de_projet.personne_morale_sans_siret",
     )
     .whereIn("dossier.id", [...porteurByDossierId.keys()]);
   const currentByDossier = new Map(current.map((row) => [row.id, row]));
@@ -127,8 +120,8 @@ export async function savePorteursDeProjet(
       }
     } else if (porteur?.type === "entreprise") {
       porteurId = await porteurDeProjetIdForSiret(porteur.siret, databaseConnection);
-    } else if (porteur?.type === "organisation") {
-      porteurId = await saveOrganisation(porteur, before, dossierId, databaseConnection);
+    } else if (porteur?.type === "personne_morale_sans_siret") {
+      porteurId = await savePersonneMoraleSansSiret(porteur, before, dossierId, databaseConnection);
     }
 
     if (porteurId !== (before?.porteur_de_projet ?? null)) {

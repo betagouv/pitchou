@@ -1,4 +1,4 @@
-import { organisationForm } from "../../organisation.ts";
+import { personneMoraleSansSiretForm } from "../../personneMoraleSansSiret.ts";
 import { activiteCodeForLabel } from "@pitchou/common/activiteCodes.ts";
 import {
   restaurationDemandeOptions,
@@ -27,9 +27,11 @@ function hydrateDemandeur(model: DossierCreationModel, detail: AdminDossierDetai
   const demandeurIdentity = demandeurActeur(detail);
   const personneContact = acteurOf(detail, "personne_contact") ?? demandeurIdentity;
   const porteur = detail.porteur_de_projet;
-  if (porteur?.type === "organisation" || porteur?.type === "entreprise") {
-    model.demandeurType = porteur.type === "entreprise" ? "personne_morale" : "organisation";
-    if (porteur.type === "organisation") model.organisation = organisationForm(porteur);
+  if (porteur?.type === "personne_morale_sans_siret" || porteur?.type === "entreprise") {
+    model.demandeurType =
+      porteur.type === "entreprise" ? "personne_morale" : "personne_morale_sans_siret";
+    if (porteur.type === "personne_morale_sans_siret")
+      model.personneMoraleSansSiret = personneMoraleSansSiretForm(porteur);
     else model.legalSiret = porteur.siret;
     model.personneContactLastName = personneContact?.last_name ?? "";
     model.personneContactFirstNames = personneContact?.first_names ?? "";

@@ -1,9 +1,9 @@
 import type { Knex } from "knex";
-import { isOrganisation } from "@pitchou/common/organisation.ts";
+import { isPersonneMoraleSansSiret } from "@pitchou/common/personneMoraleSansSiret.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import type {
-  PorteurDeProjetOrganisation,
+  PorteurDeProjetPersonneMoraleSansSiret,
   PorteurDeProjetEntreprise,
 } from "@pitchou/types/porteurDeProjet.ts";
 import { audit } from "../../administration/audit.ts";
@@ -16,7 +16,7 @@ import {
 import { DossierManagedByDnError, DossierNotFoundError } from "./errors.ts";
 
 export type AdminPorteurUpdate =
-  | PorteurDeProjetOrganisation
+  | PorteurDeProjetPersonneMoraleSansSiret
   | Pick<PorteurDeProjetEntreprise, "type" | "siret">;
 
 export class DossierPorteurReadOnlyError extends Error {
@@ -41,13 +41,13 @@ export async function updatePorteurFromAdmin(
     throw new DossierPorteurReadOnlyError(dossierId);
   if (
     !(
-      isOrganisation(porteur) ||
+      isPersonneMoraleSansSiret(porteur) ||
       (porteur.type === "entreprise" &&
         typeof porteur.siret === "string" &&
         /^[0-9]{14}$/u.test(porteur.siret))
     )
   )
-    throw new TypeError("Invalid organisation or SIRET porteur de projet");
+    throw new TypeError("Invalid personne morale sans SIRET or SIRET porteur de projet");
 
   const before = withPorteurDeProjet(
     await joinPorteurDeProjet(trx("dossier"))

@@ -3,7 +3,7 @@ import { writeRecord } from "../writer.mjs";
 import {
   identity,
   assertPrivatePerson,
-  assertPrivateOrganisation,
+  assertPrivatePersonneMoraleSansSiret,
   assertPorteurRelationship,
 } from "./identity.mjs";
 import { writeCompany } from "./company.mjs";
@@ -12,7 +12,7 @@ async function resolvePorteur(client, proposal, previous, key, sourceKey, dossie
   const results = [];
   let porteurId = null,
     personId = null,
-    organisationId = null,
+    personneMoraleSansSiretId = null,
     siret = null;
   if (proposal?.type === "personne_morale") {
     results.push(await writeCompany(client, proposal));
@@ -54,29 +54,44 @@ async function resolvePorteur(client, proposal, previous, key, sourceKey, dossie
         )
       ).rows[0].id;
   } else if (proposal?.type === "organisation") {
-    const organisationKey = `${sourceKey}:organisation`;
-    const organisation = await identity(client, key, organisationKey);
-    if (organisation) await assertPrivateOrganisation(client, organisation.target_id, dossierId);
+    const personneMoraleSansSiretKey = `${sourceKey}:personne_morale_sans_siret`;
+    const owned = await identity(client, key, personneMoraleSansSiretKey);
+    if (owned) await assertPrivatePersonneMoraleSansSiret(client, owned.target_id, dossierId);
+    const { name, address, siren } = proposal.values;
     const saved = await writeRecord(
       client,
       key,
-      organisationKey,
-      "organisation",
-      proposal.values,
+      personneMoraleSansSiretKey,
+      "personne_morale_sans_siret",
+      { name, address, siren },
       {},
     );
     results.push(saved);
-    organisationId = Number(saved.targetId);
-    if (previous?.organisationId === organisationId) porteurId = previous.porteurId;
+    personneMoraleSansSiretId = Number(saved.targetId);
+    if (previous?.personneMoraleSansSiretId === personneMoraleSansSiretId)
+      porteurId = previous.porteurId;
     else
       porteurId = (
         await client.query(
-          "INSERT INTO porteur_de_projet (organisation) VALUES ($1) RETURNING id",
-          [organisationId],
+          "INSERT INTO porteur_de_projet (personne_morale_sans_siret) VALUES ($1) RETURNING id",
+          [personneMoraleSansSiretId],
         )
       ).rows[0].id;
   }
-  return { results, porteurId, personId, organisationId, siret };
+  return { results, porteurId, personId, personneMoraleSansSiretId, siret };
+}
+
+// Verification metadata and prepared provenance neither change the business identity nor cause
+// a conflict, and are not stored.
+function businessPorteur(proposal) {
+  if (proposal?.type === "organisation") {
+    const { name, address, siren } = proposal.values;
+    return { type: proposal.type, values: { name, address, siren } };
+  }
+  return (
+    proposal &&
+    Object.fromEntries(Object.entries(proposal).filter(([field]) => field !== "verification"))
+  );
 }
 
 export async function writePorteur(client, sample, dossierId, proposal = sample.proposal.porteur) {
@@ -90,10 +105,7 @@ export async function writePorteur(client, sample, dossierId, proposal = sample.
   if (owned && (owned.table_name !== "dossier_porteur" || owned.target_id !== String(dossierId)))
     throw new Error("Porteur ownership changed");
   const previous = owned?.last_fields;
-  // Verification metadata does not change the business identity or cause a conflict.
-  const business =
-    proposal &&
-    Object.fromEntries(Object.entries(proposal).filter(([field]) => field !== "verification"));
+  const business = businessPorteur(proposal);
   const result = {
     sourceKey,
     table: "dossier_porteur",
@@ -109,7 +121,7 @@ export async function writePorteur(client, sample, dossierId, proposal = sample.
     throw new Error("Porteur edited locally; reconcile before importing");
   }
   await assertPorteurRelationship(client, previous, key, sourceKey, dossierId);
-  const { results, porteurId, personId, organisationId, siret } = await resolvePorteur(
+  const { results, porteurId, personId, personneMoraleSansSiretId, siret } = await resolvePorteur(
     client,
     proposal,
     previous,
@@ -131,7 +143,7 @@ export async function writePorteur(client, sample, dossierId, proposal = sample.
       key,
       sourceKey,
       String(dossierId),
-      JSON.stringify({ proposal: business, porteurId, personId, organisationId, siret }),
+      JSON.stringify({ proposal: business, porteurId, personId, personneMoraleSansSiretId, siret }),
     ],
   );
   return [...results, result];
