@@ -2,15 +2,18 @@
   let {
     current,
     simulation,
+    onagre,
     onChange,
   }: {
     current: string;
     simulation: boolean;
+    onagre: boolean;
     onChange: (tab: string) => void;
   } = $props();
   const tabs = $derived([
     { key: "dossier", label: "Dossier" },
     { key: "access", label: "Accès au dossier" },
+    ...(onagre ? [{ key: "onagre", label: "Notes Onagre" }] : []),
     ...(simulation ? [{ key: "simulation", label: "Simulation" }] : []),
   ]);
   let list: HTMLDivElement;
