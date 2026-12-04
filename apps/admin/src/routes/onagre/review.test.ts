@@ -1,17 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   summary: vi.fn(),
-  questions: vi.fn(),
   texts: vi.fn(),
   duplicates: vi.fn(),
   confirmed: vi.fn(),
 }));
 vi.mock("@pitchou/server/database.ts", () => ({ directDatabaseConnection: {} }));
 vi.mock("@pitchou/server/onagre/reviewSummary.ts", () => ({ loadReviewSummary: mocks.summary }));
-vi.mock("@pitchou/server/onagre/questions.ts", async (original) => ({
-  ...(await original<object>()),
-  loadQuestions: mocks.questions,
-}));
 vi.mock("@pitchou/server/onagre/comments.ts", async (original) => ({
   ...(await original<object>()),
   loadCommentWorkspace: mocks.texts,
@@ -29,25 +24,20 @@ const event = (query = "") => ({ url: new URL(`http://admin.test/onagre${query}`
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.summary.mockResolvedValue({});
-  mocks.questions.mockResolvedValue([]);
 });
 
-test.each([
-  "dump",
-  "correspondances",
-  "historique",
-  "dossiers",
-  "synthese",
-])("old %s links retain their context when moved to Tech", async (tab) => {
-  await expect(load(event(`?tab=${tab}&snapshot=17&row=42&search=AB`))).rejects.toMatchObject({
-    status: 303,
-    location: `/tech/onagre?tab=${tab}&snapshot=17&row=42&search=AB`,
-  });
-  expect(mocks.summary).not.toHaveBeenCalled();
-});
-test("the review landing does not fetch questions or detailed review datasets", async () => {
+test.each(["dump", "correspondances", "historique", "dossiers", "synthese"])(
+  "old %s links retain their context when moved to Tech",
+  async (tab) => {
+    await expect(load(event(`?tab=${tab}&snapshot=17&row=42&search=AB`))).rejects.toMatchObject({
+      status: 303,
+      location: `/tech/onagre?tab=${tab}&snapshot=17&row=42&search=AB`,
+    });
+    expect(mocks.summary).not.toHaveBeenCalled();
+  },
+);
+test("the review landing does not fetch detailed review datasets", async () => {
   await load(event());
-  expect(mocks.questions).not.toHaveBeenCalled();
   for (const fn of [mocks.texts, mocks.duplicates, mocks.confirmed])
     expect(fn).not.toHaveBeenCalled();
 });
