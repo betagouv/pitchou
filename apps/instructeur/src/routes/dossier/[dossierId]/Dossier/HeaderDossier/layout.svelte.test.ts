@@ -9,7 +9,7 @@ import Dossier from "../../Dossier.svelte";
 import { fakeDossierFull } from "../../../../fakeDossier.ts";
 import { store } from "#lib/state/store.svelte.ts";
 
-vi.mock(import("./demandes.ts"), async (importOriginal) => ({
+vi.mock(import("../DossierInstruction/demandes.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchDossierWorkspace: vi.fn().mockResolvedValue({
     projet: { id: "project", name: "Projet avec deux demandes" },
@@ -96,12 +96,12 @@ test.each([390, 1024, 1440])(
     const title = screen.getByRole("heading", { level: 2, name: dossier.name! });
     expect(title.tagName).toBe("H2");
     const switcher = await screen.findByRole("button", {
-      name: "Changer de demande : Demande initiale",
+      name: "Autres dossiers liés au projet Demande initiale",
     });
-    const switcherBounds = switcher.getBoundingClientRect();
-    expect(switcherBounds.top).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom);
-    expect(switcherBounds.bottom).toBeLessThanOrEqual(
-      header.querySelector(".main-location")!.getBoundingClientRect().top,
+    expect(header.contains(switcher)).toBe(false);
+    expect(screen.getByRole("tabpanel", { name: "Instruction" }).contains(switcher)).toBe(true);
+    expect(switcher.getBoundingClientRect().top).toBeGreaterThan(
+      screen.getByLabelText("N° de dossier Onagre").getBoundingClientRect().bottom,
     );
     expect(getComputedStyle(title).fontSize).toBe(width < 768 ? "28px" : "32px");
     expect(getComputedStyle(document.body).backgroundColor).toBe("rgb(246, 246, 246)");

@@ -10,7 +10,6 @@
   import AssignDossierFollowersModal from "#lib/components/DossierFollowerAssignment/AssignDossierFollowersModal.svelte";
   import { readOnlyMode } from "./readOnly.ts";
   import HeaderActions from "./HeaderDossier/HeaderActions.svelte";
-  import DossierDemandes from "./HeaderDossier/DossierDemandes.svelte";
   import CompactDossierHeader from "./HeaderDossier/CompactDossierHeader.svelte";
   import { followersLabel } from "./HeaderDossier/labels.ts";
   import { activityBackground } from "./HeaderDossier/activityBackground.ts";
@@ -120,8 +119,6 @@
       <h2 class="fr-mb-0 dossier-title">
         {dossier.name}
       </h2>
-
-      <DossierDemandes dossierId={dossier.id} />
 
       <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <p class="fr-mb-0 flex items-center gap-2 main-location">

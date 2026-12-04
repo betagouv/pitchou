@@ -6,10 +6,13 @@
     demandes,
     dossierId,
     onSelect,
+    labelId,
   }: {
     demandes: DossierDemande[];
     dossierId: number;
     onSelect: (id: number) => void;
+    /** Id of the visible label naming the selector, read before the current demande. */
+    labelId: string;
   } = $props();
   const current = $derived(demandes.find((demande) => demande.id === dossierId));
   let open = $state(false);
@@ -65,7 +68,7 @@
     bind:this={trigger}
     type="button"
     class="demande-trigger flex max-w-full items-center gap-2 rounded px-2 py-1 text-left"
-    aria-label={`Changer de demande : ${current?.label ?? "Demande du dossier"}`}
+    aria-labelledby="{labelId} active-demande-current"
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls="demande-switcher-menu"
@@ -78,7 +81,9 @@
     }}
   >
     <span class="fr-icon-file-text-line fr-icon--sm shrink-0" aria-hidden="true"></span>
-    <span class="min-w-0 break-words">{current?.label ?? "Demande du dossier"}</span>
+    <span id="active-demande-current" class="min-w-0 break-words">
+      {current?.label ?? "Demande du dossier"}
+    </span>
     <span
       class="fr-icon-arrow-down-s-line fr-icon--sm shrink-0"
       class:rotate-180={open}
