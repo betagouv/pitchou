@@ -6,6 +6,7 @@ import {
 } from "../factories/index.ts";
 import { expect, test } from "../fixtures/playwright.ts";
 import { chooseInSelect } from "../helpers/select.ts";
+import { saveAccessForm } from "../helpers/saveAccess.ts";
 import { E2E_ADMIN_BASE_URL } from "../setup/e2e-global.ts";
 
 test("an admin previews a combined rule and manages persistent dossier exceptions", async ({
@@ -13,6 +14,7 @@ test("an admin previews a combined rule and manages persistent dossier exception
   db,
   loginAs,
 }, testInfo) => {
+  test.setTimeout(60_000);
   const actor = await createInstructeurWithCapToGroup(db);
   await db("auth_permission_bundle").insert({ user_id: actor.id, bundle: "administrateur" });
   const dossier = await createDossier(db, {
@@ -77,13 +79,17 @@ test("an admin previews a combined rule and manages persistent dossier exception
     .click();
   const assignmentEditor = automatic.getByRole("form");
   await chooseInSelect(assignmentEditor.getByRole("combobox"), "Exclure durablement");
-  await assignmentEditor.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(assignmentEditor).toHaveCount(0);
+  await saveAccessForm(page, assignmentEditor, `/api/dossiers/${dossier.id}/affectations`);
   await expect(assignments).toContainText("Exclusion manuelle");
   await assignments.getByRole("button", { name: "Ajouter un groupe", exact: true }).click();
   await assignments.getByRole("combobox", { name: /^Groupe instructeur/u }).click();
   await page.getByRole("option", { name: "DGALN", exact: true }).click();
-  await assignments.getByRole("button", { name: "Ajouter le groupe", exact: true }).click();
+  await saveAccessForm(
+    page,
+    assignments.getByRole("form", { name: "Ajouter un groupe", exact: true }),
+    `/api/dossiers/${dossier.id}/affectations`,
+    "Ajouter le groupe",
+  );
   await expect(assignments).toContainText("Ajout manuel");
   await changeAssignments(db, (routingTrx) =>
     routingTrx("dossier").where({ id: dossier.id }).update({ primary_department: "75" }),

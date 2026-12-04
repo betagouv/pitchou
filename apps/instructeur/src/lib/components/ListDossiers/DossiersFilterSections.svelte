@@ -26,6 +26,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
+  import type { DossiersListOptions } from "@pitchou/types/dossierList.ts";
   import type { PitchouState } from "#lib/state/store.svelte.ts";
   import type { ActiviteReferentielLite, DossiersQuery } from "./listModel.ts";
   import {
@@ -35,6 +36,10 @@
     listAvailableInstructeurs,
   } from "./listModel.ts";
   import { phases as allPhases } from "#lib/dossier/displayDossier.ts";
+  import {
+    FILTERABLE_DOSSIER_SOURCE_LABEL,
+    filterableDossierSources,
+  } from "@pitchou/types/dossierSource.ts";
   import MultiSelectFilter from "@pitchou/ui/MultiSelectFilter.svelte";
   import DossiersAdditionalFilters from "./DossiersAdditionalFilters.svelte";
   import DossiersLocalisationFilter from "./DossiersLocalisationFilter.svelte";
@@ -42,6 +47,7 @@
   type Props = {
     draft: DossiersQuery;
     dossiers: DossierSummary[];
+    options?: DossiersListOptions;
     followRelations?: PitchouState["followRelations"];
     showFilterInstructeurice: boolean;
     showLocalisationScope?: boolean;
@@ -51,6 +57,7 @@
   let {
     draft = $bindable(),
     dossiers,
+    options,
     followRelations,
     showFilterInstructeurice,
     showLocalisationScope = true,
@@ -64,9 +71,14 @@
     activiteReferentiel = await loadActiviteReferentiel();
   });
 
-  const activiteOptions = $derived(activiteFilterEntries(dossiers, activiteReferentiel));
+  const activiteOptions = $derived(
+    activiteFilterEntries(dossiers, activiteReferentiel, options?.activites),
+  );
   const instructeurOptions = $derived(
-    listAvailableInstructeurs(followRelations).map((email) => ({ value: email, label: email })),
+    (options?.instructeurs ?? listAvailableInstructeurs(followRelations)).map((email) => ({
+      value: email,
+      label: email,
+    })),
   );
 
   // Named instructeurs and the « sans instructeur·ice » sentinel share the same array.
@@ -83,6 +95,23 @@
     draft.instructeur = checked ? [...named, WITHOUT_INSTRUCTEUR] : named;
   }
 </script>
+
+<!-- Source -->
+<fieldset class="border-0 fr-mt-0 fr-mx-0 fr-mb-3w fr-p-0">
+  <legend
+    class="flex items-center gap-2 text-[1rem] fr-text--bold fr-mb-1w [&_span[class*=fr-icon]]:text-[color:var(--text-action-high-blue-france,#000091)]"
+  >
+    <span class="fr-icon-database-line fr-icon--sm" aria-hidden="true"></span> Source
+  </legend>
+  {#each filterableDossierSources as source (source)}
+    <div class="fr-checkbox-group fr-checkbox-group--sm">
+      <input type="checkbox" id="source-{source}" value={source} bind:group={draft.source} />
+      <label class="fr-label" for="source-{source}">
+        {FILTERABLE_DOSSIER_SOURCE_LABEL[source]}
+      </label>
+    </div>
+  {/each}
+</fieldset>
 
 <!-- Phase -->
 <fieldset class="border-0 fr-mt-0 fr-mx-0 fr-mb-3w fr-p-0">
@@ -145,7 +174,11 @@
   />
 </div>
 
-<DossiersLocalisationFilter bind:draft showScope={showLocalisationScope} />
+<DossiersLocalisationFilter
+  bind:draft
+  showScope={showLocalisationScope}
+  assignedDepartmentCodes={options?.assignedDepartments}
+/>
 
 <!-- Entité en charge de la prochaine action -->
 <fieldset class="border-0 fr-mt-0 fr-mx-0 fr-mb-3w fr-p-0">

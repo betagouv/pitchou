@@ -105,3 +105,13 @@ test("« Valider les résultats » ramène aux filtres sans lancer la recherche"
   await page.getByRole("button", { name: "Voir 12 résultats" }).click();
   await expect.poll(() => applied).toBe(1);
 });
+
+test("les sources cochées alimentent le brouillon de filtres", async () => {
+  const { draft } = renderModal();
+
+  await expect.element(page.getByRole("group", { name: "Source" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Onagre" }).click();
+  await page.getByRole("checkbox", { name: "Démarche Numérique" }).click();
+
+  expect(draft.source).toEqual(["demarche_numerique", "onagre"]);
+});

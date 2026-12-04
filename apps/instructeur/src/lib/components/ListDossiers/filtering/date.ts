@@ -1,5 +1,6 @@
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import type { DateField, DossiersQuery, DossiersContext } from "../query.ts";
+import { depositDate } from "../depositDate.ts";
 
 /** Dossier date matching the field chosen in the « dates » filter */
 export function dossierDate(
@@ -17,7 +18,7 @@ export function dossierDate(
       return dossier.next_due_date ? new Date(dossier.next_due_date) : undefined;
     case "deposit":
     default:
-      return dossier.depot_date ?? undefined;
+      return depositDate(dossier) ?? undefined;
   }
 }
 

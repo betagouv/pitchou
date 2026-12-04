@@ -1,5 +1,6 @@
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import type { DossiersContext, DossiersQuery, SortKey, SortOrder } from "./query.ts";
+import { depositDate } from "./depositDate.ts";
 
 function lastModifiedDate(
   dossierId: DossierSummary["id"],
@@ -47,7 +48,7 @@ export function compareDossiers(
       return compareDates(toDate(a.next_due_date), toDate(b.next_due_date), direction);
     case "depositDate":
     default:
-      return compareDates(toDate(a.depot_date), toDate(b.depot_date), direction);
+      return compareDates(toDate(depositDate(a)), toDate(depositDate(b)), direction);
   }
 }
 
