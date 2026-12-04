@@ -12,7 +12,6 @@ import { saveMapping, MappingConflict } from "@pitchou/server/onagre/mappings.ts
 import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
 import type { Actions, PageServerLoad } from "./$types";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
-import { parseQuestion, saveQuestion } from "@pitchou/server/onagre/questions.ts";
 import { loadConfirmedDuplicates } from "@pitchou/server/onagre/confirmedDuplicates.ts";
 import {
   loadDuplicateWorkspace,
@@ -61,17 +60,6 @@ export const actions: Actions = {
         saveDuplicateDecision(trx, actor.id, input),
       );
       return { message: "Décision enregistrée. Aucun import lancé." };
-    } catch (cause) {
-      return failure(cause);
-    }
-  },
-  saveQuestion: async ({ request, locals }) => {
-    try {
-      const input = parseQuestion(await request.formData());
-      await withAdminWriteAccess(locals, "admin:onagre:manage", (trx, actor) =>
-        saveQuestion(trx, actor.id, input),
-      );
-      return { message: "Question enregistrée." };
     } catch (cause) {
       return failure(cause);
     }
