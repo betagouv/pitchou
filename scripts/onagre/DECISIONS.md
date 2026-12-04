@@ -13,7 +13,7 @@ The batch applied locally changed 464 entries:
 
 The two exclusions are `decisions.versiondecisions` and `demandes.versiondemandes`. The workbook marks both with X and the source describes technical version counters. Their values remain in the dump.
 
-The resulting local totals are 124 Validée, 275 À valider, 133 À discuter, 2 Exclue and 0 À traiter. The owner's two previous validations were preserved. The 37 activity validations include explicit current Pitchou activity codes, so Correspondances and Objets et activités show the same decisions.
+The resulting local totals are 124 Validée, 275 À valider, 133 À discuter, 2 Exclue and 0 À traiter. The owner's two previous validations were preserved. The 37 activity validations name the current Pitchou activity code in their rule.
 
 The 272 new drafts include proposals to retain technical provenance without adding it to business fields. They are not 272 approved business transformations. The 68 questions cover unresolved identity, geographic priority, expert categories, chronology, control-to-prescription links, species conversion and quantities. The existing three À valider entries concerning ERC presence and accepted/refused decisions remain unapproved.
 

@@ -6,7 +6,6 @@ import { up as sourceRows } from "../../../libs/database/migrations/202610251200
 import { up as reviewStatus } from "../../../libs/database/migrations/20261026120000_onagre-review-status.ts";
 import { up as sharedRules } from "../../../libs/database/migrations/20261027120000_onagre-shared-rules.ts";
 import { up as documents } from "../../../libs/database/migrations/20261028120000_onagre-documents.ts";
-import { up as activityChoice } from "../../../libs/database/migrations/20261102120000_onagre-activity-choice.ts";
 import { connectTo, type Connection } from "./connection.ts";
 
 const knex = createRequire(new URL("../../../libs/database/package.json", import.meta.url))(
@@ -88,7 +87,6 @@ async function createSchema(url: string, client: Connection) {
       reviewStatus,
       sharedRules,
       documents,
-      activityChoice,
     ])
       await migrate(db);
   } finally {

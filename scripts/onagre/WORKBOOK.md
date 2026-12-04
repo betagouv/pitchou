@@ -18,7 +18,7 @@ Every nonempty cell, including headers, numeric zero and boolean false, is retai
 
 ## In the app
 
-Open a correspondence and expand **Proposition d'origine**. It shows the proposal, **Niveau de confiance d'origine**, **Commentaire d'origine**, common sheet notes and a button to inspect technical source values. The same component appears in **Objets et activités**. Empty comments and confidence values do not add placeholder text.
+Open a correspondence and expand **Proposition d'origine**. It shows the proposal, **Niveau de confiance d'origine**, **Commentaire d'origine**, common sheet notes and a button to inspect technical source values. Empty comments and confidence values do not add placeholder text.
 
 This context is attached only when the database contains a snapshot with the reviewed workbook fingerprint. It does not overwrite current notes, targets, rules, statuses or activity choices. The five original comments were also verified in the local workspace's editable notes. Their separate original display survives later edits to those notes. Confidence remains the team's historical assessment, not an automatic validation status.
 

@@ -3,7 +3,6 @@ import type { OnagreMapping } from "@pitchou/types/onagre.ts";
 import { originalContexts, originalWorkbook } from "@pitchou/common/onagre/originalWorkbook.ts";
 import { parseDecision } from "@pitchou/server/onagre/validation.ts";
 import { saveMapping } from "@pitchou/server/onagre/mappings.ts";
-import { validateActivityChoice } from "@pitchou/server/onagre/activities/validation.ts";
 import type { DecisionReview, ReviewEntry } from "./types.ts";
 
 function parseEntry(entry: ReviewEntry) {
@@ -79,7 +78,6 @@ export async function applyDecisionReview(
       result.skipped.push(entry.key);
       continue;
     }
-    await validateActivityChoice(trx, current, decision);
     if (actorId !== undefined) await saveMapping(trx, actorId, decision);
     result.changed.push(entry.key);
   }

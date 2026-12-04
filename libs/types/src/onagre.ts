@@ -43,7 +43,6 @@ export type OnagreMapping = MappingSeed & {
   originalWorkbook?: WorkbookContext;
   relations?: OnagreFieldRelations;
   status: MappingStatus;
-  activity_code?: string | null;
   target: string;
   rule: string;
   version: number;

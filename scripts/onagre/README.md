@@ -39,7 +39,7 @@ Older JSON packages remain supported. They cannot populate the full explorer. Pr
 ## Use during the meeting
 
 1. Filter **Correspondances** by source table, text or status.
-2. Read the destination and rule in the list, then open an entry to review its notes. **Proposition d'origine** shows the original proposal, confidence, comment, sheet notes and source values independently of editable decision notes. This also applies to the **Objets et activités** editor.
+2. Read the destination and rule in the list, then open an entry to review its notes. **Proposition d'origine** shows the original proposal, confidence, comment, sheet notes and source values independently of editable decision notes.
 3. Edit the Pitchou destination and the transformation specific to this correspondence. Leave notes empty when there is no unresolved question. Use **Règles communes** for decisions shared across correspondences, such as comment authors, identity matching, missing dates and update conflicts.
 4. Use **À valider** for a draft awaiting review and **À discuter** for a question the team must resolve. **Validée** requires a destination and a rule. **Exclue** requires a reason. Only validated and excluded entries count toward completed decisions.
 5. Save each decision. Concurrent edits return a conflict instead of replacing another person's work.
