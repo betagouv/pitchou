@@ -9,7 +9,7 @@ import { acteurOf, identiteOf } from "#lib/dossierActeurs.ts";
 /** Entreprise of a personne morale porteur, with only the fields the admin relations carry. */
 export function porteurEntreprise(detail: AdminDossierDetail): AdminDemandeurPersonneMorale | null {
   const porteur = detail.porteur_de_projet;
-  if (porteur?.type !== "personne_morale") return null;
+  if (porteur?.type !== "entreprise") return null;
   const { siret, legal_name, address, postal_code, department, region } = porteur;
   return { siret, legal_name, address, postal_code, department, region };
 }

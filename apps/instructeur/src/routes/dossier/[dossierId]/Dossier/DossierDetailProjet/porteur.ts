@@ -49,7 +49,7 @@ export type PorteurRow = {
 };
 export type PorteurGroup = { title: string; rows: PorteurRow[] };
 
-function personneMoraleGroups(entreprise: Entreprise): PorteurGroup[] {
+function entrepriseGroups(entreprise: Entreprise): PorteurGroup[] {
   const row = (
     property: keyof Entreprise,
     value: string | null = entreprise[property],
@@ -112,7 +112,7 @@ function personnePhysiqueGroups(personne: PorteurDeProjetPersonnePhysique): Port
 
 /** Every column of the porteur de projet, grouped and formatted for display. */
 export function porteurDeProjetGroups(porteur: PorteurDeProjet): PorteurGroup[] {
-  return porteur.type === "personne_morale"
-    ? personneMoraleGroups(porteur)
+  return porteur.type === "entreprise"
+    ? entrepriseGroups(porteur)
     : personnePhysiqueGroups(porteur);
 }

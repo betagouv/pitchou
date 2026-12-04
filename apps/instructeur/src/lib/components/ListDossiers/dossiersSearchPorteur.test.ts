@@ -9,7 +9,7 @@ describe("searchableText — porteur de projet", () => {
     const morale = searchableText(
       makeDossier({
         porteur_de_projet: {
-          type: "personne_morale",
+          type: "entreprise",
           siret: "43229623400029",
           legal_name: "Pichet Immobilier",
         },

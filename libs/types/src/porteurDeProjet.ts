@@ -6,16 +6,17 @@ export type PorteurDeProjetPersonnePhysique = { type: "personne_physique" } & Om
   PersonnePhysique,
   "id"
 >;
-export type PorteurDeProjetPersonneMorale = { type: "personne_morale" } & Entreprise;
+/** Personne morale identified by its SIRET: company, association, local authority… */
+export type PorteurDeProjetEntreprise = { type: "entreprise" } & Entreprise;
 
 /** Porteur de projet of a dossier, as read: told apart by its `type`. */
-export type PorteurDeProjet = PorteurDeProjetPersonnePhysique | PorteurDeProjetPersonneMorale;
+export type PorteurDeProjet = PorteurDeProjetPersonnePhysique | PorteurDeProjetEntreprise;
 
 /**
- * Porteur de projet of a dossier, as written. A personne morale is only its SIRET: the
+ * Porteur de projet of a dossier, as written. An entreprise is only its SIRET: the
  * entreprise itself is stored beforehand. Undefined when the dossier has no porteur.
  */
 export type PorteurDeProjetInitializer =
   | ({ type: "personne_physique" } & Omit<PersonnePhysiqueInitializer, "id">)
-  | Pick<PorteurDeProjetPersonneMorale, "type" | "siret">
+  | Pick<PorteurDeProjetEntreprise, "type" | "siret">
   | undefined;

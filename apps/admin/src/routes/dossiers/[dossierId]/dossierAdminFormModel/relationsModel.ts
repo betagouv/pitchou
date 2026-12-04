@@ -42,7 +42,7 @@ function identity(value: AdminDossierIdentite | undefined): IdentityFormModel {
 export function createDossierAdminRelationsModel(detail: AdminDossierDetail) {
   const porteur = detail.porteur_de_projet;
   const personnePhysique = porteur?.type === "personne_physique" ? porteur : null;
-  const personneMorale = porteur?.type === "personne_morale" ? porteur : null;
+  const personneMorale = porteur?.type === "entreprise" ? porteur : null;
   const demandeurIdentity =
     identiteOf("demandeur", demandeurActeur(detail)) ??
     (personnePhysique

@@ -20,7 +20,7 @@ export function physique(
 }
 
 export function morale(siret: string): PorteurDeProjetInitializer {
-  return { type: "personne_morale", siret } as PorteurDeProjetInitializer;
+  return { type: "entreprise", siret } as PorteurDeProjetInitializer;
 }
 
 export async function porteurOf(db: Knex, dossierId: number) {

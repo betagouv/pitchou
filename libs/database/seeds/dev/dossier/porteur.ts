@@ -40,7 +40,7 @@ export async function seedPorteurDeProjetAndActeurs(
   const porteur: PorteurDeProjetInitializer = porteurPersonne
     ? { type: "personne_physique", ...personne(porteurPersonne) }
     : siret
-      ? { type: "personne_morale", siret: siret as EntrepriseSiret }
+      ? { type: "entreprise", siret: siret as EntrepriseSiret }
       : undefined;
   const acteurs: DossierActeurData[] = [];
   if (demandeur) {

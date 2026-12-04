@@ -1680,7 +1680,7 @@
                   "region"
                 ],
                 "properties": {
-                  "type": { "const": "personne_morale" },
+                  "type": { "const": "entreprise" },
                   "siret": { "type": "string" },
                   "legal_name": { "type": ["string", "null"] },
                   "address": { "type": ["string", "null"] },

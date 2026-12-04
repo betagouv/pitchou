@@ -15,7 +15,7 @@ describe("dossier admin relations model", () => {
         depot_date: "2026-08-01",
       },
       porteur_de_projet: {
-        type: "personne_morale",
+        type: "entreprise",
         siret: "12345678901234",
         legal_name: "Entreprise test",
         address: null,

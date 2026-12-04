@@ -36,7 +36,7 @@ test("the dossiers read by the instructeurs carry their porteur de projet object
     first_names: "Camille",
   });
   expect(porteurOf(moraleId).porteur_de_projet).toMatchObject({
-    type: "personne_morale",
+    type: "entreprise",
     siret: SIRET,
     legal_name: "EDF",
   });
@@ -56,7 +56,7 @@ test("the dossiers read by the instructeurs carry their porteur de projet object
     role: null,
   });
   expect((await getDossierFull(moraleId, userId, db))?.porteur_de_projet).toMatchObject({
-    type: "personne_morale",
+    type: "entreprise",
     address: "2 rue B",
   });
 });

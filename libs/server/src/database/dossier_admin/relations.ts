@@ -17,7 +17,7 @@ function porteurDeProjetFromRelations(
   relations: AdminDossierRelations,
 ): PorteurDeProjetInitializer {
   if (relations.demandeur_type === "personne_morale") {
-    return { type: "personne_morale", siret: relations.demandeur_personne_morale.siret };
+    return { type: "entreprise", siret: relations.demandeur_personne_morale.siret };
   }
   const { last_name, first_names, email, address, phone, role } =
     relations.demandeur_personne_physique;

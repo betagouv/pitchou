@@ -38,7 +38,7 @@ test("a personne morale porteur carries the entreprise", () => {
     porteur_entreprise_legal_name: "EDF",
   });
   expect(porteur_de_projet).toMatchObject({
-    type: "personne_morale",
+    type: "entreprise",
     siret: "12345678900001",
     legal_name: "EDF",
     address: null,

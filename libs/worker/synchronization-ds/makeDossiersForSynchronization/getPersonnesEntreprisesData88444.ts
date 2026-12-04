@@ -86,7 +86,7 @@ export function getPersonnesEntreprisesData88444(
     // Without etablissement (e.g. API Entreprise unavailable), fall back to the entered SIRET.
     const siret = etablissement?.siret || siretChamp?.stringValue?.replaceAll(/\s/gu, "");
     if (/^\d{14}$/u.test(siret ?? "")) {
-      porteurDeProjet = { type: "personne_morale", siret: siret as EntrepriseSiret };
+      porteurDeProjet = { type: "entreprise", siret: siret as EntrepriseSiret };
     }
     appendRepresentative(identites, champById, pitchouKeyToChampDS, emailContact, phoneContact);
   }

@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import type {
   PorteurDeProjet,
-  PorteurDeProjetPersonneMorale,
+  PorteurDeProjetEntreprise,
   PorteurDeProjetPersonnePhysique,
 } from "@pitchou/types/porteurDeProjet.ts";
 
@@ -74,12 +74,12 @@ export function withPorteurDeProjet<T extends object>(
   const row = dossier as Record<string, unknown>;
   const personnePhysique = takeColumns(row, "porteur_pp_", personnePhysiqueColumns);
   const entreprise = takeColumns(row, "porteur_entreprise_", entrepriseColumns);
-  const isPersonneMorale = row.porteur_personne_morale != null;
+  const isEntreprise = row.porteur_personne_morale != null;
   const isPersonnePhysique = row.porteur_personne_physique != null;
   delete row.porteur_personne_morale;
   delete row.porteur_personne_physique;
-  row.porteur_de_projet = isPersonneMorale
-    ? ({ type: "personne_morale", ...entreprise } as PorteurDeProjetPersonneMorale)
+  row.porteur_de_projet = isEntreprise
+    ? ({ type: "entreprise", ...entreprise } as PorteurDeProjetEntreprise)
     : isPersonnePhysique
       ? ({ type: "personne_physique", ...personnePhysique } as PorteurDeProjetPersonnePhysique)
       : null;

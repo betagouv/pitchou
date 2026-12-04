@@ -140,7 +140,7 @@ export type AdminDossierMinimalCreationPayload = {
   primary_department: string;
   porteur_de_projet:
     | { type: "personne_physique"; last_name: string; first_names: string }
-    | { type: "personne_morale"; siret: string };
+    | { type: "entreprise"; siret: string };
 };
 
 export type AdminDossierUpdatePayload = {

@@ -44,7 +44,7 @@ test("les balises du porteur de projet viennent de porteur_de_projet, sans repli
     ).porteur_de_projet;
 
   const morale = tags({
-    type: "personne_morale",
+    type: "entreprise",
     siret: "12345678900012",
     legal_name: "EDF",
     address: "2 rue B",

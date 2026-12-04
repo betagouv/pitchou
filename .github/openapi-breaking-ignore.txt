@@ -1,0 +1,4 @@
+# Temporary exception to the v1 contract compatibility check, removed right after its merge.
+# oasdiff ignores a breaking change when a line contains its method, path and exact message.
+# Porteur type rename, approved before the API was announced to partners.
+GET /dossiers/{id} the `type` response property const value changed from `personne_morale` to `entreprise` for the status `200`

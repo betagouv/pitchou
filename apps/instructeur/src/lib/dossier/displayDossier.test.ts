@@ -38,7 +38,7 @@ describe("formatPorteurDeProjet", () => {
   it("shows the legal name and the SIRET of a personne morale", () => {
     expect(
       formatPorteurDeProjet(
-        withPorteur({ type: "personne_morale", siret: "12345678901234", legal_name: "EDF" }),
+        withPorteur({ type: "entreprise", siret: "12345678901234", legal_name: "EDF" }),
       ),
     ).toBe("EDF (12345678901234)");
   });
@@ -46,7 +46,7 @@ describe("formatPorteurDeProjet", () => {
   it("uses the SIRET when a legal name is unavailable", () => {
     expect(
       formatPorteurDeProjet(
-        withPorteur({ type: "personne_morale", siret: "12345678901234", legal_name: null }),
+        withPorteur({ type: "entreprise", siret: "12345678901234", legal_name: null }),
       ),
     ).toBe("SIRET 12345678901234");
   });

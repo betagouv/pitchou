@@ -111,7 +111,7 @@ test("porteur personne morale uses the SIRET of the etablissement", () => {
       { id: "type", stringValue: "une personne morale" },
       { id: "siret", stringValue: "12345678900001", etablissement: { siret: "12345678900001" } },
     ]),
-  ).toEqual({ type: "personne_morale", siret: "12345678900001" });
+  ).toEqual({ type: "entreprise", siret: "12345678900001" });
 });
 
 test("porteur personne morale falls back to the entered SIRET without etablissement", () => {
@@ -120,7 +120,7 @@ test("porteur personne morale falls back to the entered SIRET without etablissem
       { id: "type", stringValue: "une personne morale" },
       { id: "siret", stringValue: "123 456 789 00001", etablissement: null },
     ]),
-  ).toEqual({ type: "personne_morale", siret: "12345678900001" });
+  ).toEqual({ type: "entreprise", siret: "12345678900001" });
 });
 
 test("no porteur without type or without a valid SIRET", () => {
