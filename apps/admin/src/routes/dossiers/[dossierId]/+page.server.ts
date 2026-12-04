@@ -1,5 +1,6 @@
 import { listDossierAssignments } from "@pitchou/server/administration.ts";
 import { getDossierDetailForAdmin } from "@pitchou/server/database/dossier_admin_list.ts";
+import { listOnagreDossierNotes } from "@pitchou/server/onagre/dossierNotes.ts";
 
 import type { AdminDossierDetail } from "#lib/actions/adminDossiers.ts";
 import { readAdminDossierUserAccess } from "#lib/server/dossierAccess.ts";
@@ -17,6 +18,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     return {
       assignments: await listDossierAssignments(dossierId),
       userAccess: await readAdminDossierUserAccess(dossierId, locals),
+      onagreNotes: await listOnagreDossierNotes(dossierId),
       detail: JSON.parse(JSON.stringify(detail)) as AdminDossierDetail,
       // Outside production only: the panel is not even sent to the browser there.
       simulation: simulationAllowed()

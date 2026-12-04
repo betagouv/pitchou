@@ -16,6 +16,24 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+test("Onagre dossiers list one row per impact, like any other source", async () => {
+  const view = render(DossierDetailProjet, {
+    dossier: {
+      ...speciesDossier([impact({ nombreIndividus: "2" }), impact({ nombreIndividus: "4" })]),
+      source: "onagre",
+    },
+    anomalies: undefined,
+  });
+  view.getByRole("button", { name: /^Espèces impactées/u }).click();
+  await tick();
+  const [table] = view.getAllByRole("table");
+  const counts = [...table.querySelectorAll("tbody tr")].map(
+    (row) => row.querySelectorAll("td")[1]?.textContent,
+  );
+  expect(counts).toEqual(["2", "4"]);
+  expect(view.queryByText("Activités Onagre")).toBeNull();
+});
+
 test("numeric columns share one width across tables and the species column takes the rest", async () => {
   await page.viewport(1440, 900);
   try {

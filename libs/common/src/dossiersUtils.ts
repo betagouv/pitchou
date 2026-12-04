@@ -10,6 +10,7 @@ export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSu
     demarche_numerique_number,
     source,
     name,
+    projet,
     main_activite,
     activite_code,
     activite_label,
@@ -18,6 +19,7 @@ export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSu
     linked_to_ae_regime,
     onagre_demande_identifier,
     depot_date,
+    ddep_depot_date,
     decisionsAdministratives,
 
     // Localisation (already in the right format)
@@ -57,6 +59,7 @@ export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSu
     demarche_numerique_number,
     source,
     name,
+    projet,
     main_activite,
     activite_code,
     activite_label,
@@ -80,6 +83,7 @@ export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSu
 
     // Statistics
     depot_date,
+    ddep_depot_date,
 
     // Localisation
     communes,
