@@ -1,4 +1,5 @@
 import { validateSample } from "./validation.mjs";
+import { onagreDemandeName } from "../../../libs/common/src/onagre/demandeName.ts";
 import { writeRecord } from "./writer.mjs";
 import { writeActors } from "./actors.mjs";
 import { writePhase } from "./phase.mjs";
@@ -228,7 +229,7 @@ async function prepareDossier(client, sample, projectName, excluded) {
   const key = sample.identity.key,
     fields = {
       ...sample.proposal.dossier,
-      name: projectName,
+      name: onagreDemandeName(projectName, sample.proposal.dossier.onagre_demande_identifier),
       depot_date: derivedDepotDate(sample),
     };
   if (fields.main_activite != null) {

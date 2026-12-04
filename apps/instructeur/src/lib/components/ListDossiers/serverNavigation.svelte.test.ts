@@ -41,7 +41,6 @@ function result(name: string, page = 1) {
   return makeServerPage({
     items: [makeDossier({ name })],
     total: 21,
-    totalDemandes: 32,
     scopeTotal: 21,
     page,
   });

@@ -11,7 +11,8 @@
   import DossierPorteurSummary from "./DossierPorteurSummary.svelte";
   import PhaseProgress from "./PhaseProgress.svelte";
   import { PROJECT_GRID, TILE_GRID } from "./rowLayout.ts";
-  import DemandeSummary from "./DemandeSummary.svelte";
+  import { demandeTitle } from "./presentation.ts";
+  import { twoLineTitle } from "./twoLineTitle.ts";
 
   type Props = {
     dossier: DossierSummary;
@@ -35,7 +36,7 @@
     onAssignmentSaved,
   }: Props = $props();
 
-  const name = $derived(dossier.name || "(nom non renseigné)");
+  const title = $derived(demandeTitle(dossier));
 
   const canEdit = $derived(dossier.access === "complet" && !readOnly);
   const unread = $derived(!readOnly && notificationViewed === false);
@@ -80,15 +81,16 @@
         <a
           data-sveltekit-preload-data="false"
           href={`/dossier/${dossier.id}${readOnly || dossier.access === "lecture" ? "?lecture=1" : ""}`}
-          class="project-title fr-link block truncate text-[color:var(--text-title-grey)] after:absolute after:inset-0 after:content-[''] {unread
+          class="project-title fr-link block text-[color:var(--text-title-grey)] after:absolute after:inset-0 after:content-[''] {unread
             ? 'font-bold'
             : 'font-normal'}"
-          title={name}
+          title={dossier.name}
+          aria-label={dossier.name}
         >
-          {name}
+          <span class="block [overflow-wrap:anywhere]" use:twoLineTitle={{ ...title, bold: unread }}
+          ></span>
         </a>
       </h4>
-      <DemandeSummary projet={dossier.projet} />
       {#if dossier.enjeu}
         <p class="enjeu-badge fr-badge fr-badge--sm fr-badge--no-icon fr-mt-1w">Dossier à enjeu</p>
       {/if}

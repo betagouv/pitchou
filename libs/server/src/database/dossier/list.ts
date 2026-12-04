@@ -43,22 +43,14 @@ export async function getDossiersListPage(
     async (trx) => {
       const [result] = (await pageQuery(trx, userId, query, scope)) as {
         total: number;
-        totalDemandes: number;
         scopeTotal: number;
         page: number;
-        items: { id: DossierId; matching_count: number }[];
+        items: { id: DossierId }[];
       }[];
       const ids = result.items.map(({ id }) => id);
       const summaries = await getDossiersSummariesForUser(userId, trx, ids);
       const byId = new Map(summaries.map((item) => [item.id, item]));
-      const items = result.items.map(({ id, matching_count }) => {
-        const item = byId.get(id)!;
-        if (item.projet) {
-          item.name = item.projet.name;
-          item.projet.matchingCount = Number(matching_count);
-        }
-        return item;
-      });
+      const items = result.items.map(({ id }) => byId.get(id)!);
       const followRelations: DossiersListPage["followRelations"] = [];
       let notifications: DossiersListPage["notifications"] = [];
       if (ids.length > 0) {
@@ -95,7 +87,7 @@ export function getDossiersListOptions(
   return readSnapshot(db, (trx) => loadOptions(trx, userId, scope));
 }
 
-/** Exports use every filtered demande, including all matching siblings of a project. */
+/** Exports use every filtered demande. */
 export async function getDossiersListIds(
   userId: UserId,
   params: URLSearchParams,

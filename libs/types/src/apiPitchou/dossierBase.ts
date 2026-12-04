@@ -37,7 +37,7 @@ type DossierLocalisation = {
 };
 
 export type DossierCommonData = DossierLocalisation & { source: DossierSource } & {
-  projet?: (ProjetMembership & { count: number; matchingCount?: number }) | null;
+  projet?: (ProjetMembership & { count: number }) | null;
   main_activite: DossierDemarcheNumerique88444["Activité principale"] | null;
   /** Code of the Pitchou activity the raw label resolves to (« autre » when unmapped). */
   activite_code: string | null;

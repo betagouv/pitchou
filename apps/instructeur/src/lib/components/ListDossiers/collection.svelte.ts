@@ -3,7 +3,6 @@ import type { DossiersContext, DossiersQuery } from "./query.ts";
 import { buildDossiersSearchParams, readDossiersQuery, DEFAULT_PAGE_SIZE } from "./query.ts";
 import { filterDossiers } from "./filtering.ts";
 import { sortDossiers } from "./sorting.ts";
-import { groupDossiersByProjet } from "./projects.ts";
 import { buildActiveFilterChips } from "./filterChips.ts";
 import {
   activiteLabelByCode as activityLabels,
@@ -66,7 +65,6 @@ export function createDossiersCollection(sources: Sources) {
   const sortedDossiers = $derived(
     sortDossiers(filteredDossiers, { sort, order }, context.notificationByDossier),
   );
-  const groupedDossiers = $derived(groupDossiersByProjet(sortedDossiers));
   const activiteLabelByCode = $derived(activityLabels(sources.dossiers));
   const especeLabelByCD_REF = $derived(especeLabels(context.especeByCD_REF));
   const chips = $derived(
@@ -84,9 +82,6 @@ export function createDossiersCollection(sources: Sources) {
     },
     get sortedDossiers() {
       return sortedDossiers;
-    },
-    get groupedDossiers() {
-      return groupedDossiers;
     },
     get activiteLabelByCode() {
       return activiteLabelByCode;
