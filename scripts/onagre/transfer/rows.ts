@@ -33,7 +33,7 @@ export async function copyTable(source: Connection, target: Connection, table: T
   const hash = createHash("sha256");
   let count = 0;
   const select = `select ${textColumns(columnNames(table))} from ${relation(table.name)}`;
-  for await (const rows of batches(source, select, table.batchSize)) {
+  for await (const rows of batches(source, select)) {
     if (table.actor) await remapActors(target, rows);
     // A length-delimited JSON row preserves nulls, whitespace and byte boundaries in the digest.
     for (const row of rows)

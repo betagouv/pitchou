@@ -4,7 +4,6 @@ import type { Knex } from "../../../libs/database/node_modules/knex/types/index.
 import { up as workspace } from "../../../libs/database/migrations/20261024120000_onagre-workspace.ts";
 import { up as sourceRows } from "../../../libs/database/migrations/20261025120000_onagre-source-rows.ts";
 import { up as reviewStatus } from "../../../libs/database/migrations/20261026120000_onagre-review-status.ts";
-import { up as documents } from "../../../libs/database/migrations/20261028120000_onagre-documents.ts";
 import { connectTo, type Connection } from "./connection.ts";
 
 const knex = createRequire(new URL("../../../libs/database/package.json", import.meta.url))(
@@ -80,13 +79,7 @@ async function createSchema(url: string, client: Connection) {
     create table dossier(id integer primary key, sentinel text);`);
   const db = knex({ client: "pg", connection: url });
   try {
-    for (const migrate of [
-      workspace,
-      sourceRows,
-      reviewStatus,
-      documents,
-    ])
-      await migrate(db);
+    for (const migrate of [workspace, sourceRows, reviewStatus]) await migrate(db);
   } finally {
     await db.destroy();
   }
@@ -109,9 +102,5 @@ async function populate(source: Connection) {
       values (39,'field:fixture',9,'{"version":2}','{"version":3}');
     insert into onagre_source_demande values (17,1,2,'code','name',repeat('c',64),'{"id":1}','{"id":2}');
     insert into onagre_source_row select 17,'fixture',n,jsonb_build_object('id',n,'text',E'é\\n\\t\\\\line','exact',9007199254740993::numeric)
-      from generate_series(1,2501) n;
-    insert into onagre_document (id,filename,fingerprint,size,mime,review,snapshot_id,original,text)
-      values (23,'fixture.bin',repeat('d',64),5,'application/octet-stream','{}',17,decode('00ff5c0a09','hex'),E'é\\ntext');
-    insert into onagre_document_sheet values (23,0,'Sheet',1,'["value"]');
-    insert into onagre_document_row values (23,0,1,'[null,false,"",9007199254740993]');`);
+      from generate_series(1,2501) n;`);
 }
