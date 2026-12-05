@@ -14,6 +14,7 @@ dist/
 .vite/
 
 # Local data
+/data/gunenv-documents/
 backups/*
 pgdata/
 data/sources_especes/*
