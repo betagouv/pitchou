@@ -53,8 +53,10 @@
                 accept=".ods"
                 id="file-upload"
                 name="file-upload"
-              />{#if error}<p class="fr-message fr-message--error [display:unset]">
-                  {@html error}
+              />{#if error}<p
+                  class="fr-message fr-message--error whitespace-pre-wrap [display:unset]"
+                >
+                  {error}
                 </p>{/if}
             </div>
           </div>

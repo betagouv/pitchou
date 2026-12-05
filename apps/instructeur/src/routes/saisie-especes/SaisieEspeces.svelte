@@ -80,6 +80,7 @@
     odsFile = event.currentTarget.files?.[0];
   }
   async function importFromOds() {
+    importError = undefined;
     try {
       if (!odsFile) throw new Error("Aucun fichier espèces .ods n'a été téléchargé.");
       const description = await odsFile.arrayBuffer().then(importOds);
@@ -88,12 +89,11 @@
     } catch (error) {
       importError =
         error instanceof Error && error.cause === "format incorrect"
-          ? `Le fichier ne respecte pas le format décrit dans <a href="https://betagouv.github.io/pitchou/projet-pitchou/technique/fichier-especes-ods" target="_blank">la documentation des fichiers d'espèces.</a>`
+          ? "Le fichier ne respecte pas le format décrit dans la documentation des fichiers d’espèces."
           : error instanceof Error
             ? error.message
             : "Une erreur est survenue.";
       fileInput?.focus();
-      throw error;
     }
   }
   async function importFromText(
