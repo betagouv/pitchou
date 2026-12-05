@@ -51,6 +51,7 @@ export const reasonLabels: Record<string, string> = {
   recipient_deleted: "Compte supprimé",
   missing_recipient_address: "Adresse absente",
   deduplication_window_expired: "Fenêtre de reprise dépassée",
+  recipient_address_changed: "Adresse du destinataire modifiée après un envoi incertain",
   configuration: "Configuration absente",
   rate_limited: "Limite d'envoi atteinte",
   authentication: "Authentification du service",

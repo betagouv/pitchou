@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { vi } from "vitest";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
 import { dispatchDossierNotificationEmails } from "@pitchou/server/dossierNotificationEmails.ts";
@@ -36,6 +37,33 @@ export async function setup() {
     );
   return { actor, recipient: { ...recipient, cap }, action };
 }
+export async function pendingCnpnEmail(reason: string) {
+  const { actor } = await setup();
+  const id = randomUUID();
+  await db("dossier_cnpn_email_sent_event").insert({
+    id,
+    dossier: actor.dossier.id,
+    sent_by: actor.id,
+    sent_by_email: actor.email,
+    recipient_email: "cnpn@test.fr",
+    subject: "Saisine de test",
+    html_body: "<p>Bonjour</p>",
+    payload_hash: "hash",
+  });
+  return {
+    actor,
+    id,
+    event: {
+      type: "soft_bounce" as const,
+      requestId: id,
+      providerMessageId: "provider-id",
+      recipientEmail: "cnpn@test.fr",
+      occurredAt: new Date("2026-10-23T12:35:24Z"),
+      reason,
+    },
+  };
+}
+
 export async function dispatch(
   now: Date,
   send = vi.fn().mockResolvedValue({ messageId: "simulated" }),

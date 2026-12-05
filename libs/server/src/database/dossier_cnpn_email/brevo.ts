@@ -3,6 +3,7 @@ import { directDatabaseConnection } from "../../database.ts";
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 import type { DossierCnpnEmailBrevoEvent } from "../../cnpnEmailBrevo.ts";
 import { recordDeliveryFailure, type FailureNotification } from "./failure.ts";
+import { eligibleCnpnSender } from "./sender.ts";
 
 export async function recordDossierCnpnEmailBrevoEvent(
   event: DossierCnpnEmailBrevoEvent,
@@ -56,10 +57,15 @@ export async function recordDossierCnpnEmailBrevoEvent(
   if (updated.length > 0 && event.type !== "opened") return { matched: true };
   const existing = await db("dossier_cnpn_email_sent_event")
     .where(match)
-    .first(["id", "read_receipt_claimed_at", "read_receipt_sent_at"]);
+    .first([
+      "read_receipt_claimed_at",
+      "read_receipt_sent_at",
+      db.raw("exists (?) as sender_eligible", [eligibleCnpnSender(db)]),
+    ]);
   if (
     existing &&
     event.type === "opened" &&
+    existing.sender_eligible &&
     !existing.read_receipt_sent_at &&
     existing.read_receipt_claimed_at
   ) {
@@ -98,6 +104,7 @@ async function claimReadReceipt(
   const claimExpiredBefore = new Date(claimedAt.getTime() - 5 * 60 * 1000);
   const [receipt] = await db("dossier_cnpn_email_sent_event")
     .where(match)
+    .whereExists(eligibleCnpnSender(db))
     .whereNull("read_receipt_sent_at")
     .andWhere((builder) =>
       builder

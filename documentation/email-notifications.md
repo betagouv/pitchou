@@ -22,13 +22,13 @@ The application queues and cancels emails inside the transaction that changes th
 
 The three templates share the Pitchou logo, a light layout with a purple border, a dossier link and an italic settings link. They announce the change without describing the dossier contents.
 
-Notifications are sent as `Pitchou <no-reply@pitchou.beta.gouv.fr>` with `Reply-To: support@pitchou.beta.gouv.fr`. The sending address must be authorized in Brevo, and the support address must accept incoming replies. Messages already frozen for a sending attempt retain their recorded content during retries.
+Notifications are sent as `Pitchou <no-reply@pitchou.beta.gouv.fr>` with `Reply-To: support@pitchou.beta.gouv.fr`. The sending address must be authorized in Brevo, and the support address must accept incoming replies. Retries to the same mailbox reuse the frozen message.
 
 - Arrival: `Nouveau dossier: N° - Titre`.
 - Assignment: `Attribution dossier: N° - Enjeu - Titre`.
 - Update: `Nouveauté: N° - Enjeu - Titre`.
 
-The enjeu label is **À enjeu**, **Sans enjeu** or **Enjeu à déterminer**. Without a DN number, the email uses the Pitchou dossier ID. Links open `/dossier/ID?tab=historique` and `/parametres/notifications`, without secrets or capabilities. The PNG logo is served at `/images/pitchou-logo-email.png`. Content frozen for a first sending attempt stays unchanged during retries.
+The enjeu label is **À enjeu**, **Sans enjeu** or **Enjeu à déterminer**. Without a DN number, the email uses the Pitchou dossier ID. Links open `/dossier/ID?tab=historique` and `/parametres/notifications`, without secrets or capabilities. The PNG logo is served at `/images/pitchou-logo-email.png`.
 
 ## Configuration
 
@@ -73,7 +73,7 @@ The admin page at `/mails` uses the usual admin session and permissions. It list
 | `suppressed` | Recipient not allowed in staging, with no automatic retry.                                                |
 | `uncertain`  | An attempt may have been accepted without confirmation; reconciliation with the provider is required.     |
 
-Errors are logged with the notification ID. A failed attempt waits at least one minute before retrying. The body and idempotency key stay unchanged. An expired claim can be recovered after two minutes. After a first ambiguous attempt, automatic retries stop at 25 minutes and the notification becomes `uncertain`. A later explicit rejection cannot erase that first timestamp. If every attempt was explicitly rejected, prolonged retries remain possible. Check the provider's transactional logs before intervening on an uncertain send.
+Errors are logged with the notification ID. A failed attempt waits at least one minute before retrying. Retries to the same mailbox keep the body and idempotency key. Before retrying, Pitchou compares the frozen recipient with the account's current address. After a change, it prepares a new message and idempotency key for the current address if every prior attempt was explicitly rejected. If any prior attempt may have been accepted, it keeps the original message and marks the notification `uncertain` with `recipient_address_changed`. An expired claim can be recovered after two minutes. After a first ambiguous attempt, automatic retries stop at 25 minutes and the notification becomes `uncertain`. A later explicit rejection cannot erase that first timestamp. If every attempt was explicitly rejected, prolonged retries remain possible. Check the provider's transactional logs before intervening on an uncertain send.
 
 The following command lists due candidates without sending or changing the queue. It requires `DATABASE_URL` and `PUBLIC_SITE_URL_PITCHOU`, but no Brevo key, and returns `dryRun: true` with `candidates`.
 
