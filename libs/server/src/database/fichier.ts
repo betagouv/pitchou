@@ -98,13 +98,13 @@ export async function loadFichierContent(
   return file ? loadStoredFichier(file) : null;
 }
 
-export async function loadStoredFichier(file: Pick<File, "id" | "name" | "media_type" | "size">) {
+export async function loadStoredFichier(file: Pick<File, "id" | "name" | "media_type">) {
   const s3 = await getObject(fileKey(file.id));
   return {
     name: file.name,
     media_type: file.media_type,
     body: s3.body,
-    size: file.size != null && file.size !== "" ? Number(file.size) : undefined,
+    size: s3.contentLength,
   };
 }
 
