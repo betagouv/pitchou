@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { reconciliationHash } from "../local-import/linked.mjs";
 
 export const relationshipLabels = {
-  demande_reference: "Même numéro de demande Onagre",
   project_reference: "Même numéro de projet Onagre",
   same_name_and_department: "Même nom, même département",
   similar_name_and_department: "Nom proche, même département",

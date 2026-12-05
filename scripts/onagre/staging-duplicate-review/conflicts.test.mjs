@@ -4,6 +4,7 @@ import { connect, initialize } from "../local-import/connection.mjs";
 import { groupPreparedDemandes } from "../local-import/projects.mjs";
 import { assertNoUnreviewedDuplicates } from "../local-import/reconciliation.mjs";
 import { readTargets, reviewableConflicts } from "./conflicts.mjs";
+import { targetFacts } from "./build.mjs";
 
 function project(projectId, name, reference) {
   return groupPreparedDemandes([
@@ -44,7 +45,11 @@ test(
       await initialize(c);
       const [named] = await c
         .trx("dossier")
-        .insert({ name: "Synthetic review title", departments: JSON.stringify(["17"]) })
+        .insert({
+          name: "Synthetic review title",
+          departments: JSON.stringify(["17"]),
+          depot_date: "2020-01-15T23:30:00Z",
+        })
         .returning("id");
       const [referenced] = await c
         .trx("dossier")
@@ -71,7 +76,13 @@ test(
       );
       assert.deepEqual(await reviewableConflicts(c, [unrelated]), []);
       const targets = await readTargets(c, [named.id, referenced.id]);
-      assert.deepEqual(targets.get(named.id).signatures, ["2020-02-03"]);
+      assert.deepEqual(targetFacts(targets.get(named.id)), {
+        reference: "",
+        deposit: "2020-01-15",
+        signatures: ["2020-02-03"],
+        departments: ["17"],
+        communes: [],
+      });
       assert.deepEqual(targets.get(referenced.id).signatures, []);
     } finally {
       await c.end();

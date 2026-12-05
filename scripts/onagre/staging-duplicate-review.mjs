@@ -33,18 +33,33 @@ async function inTransaction(commit, work) {
 }
 
 try {
-  const conflicts = [];
+  const conflicts = [],
+    failures = [];
   let chunk = [],
     seen = 0;
-  // Short read-only transactions keep the importer's dossier lock brief.
-  const check = async () => {
-    const projects = chunk;
-    chunk = [];
+  const collect = async (projects) => {
     for (const conflict of await inTransaction(false, () => reviewableConflicts(client, projects)))
       conflicts.push({
         project: projects.find(({ identity }) => identity.sourceId === conflict.projectId),
         candidates: conflict.candidates,
       });
+  };
+  // Short read-only transactions keep the importer's dossier lock brief.
+  const check = async () => {
+    const projects = chunk;
+    chunk = [];
+    if (projects.length === 0) return;
+    try {
+      await collect(projects);
+    } catch {
+      // Like the importer, isolate projects whose earlier review no longer holds.
+      for (const project of projects)
+        try {
+          await collect([project]);
+        } catch (error) {
+          failures.push({ projectKey: project.identity.key, message: error.message });
+        }
+    }
   };
   for await (const { project } of bundle.projects()) {
     seen++;
@@ -52,31 +67,31 @@ try {
     if (chunk.length === 200) await check();
   }
   await check();
-  const { kept, skipped } = await inTransaction(false, async () => {
+  // Selection and writing share one transaction, so a review loaded meanwhile is skipped.
+  const result = await inTransaction(apply, async () => {
     const targets = await readTargets(client, [
       ...new Set(conflicts.flatMap(({ candidates }) => candidates.map((c) => c.dossierId))),
     ]);
     const rows = conflicts.map(({ project, candidates }) =>
       reviewProject(project, candidates, targets),
     );
-    return withoutExistingReviews(rows, await readExistingReviews(client));
-  });
-  const staged =
-    apply && kept.length > 0
-      ? await inTransaction(true, () =>
-          stageDuplicateBundle(client.trx, {
+    const { kept, skipped } = withoutExistingReviews(rows, await readExistingReviews(client));
+    const staged =
+      apply && kept.length > 0
+        ? await stageDuplicateBundle(client.trx, {
             format: "pitchou-onagre-duplicate-review-v1",
             projects: kept,
-          }),
-        )
-      : null;
+          })
+        : null;
+    return { kept: kept.length, alreadyInReview: skipped.map((row) => row.project_id), staged };
+  });
   console.log(
     JSON.stringify({
       mode: apply ? "apply" : "dry-run",
       projects: seen,
       reviewable: conflicts.length,
-      alreadyInReview: skipped.map((row) => row.project_id),
-      staged,
+      ...result,
+      failures,
     }),
   );
 } finally {

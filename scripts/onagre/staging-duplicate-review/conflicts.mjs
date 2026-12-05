@@ -1,7 +1,7 @@
 import { assertNoUnreviewedDuplicates } from "../local-import/reconciliation.mjs";
 import { needsTeamReview } from "./build.mjs";
 
-/** Reuses the importer's own check, so the review lists exactly the projects it rejects. */
+/** Reuses the importer's own reconciliation check, keeping only look-alike conflicts. */
 export async function reviewableConflicts(client, projects) {
   try {
     await assertNoUnreviewedDuplicates(client, projects);
@@ -15,7 +15,8 @@ export async function reviewableConflicts(client, projects) {
 export async function readTargets(client, ids) {
   const rows = (
     await client.query(
-      `SELECT d.id, d.name, d.onagre_demande_identifier, d.depot_date, d.ddep_depot_date,
+      `SELECT d.id, d.name, d.onagre_demande_identifier, d.ddep_depot_date,
+        to_char(d.depot_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS depot_date,
         d.departments, d.communes,
         ARRAY(SELECT a.signature_date::text FROM decision_administrative a
           WHERE a.dossier = d.id AND a.signature_date IS NOT NULL ORDER BY a.signature_date) AS signatures
