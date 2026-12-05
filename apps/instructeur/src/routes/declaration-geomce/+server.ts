@@ -11,11 +11,13 @@ export const GET: RequestHandler = async ({ url }) => {
   try {
     await verifySecretGeoMCE(secret);
   } catch {
-    error(
-      403,
-      `Le paramètre 'secret' est invalide. Contacter l'équipe Pitchou pour comprendre de quoi il retourne`,
-    );
+    error(403, "Le paramètre « secret » est invalide. Contactez l’équipe Pitchou.");
   }
 
-  return json(await generateDeclarationGeoMCE());
+  try {
+    return json(await generateDeclarationGeoMCE());
+  } catch {
+    console.error("Échec de la génération de la déclaration GeoMCE.");
+    error(500, "Impossible de générer la déclaration GeoMCE.");
+  }
 };

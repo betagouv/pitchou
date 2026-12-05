@@ -33,5 +33,9 @@ test("starts GeoMCE in init without waiting, and logs a background failure", asy
 
   const error = new Error("Database unavailable");
   pending.reject(error);
-  await vi.waitFor(() => expect(logError).toHaveBeenCalledWith("setupSecretGeoMCE failed:", error));
+  await vi.waitFor(() =>
+    expect(logError).toHaveBeenCalledExactlyOnceWith(
+      "Échec de l’initialisation de l’accès GeoMCE.",
+    ),
+  );
 });
