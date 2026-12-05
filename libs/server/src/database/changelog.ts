@@ -80,6 +80,18 @@ export async function listPublishedChangelogEntries(
   }));
 }
 
+export async function getPublishedChangelogContenu(
+  id: number,
+  databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
+): Promise<string | undefined> {
+  const row = await databaseConnection<Pick<ChangelogEntry, "id" | "published" | "contenu">>(
+    "changelog",
+  )
+    .where({ id, published: true })
+    .first("contenu");
+  return row?.contenu;
+}
+
 function adminColumns(databaseConnection: Knex.Transaction | Knex) {
   return [
     "id",
