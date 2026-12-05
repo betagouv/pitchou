@@ -73,3 +73,19 @@ Local transactional regression checks (all synthetic writes rolled back):
 ```sh
 node --env-file=.env --import tsx --test scripts/onagre/duplicate-review.test.mjs
 ```
+
+## Listing importer rejections on staging
+
+Projects that the staging importer rejects because they resemble an existing
+Pitchou dossier, without a shared Onagre demande reference (same project code,
+same name and department, or similar name and department), can be listed in
+this review. The script reruns the importer's own reconciliation check, so it
+lists exactly the projects the importer would reject, and skips projects or
+demandes that already belong to a review. Without `--apply` it only reports.
+
+```sh
+node --import tsx scripts/onagre/staging-duplicate-review.mjs [--apply] bundle.json.gz SHA256
+```
+
+It runs in a staging one-off container, like `staging-import.mjs`. It writes
+review evidence only; the importer does not consume these decisions yet.
