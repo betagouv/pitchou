@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
 import {
@@ -7,34 +6,10 @@ import {
 } from "@pitchou/server/database/dossier_cnpn_email.ts";
 import { completeFailureNotification } from "@pitchou/server/database/dossier_cnpn_email/failure.ts";
 import { emailFilters, emailOverview } from "@pitchou/server/database/email_monitoring.ts";
-import { setup } from "./fixtures.ts";
+import { pendingCnpnEmail } from "./fixtures.ts";
 
 const reason = "552 5.3.4 Error: message file too big";
-
-async function pendingEmail() {
-  const { actor } = await setup();
-  const id = randomUUID();
-  await db("dossier_cnpn_email_sent_event").insert({
-    id,
-    dossier: actor.dossier.id,
-    sent_by_email: "actor@test.fr",
-    recipient_email: "cnpn@test.fr",
-    subject: "Cernay",
-    html_body: "<p>Bonjour</p>",
-    payload_hash: "hash",
-  });
-  return {
-    id,
-    event: {
-      type: "soft_bounce" as const,
-      requestId: id,
-      providerMessageId: "provider-id",
-      recipientEmail: "cnpn@test.fr",
-      occurredAt: new Date("2026-10-23T12:35:24Z"),
-      reason,
-    },
-  };
-}
+const pendingEmail = () => pendingCnpnEmail(reason);
 
 test("reconciles an early bounce, exposes the failure and reason, and deduplicates concurrent alerts", async () => {
   const { id, event } = await pendingEmail();
