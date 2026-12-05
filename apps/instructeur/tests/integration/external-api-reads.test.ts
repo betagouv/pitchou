@@ -107,11 +107,16 @@ test("uses the same dossier and file restrictions for related reads and download
   expect(files).toEqual([
     expect.objectContaining({ id: file.id, relation: "piece-jointe-petitionnaire" }),
   ]);
+  await db("file").where({ id: file.id }).update({ size: "1200" });
   const response = await read(secret, files[0].url);
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("text/plain");
+  expect(response.headers.get("content-length")).toBe("7");
   expect(await response.text()).toBe("contenu");
-  expect((await read(secret, files[0].url, "HEAD")).headers.get("content-length")).toBe("7");
+  const head = await read(secret, files[0].url, "HEAD");
+  expect(head.status).toBe(200);
+  expect(head.headers.get("content-length")).toBe("7");
+  expect(await head.text()).toBe("");
 });
 
 test("a service needs a matching internal grant and cannot use personal account routes", async () => {

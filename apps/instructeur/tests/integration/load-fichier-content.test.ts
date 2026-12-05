@@ -20,6 +20,8 @@ test.each(["bytes living on S3", ""])(
     const s3 = await getTestS3();
     const bytes = Buffer.from(value);
     const fichier = await createFichierS3(db, s3, { name: "s3.pdf", bytes });
+    // Imported metadata may disagree with the object that will actually be streamed.
+    await db("file").where({ id: fichier.id }).update({ size: "1200" });
 
     const content = await loadFichierContent(fichier.id, db);
 

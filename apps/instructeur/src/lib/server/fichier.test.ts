@@ -1,26 +1,34 @@
 import { Readable } from "node:stream";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadFichierContent } from "@pitchou/server/database/fichier.ts";
+import { fileKey, headObject } from "@pitchou/server/objectStorage.ts";
 import { downloadFichierResponse, downloadStoredFichierResponse } from "./fichier.ts";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
 
 vi.mock(import("@pitchou/server/database/fichier.ts"), () => ({
   loadFichierContent: vi.fn(),
 }));
+vi.mock(import("@pitchou/server/objectStorage.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  headObject: vi.fn(),
+}));
 
 const load = vi.mocked(loadFichierContent);
 
 beforeEach(() => {
   load.mockReset();
+  vi.mocked(headObject).mockReset();
 });
 
 const id = "00000000-0000-0000-0000-000000000001" as FileId;
 
-it("uses the binary fallback and encodes punctuation in attachment metadata", async () => {
+it("uses the stored object size and encodes punctuation in attachment metadata", async () => {
+  vi.mocked(headObject).mockResolvedValue({ contentLength: 7 });
   const response = await downloadStoredFichierResponse(
-    { id, name: 'L\'avis "final".pdf', media_type: null, size: "7" },
+    { id, name: 'L\'avis "final".pdf', media_type: null },
     true,
   );
+  expect(headObject).toHaveBeenCalledExactlyOnceWith(fileKey(id));
   expect(response.headers.get("content-type")).toBe("application/octet-stream");
   expect(response.headers.get("content-length")).toBe("7");
   expect(response.headers.get("content-disposition")).toBe(
@@ -91,7 +99,7 @@ describe("downloadFichierResponse", () => {
     expect(cd).toContain(encodeURI("été 2025.pdf"));
   });
 
-  it.each(["\u0000", "\t", "\r", "\n", "\u007F", "🐦"])(
+  it.each(["\u0000", "\t", "\r", "\n", "\u007F", "🐦", "\uD800"])(
     "removes non-printable or non-ASCII %j from the filename fallback",
     async (character) => {
       const name = `été${character}.pdf`;
@@ -100,7 +108,7 @@ describe("downloadFichierResponse", () => {
       const response = await downloadFichierResponse(id);
 
       expect(response.headers.get("content-disposition")).toBe(
-        `attachment; filename="ete.pdf"; filename*=UTF-8''${encodeURI(name)}`,
+        `attachment; filename="ete.pdf"; filename*=UTF-8''${encodeURI(name.toWellFormed())}`,
       );
       expect(await response.text()).toBe("x");
     },
@@ -115,5 +123,23 @@ describe("downloadFichierResponse", () => {
     const res = await downloadFichierResponse(id);
     expect(res.headers.get("content-length")).toBeNull();
     await res.text();
+  });
+
+  it("keeps punctuation inside the filename parameters of a private download", async () => {
+    const name = 'avis "final"; d\'été (A)*.pdf';
+    load.mockResolvedValue({
+      name,
+      media_type: null,
+      body: Readable.from([Buffer.from("document")]),
+    });
+
+    const response = await downloadFichierResponse(id);
+    expect(response.headers.get("content-disposition")).toBe(
+      'attachment; filename="avis \\"final\\"; d\'ete (A)*.pdf"; ' +
+        "filename*=UTF-8''avis%20%22final%22%3B%20d%27%C3%A9t%C3%A9%20%28A%29%2A.pdf",
+    );
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await response.text()).toBe("document");
   });
 });
