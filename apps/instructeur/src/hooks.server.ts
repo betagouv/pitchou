@@ -15,8 +15,8 @@ console.log("NODE_ENV", process.env.NODE_ENV);
 
 export const init: ServerInit = () => {
   // Start initialization without making requests wait for the database.
-  void setupSecretGeoMCE().catch((err) => {
-    console.error("setupSecretGeoMCE failed:", err);
+  void setupSecretGeoMCE().catch(() => {
+    console.error("Échec de l’initialisation de l’accès GeoMCE.");
   });
 };
 

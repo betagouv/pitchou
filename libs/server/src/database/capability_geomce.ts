@@ -16,7 +16,7 @@ export async function setupSecretGeoMCE(
 
   if (secretsGeoMCE.length >= 2) {
     console.warn(
-      `${secretsGeoMCE} secrets GeoMCE détectés. C'est bizarre, parce qu'on n'en attendait qu'un seul`,
+      `${secretsGeoMCE.length} secrets GeoMCE détectés. C'est bizarre, parce qu'on n'en attendait qu'un seul`,
     );
   }
 }
@@ -30,7 +30,7 @@ export async function verifySecretGeoMCE(
     .where({ secret: secret });
 
   if (secretsGeoMCE.length === 0) {
-    throw new Error(`Capability ${secret} non reconnue`);
+    throw new Error("Capability GeoMCE non reconnue");
   }
 }
 

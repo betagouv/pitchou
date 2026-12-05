@@ -66,10 +66,7 @@ export async function getDossiersForGeoMCE(
           );
         } catch (error) {
           if (!(error instanceof Error) || error.cause !== "format incorrect") {
-            console.error("Erreur lors de la génération du message GeoMCE. Dossier", ids);
-            console.error("Dossier", dossier);
-            console.error(error);
-            process.exit();
+            throw error;
           }
         }
       }

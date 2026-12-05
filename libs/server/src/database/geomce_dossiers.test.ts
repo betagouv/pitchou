@@ -1,10 +1,14 @@
 import { Readable } from "node:stream";
 import knex from "knex";
+import { importDescriptionMenacesEspecesFromOdsArrayBuffer } from "@pitchou/common/especesUtils.ts";
 import { expect, test, vi } from "vitest";
 import { getDossiersForGeoMCE } from "./geomce_dossiers.ts";
 import { getObject } from "../objectStorage.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
+vi.mock("@pitchou/common/especesUtils.ts", () => ({
+  importDescriptionMenacesEspecesFromOdsArrayBuffer: vi.fn(),
+}));
 vi.mock("../especeProtegee.ts", () => ({
   loadEspeceByCD_REF: vi.fn().mockResolvedValue(new Map()),
 }));
@@ -64,6 +68,39 @@ test("reads GeoMCE SQL sequentially before concurrent object downloads", async (
     expect(maxDownloadsRunning).toBe(2);
   } finally {
     await db.destroy();
+    vi.clearAllMocks();
+  }
+});
+
+test("an unexpected spreadsheet error rejects the declaration instead of exiting the process", async () => {
+  const dossier = { id: 1, especes_impactees: "file-1" };
+  const file = { id: "file-1", media_type: "application/vnd.oasis.opendocument.spreadsheet" };
+  const dossiers = Promise.resolve([dossier]);
+  const files = Promise.resolve([file]);
+  const instructeurs = Promise.resolve([]);
+  const db = vi.fn((table: string) => {
+    const rows = table === "dossier" ? dossiers : table === "file" ? files : instructeurs;
+    return Object.assign(rows, {
+      select: () => rows,
+      leftJoin: () => rows,
+      join: () => rows,
+      where: () => rows,
+      whereIn: () => rows,
+      orderBy: () => rows,
+    });
+  }) as unknown as ReturnType<typeof knex>;
+
+  const parseError = new Error("synthetic parser detail");
+  vi.mocked(getObject).mockResolvedValue({ body: Readable.from("synthetic file") });
+  vi.mocked(importDescriptionMenacesEspecesFromOdsArrayBuffer).mockRejectedValueOnce(parseError);
+  const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+    throw new Error("unexpected process exit");
+  });
+  try {
+    await expect(getDossiersForGeoMCE(1 as DossierId, db)).rejects.toBe(parseError);
+    expect(exit).not.toHaveBeenCalled();
+  } finally {
+    exit.mockRestore();
     vi.clearAllMocks();
   }
 });
