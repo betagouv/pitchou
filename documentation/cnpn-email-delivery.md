@@ -20,6 +20,11 @@ notification et une clé d'idempotence. Une distribution ou une ouverture confir
 rétablit l'état distribué, tout en conservant le rejet dans l'historique. Les échecs de
 notification demandent une nouvelle tentative du webhook.
 
+Pitchou envoie l'avis de rejet et l'accusé d'ouverture seulement si le compte de l'expéditeur
+est actif, possède toujours l'adresse enregistrée lors de l'envoi et conserve un accès en
+lecture complète ou en instruction au dossier. Le suivi Brevo reste enregistré quand
+l'expéditeur ne remplit plus ces conditions.
+
 Les échecs de livraison de tous les mails Pitchou, y compris les notifications et les mails
 de connexion, déclenchent aussi une alerte à `tech@pitchou.beta.gouv.fr`. Les erreurs de
 l'API d'envoi déclenchent la même alerte, avec une catégorie d'erreur. L'alerte contient le

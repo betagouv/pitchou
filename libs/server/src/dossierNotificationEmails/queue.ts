@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { normalizeEmail } from "@pitchou/common/stringManipulation.ts";
 import type { Knex } from "knex";
 import { dossierAccessSql } from "../dossierRouting/access.ts";
 import type { EmailMessage } from "../emails.ts";
@@ -66,17 +68,31 @@ export async function claimEmail(
       });
       return undefined;
     }
-    // A crash or lost response may hide an accepted message. Never retry it after
-    // Brevo's deduplication window; an operator must reconcile it with Brevo logs.
-    if (row.first_attempt_at && now.getTime() - row.first_attempt_at.getTime() >= 25 * 60_000) {
+    const addressChanged =
+      row.message !== null &&
+      (row.message.to.length !== 1 ||
+        normalizeEmail(row.message.to[0].trim()) !== normalizeEmail(recipient.email.trim()));
+    const retryExpired =
+      row.first_attempt_at && now.getTime() - row.first_attempt_at.getTime() >= 25 * 60_000;
+    // A crash or lost response may hide an accepted message. Keep its payload
+    // for reconciliation when the mailbox changed or deduplication may expire.
+    if (row.first_attempt_at && (addressChanged || retryExpired)) {
       await updateNotifications(trx, (db) => db("email_notification_outbox").where({ id }), {
         status: "uncertain",
         claimed_at: null,
-        last_error: "deduplication_window_expired",
+        last_error: addressChanged ? "recipient_address_changed" : "deduplication_window_expired",
       });
       return undefined;
     }
-    const message = row.message ?? notificationEmailMessage({ ...row, ...recipient }, siteUrl);
+    // A different mailbox can receive a fresh attempt once all prior attempts
+    // were explicitly rejected. Its provider key identifies the new payload.
+    const message =
+      row.message && !addressChanged
+        ? row.message
+        : notificationEmailMessage(
+            { ...row, ...recipient, id: addressChanged ? randomUUID() : row.id },
+            siteUrl,
+          );
     if (stagingSuppressesMessage(message)) {
       await suppressNotification(trx, id);
       return undefined;

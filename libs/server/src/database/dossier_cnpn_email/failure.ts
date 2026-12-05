@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import { directDatabaseConnection } from "../../database.ts";
 import type { DossierCnpnEmailBrevoEvent } from "../../cnpnEmailBrevo.ts";
+import { eligibleCnpnSender } from "./sender.ts";
 
 export type FailureNotification = {
   eventId: string;
@@ -51,6 +52,7 @@ async function recordFailure(
   await markExpiredFailureNotification(id, claimedAt, db);
   const [notification] = await db("dossier_cnpn_email_sent_event")
     .where(match)
+    .whereExists(eligibleCnpnSender(db))
     .whereNull("delivered_at")
     .whereNull("opened_at")
     .whereNull("failure_notification_sent_at")
@@ -81,7 +83,10 @@ async function recordFailure(
       },
     };
   }
-  const existing = await db("dossier_cnpn_email_sent_event").where(match).first();
+  const existing = await db("dossier_cnpn_email_sent_event")
+    .where(match)
+    .whereExists(eligibleCnpnSender(db))
+    .first();
   return {
     matched: true,
     retryFailureNotification: Boolean(
