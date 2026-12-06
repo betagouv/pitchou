@@ -41,7 +41,18 @@
       // navigations) are sent from the SvelteKit layout (afterNavigate).
       var matomoSiteId = "%sveltekit.env.PUBLIC_MATOMO_SITE_ID%";
       if (matomoSiteId) {
-        _paq.push(["enableLinkTracking"]);
+        // Existing Matomo cookies can still supply an old referrer or campaign.
+        _paq.push([
+          "setCustomRequestProcessing",
+          function (request) {
+            var params = new URLSearchParams(request);
+            params.delete("_ref");
+            params.delete("_refts");
+            params.delete("_rcn");
+            params.delete("_rck");
+            return params.toString();
+          },
+        ]);
         (function () {
           var u = "https://stats.beta.gouv.fr/";
           _paq.push(["setTrackerUrl", u + "matomo.php"]);

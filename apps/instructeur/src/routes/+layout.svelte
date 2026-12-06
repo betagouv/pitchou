@@ -35,11 +35,11 @@
   // navigations. The app.html snippet only bootstraps the tracker.
   const matomoEnabled = Boolean(env.PUBLIC_MATOMO_SITE_ID);
   const trackPageView = createPageViewTracker();
-  afterNavigate(({ to }) => {
-    if (!matomoEnabled || !to) return;
+  afterNavigate((navigation) => {
+    if (!matomoEnabled) return;
     const paq = (window as Window & { _paq?: unknown[][] })._paq;
     if (!paq) return;
-    trackPageView(paq, to.url, document.title);
+    trackPageView(paq, navigation, page.route.id);
   });
 </script>
 
