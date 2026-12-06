@@ -8,14 +8,16 @@ import { speciesSimulationGroups } from "#lib/server/simulateSpecies.ts";
 
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = async ({ params, locals }) => {
   const dossierId = parseDossierId(params.dossierId);
 
   try {
     const detail = await getDossierDetailForAdmin(dossierId);
     return {
       assignments: await listDossierAssignments(dossierId),
-      userAccess: await listDossierUserAccess(dossierId),
+      userAccess: await listDossierUserAccess(dossierId, {
+        includeCandidates: locals.user!.permissions.includes("groups:manage"),
+      }),
       detail: JSON.parse(JSON.stringify(detail)) as AdminDossierDetail,
       // Outside production only: the panel is not even sent to the browser there.
       simulation: simulationAllowed()

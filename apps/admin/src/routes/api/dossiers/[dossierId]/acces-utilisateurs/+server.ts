@@ -6,8 +6,14 @@ import { saveAdministration } from "#lib/server/administration.ts";
 import { parseDossierId } from "#lib/server/dossierValidation.ts";
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = async ({ params }) =>
-  json(await saveAdministration(() => listDossierUserAccess(parseDossierId(params.dossierId))));
+export const GET: RequestHandler = async ({ params, locals }) =>
+  json(
+    await saveAdministration(() =>
+      listDossierUserAccess(parseDossierId(params.dossierId), {
+        includeCandidates: locals.user!.permissions.includes("groups:manage"),
+      }),
+    ),
+  );
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
   const body = await readJsonObject(request);

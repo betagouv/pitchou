@@ -10,7 +10,10 @@ import { requireGroupManager } from "./groups/access.ts";
 
 export async function listDossierUserAccess(
   dossierId: number,
-  database: Knex | Knex.Transaction = db,
+  {
+    database = db,
+    includeCandidates = false,
+  }: { database?: Knex | Knex.Transaction; includeCandidates?: boolean } = {},
 ) {
   if (!(await database("dossier").where({ id: dossierId }).first()))
     throw new TypeError("Dossier introuvable");
@@ -20,7 +23,9 @@ export async function listDossierUserAccess(
     .select("a.user_id", "a.access_level", "u.email", "u.active")
     .select(database.raw(`${dossierAccessSql("a.dossier", "u.id")} as effective_access`))
     .orderBy("u.email");
-  const users = await database("auth_user").select("id", "email", "active").orderBy("email");
+  const users = includeCandidates
+    ? await database("auth_user").select("id", "email", "active").orderBy("email")
+    : [];
   return { grants, users };
 }
 
@@ -53,6 +58,6 @@ export async function saveDossierUserAccess(
       before: before ?? null,
       after: accessLevel === null ? null : { ...key, access_level: accessLevel },
     });
-    return listDossierUserAccess(dossierId, trx);
+    return listDossierUserAccess(dossierId, { database: trx, includeCandidates: true });
   });
 }
