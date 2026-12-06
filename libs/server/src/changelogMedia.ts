@@ -2,6 +2,12 @@ import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import sanitizeHtml from "sanitize-html";
 
+import {
+  matchesMediaFormat,
+  mediaContentType,
+  mediaExtension,
+  readMediaHeader,
+} from "./changelogMedia/format.ts";
 import { headPendingUpload } from "./database/fichier_upload.ts";
 import {
   copyObject,
@@ -10,32 +16,20 @@ import {
   listObjectKeys,
   pendingKey,
 } from "./objectStorage.ts";
-import { UploadedFichierError } from "./upload.ts";
+import { getMaxUploadSizeBytes, UploadedFichierError } from "./upload.ts";
 
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
 
 // Changelog media lives under its own prefix, apart from the dossier `files/`.
 const STORAGE_PREFIX = "changelog/";
+// The pending upload lifecycle also removes staging copies left by a server crash.
+const STAGING_PREFIX = "pending/changelog-validation/";
 
 /** Both apps serve an entry's media at `/changelog-media/<entryId>/<fileName>`. */
 export const CHANGELOG_MEDIA_URL_PREFIX = "/changelog-media/";
 
-/** Allowed upload types and the file extension each one gets. */
-export const CHANGELOG_MEDIA_TYPES: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/gif": "gif",
-  "image/webp": "webp",
-  "video/mp4": "mp4",
-  "video/webm": "webm",
-};
-
-// Stored file names are always `<uuid>.<extension>`.
-const FILE_NAME_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{2,5}$/u;
-
 export function isValidMediaFileName(fileName: string): boolean {
-  return FILE_NAME_PATTERN.test(fileName);
+  return mediaContentType(fileName) !== undefined;
 }
 
 export function changelogMediaEntryId(param: string): number | null {
@@ -92,35 +86,56 @@ export function hasChangelogMediaReference(contenu: string, entryId: number, fil
   return referenced;
 }
 
-/**
- * Moves a media file the browser sent to storage under the entry's prefix and
- * returns its serving URL. The type is what the browser declared on the PUT.
- */
+async function validateStagedMedia(stagedKey: string, name: string): Promise<string> {
+  const { body, contentType, contentLength } = await getObject(stagedKey);
+  try {
+    if (contentLength === undefined)
+      throw new Error("Staged changelog media has no content length");
+    if (contentLength > getMaxUploadSizeBytes()) {
+      throw new UploadedFichierError(413, `Le fichier ${name} est trop volumineux.`);
+    }
+    const extension = mediaExtension(contentType);
+    if (!matchesMediaFormat(await readMediaHeader(body), extension)) {
+      throw new UploadedFichierError(
+        400,
+        `Le contenu du fichier ${name} ne correspond pas à son type.`,
+      );
+    }
+    return extension;
+  } finally {
+    body.destroy();
+  }
+}
+
+/** Registers the validated copy because the browser can still replace the pending object. */
 export async function registerChangelogMediaUpload(
   entryId: number,
   upload: UploadedFichier,
 ): Promise<string> {
   const { contentType } = await headPendingUpload(upload);
-  const extension = contentType ? CHANGELOG_MEDIA_TYPES[contentType] : undefined;
-  if (!extension) {
-    throw new UploadedFichierError(
-      400,
-      `Type de fichier non pris en charge : ${contentType ?? "inconnu"}`,
-    );
+  mediaExtension(contentType);
+  const sourceKey = pendingKey(upload.id);
+  const stagedKey = `${STAGING_PREFIX}${randomUUID()}`;
+  try {
+    await copyObject(sourceKey, stagedKey);
+    const extension = await validateStagedMedia(stagedKey, upload.name);
+    const fileName = `${randomUUID()}.${extension}`;
+    await copyObject(stagedKey, mediaKey(entryId, fileName));
+    await deleteObject(sourceKey).catch(() => {});
+    return changelogMediaUrl(entryId, fileName);
+  } finally {
+    await deleteObject(stagedKey).catch(() => {});
   }
-  const fileName = `${randomUUID()}.${extension}`;
-  await copyObject(pendingKey(upload.id), mediaKey(entryId, fileName));
-  await deleteObject(pendingKey(upload.id)).catch(() => {});
-  return changelogMediaUrl(entryId, fileName);
 }
 
 export async function getChangelogMedia(
   entryId: number,
   fileName: string,
-): Promise<{ body: Readable; contentType?: string; contentLength?: number } | null> {
-  if (!isValidMediaFileName(fileName)) return null;
+): Promise<{ body: Readable; contentType: string; contentLength?: number } | null> {
+  const contentType = mediaContentType(fileName);
+  if (!contentType) return null;
   try {
-    return await getObject(mediaKey(entryId, fileName));
+    return { ...(await getObject(mediaKey(entryId, fileName))), contentType };
   } catch (err) {
     if ((err as { name?: string }).name === "NoSuchKey") return null;
     throw err;
@@ -138,8 +153,10 @@ export async function changelogMediaResponse(
   const media = await getChangelogMedia(entryId, fileName);
   if (!media) return null;
 
-  const headers = new Headers({ "x-content-type-options": "nosniff" });
-  if (media.contentType) headers.set("content-type", media.contentType);
+  const headers = new Headers({
+    "content-type": media.contentType,
+    "x-content-type-options": "nosniff",
+  });
   if (media.contentLength !== undefined) {
     headers.set("content-length", String(media.contentLength));
   }
