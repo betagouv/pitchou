@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
+import sanitizeHtml from "sanitize-html";
 
 import { headPendingUpload } from "./database/fichier_upload.ts";
 import {
@@ -37,6 +38,11 @@ export function isValidMediaFileName(fileName: string): boolean {
   return FILE_NAME_PATTERN.test(fileName);
 }
 
+export function changelogMediaEntryId(param: string): number | null {
+  const id = Number(param);
+  return /^[1-9]\d{0,9}$/u.test(param) && id <= 2_147_483_647 ? id : null;
+}
+
 function mediaKey(entryId: number, fileName: string): string {
   return `${STORAGE_PREFIX}${entryId}/${fileName}`;
 }
@@ -69,6 +75,21 @@ export function referencedMediaFileNames(entryId: number, contenu: string): Set<
     if (fileName !== null) fileNames.add(fileName);
   }
   return fileNames;
+}
+
+/** Public media must be embedded in the entry's saved HTML. */
+export function hasChangelogMediaReference(contenu: string, entryId: number, fileName: string) {
+  const url = changelogMediaUrl(entryId, fileName);
+  let referenced = false;
+  sanitizeHtml(contenu, {
+    allowedTags: ["img", "video"],
+    allowedAttributes: { img: ["src"], video: ["src"] },
+    exclusiveFilter: ({ attribs }) => {
+      referenced ||= attribs.src === url;
+      return true;
+    },
+  });
+  return referenced;
 }
 
 /**
@@ -111,20 +132,17 @@ export async function getChangelogMedia(
  * both apps; `null` (→ 404) for anything invalid or missing.
  */
 export async function changelogMediaResponse(
-  entryParam: string,
+  entryId: number,
   fileName: string,
 ): Promise<Response | null> {
-  if (!/^\d+$/u.test(entryParam)) return null;
-  const media = await getChangelogMedia(Number(entryParam), fileName);
+  const media = await getChangelogMedia(entryId, fileName);
   if (!media) return null;
 
-  const headers = new Headers();
+  const headers = new Headers({ "x-content-type-options": "nosniff" });
   if (media.contentType) headers.set("content-type", media.contentType);
   if (media.contentLength !== undefined) {
     headers.set("content-length", String(media.contentLength));
   }
-  // A file name (uuid) never serves different bytes: cache as hard as possible.
-  headers.set("cache-control", "public, max-age=31536000, immutable");
   return new Response(Readable.toWeb(media.body) as ReadableStream, { headers });
 }
 

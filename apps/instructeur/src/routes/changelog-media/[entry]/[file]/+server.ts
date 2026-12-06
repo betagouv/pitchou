@@ -1,11 +1,23 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { changelogMediaResponse } from "@pitchou/server/changelogMedia.ts";
+import {
+  changelogMediaEntryId,
+  changelogMediaResponse,
+  hasChangelogMediaReference,
+  isValidMediaFileName,
+} from "@pitchou/server/changelogMedia.ts";
+import { getPublishedChangelogContenu } from "@pitchou/server/database/changelog.ts";
 
-// Media embedded in changelog entries. Public like the « Nouveautés » page that
-// displays them; file names are unguessable uuids and responses cache hard.
-export const GET: RequestHandler = async ({ params }) => {
-  const response = await changelogMediaResponse(params.entry, params.file);
+export const GET: RequestHandler = async ({ params, setHeaders }) => {
+  setHeaders({ "cache-control": "public, no-cache" });
+  const entryId = changelogMediaEntryId(params.entry);
+  if (entryId === null || !isValidMediaFileName(params.file)) error(404, "Média introuvable");
+
+  const contenu = await getPublishedChangelogContenu(entryId);
+  if (contenu === undefined || !hasChangelogMediaReference(contenu, entryId, params.file)) {
+    error(404, "Média introuvable");
+  }
+  const response = await changelogMediaResponse(entryId, params.file);
   if (!response) {
     error(404, "Média introuvable");
   }
