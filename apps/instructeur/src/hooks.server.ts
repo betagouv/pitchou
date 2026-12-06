@@ -1,5 +1,6 @@
 import { canReadDossiers } from "#lib/server/dossierEntry.ts";
 import { handleExternalApi, isExternalApiPath } from "#lib/server/externalApi.ts";
+import { withSentryResponseStatus } from "@pitchou/common/sentryResponse.ts";
 import { hasExpectedOrigin } from "@pitchou/server/requestOrigin.ts";
 import { readSession } from "@pitchou/server/session.ts";
 import { readSessionToken, setSessionCookie } from "#lib/server/session.ts";
@@ -79,7 +80,9 @@ const authenticate: Handle = async ({ event, resolve }) => {
   }
   return resolve(event);
 };
-const handleBrowser = sequence(Sentry.sentryHandle(), requestLogger, authenticate);
+const handleBrowser = withSentryResponseStatus(
+  sequence(Sentry.sentryHandle(), requestLogger, authenticate),
+);
 export const handle: Handle = (input) =>
   isExternalApiPath(input.event.url.pathname) || isExternalApiPath(input.event.route.id ?? "")
     ? handleExternalApi(input)

@@ -2,6 +2,7 @@ import { sequence } from "@sveltejs/kit/hooks";
 import type { Handle } from "@sveltejs/kit/hooks";
 import * as Sentry from "@sentry/sveltekit";
 
+import { withSentryResponseStatus } from "@pitchou/common/sentryResponse.ts";
 import { readSession } from "@pitchou/server/session.ts";
 import { hasExpectedOrigin } from "@pitchou/server/requestOrigin.ts";
 
@@ -66,4 +67,4 @@ const authenticate: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
-export const handle = sequence(Sentry.sentryHandle(), authenticate);
+export const handle = withSentryResponseStatus(sequence(Sentry.sentryHandle(), authenticate));
