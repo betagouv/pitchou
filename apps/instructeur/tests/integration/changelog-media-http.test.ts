@@ -23,11 +23,14 @@ test("public media follows the saved entry while authenticated admin can preview
   const bytes = await readFile(
     new URL("../../../admin/static/favicon/apple-touch-icon.png", import.meta.url),
   );
-  const uploaded = await fetchAuthenticated(token, uploadUrl, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ file: await putPendingUpload(bytes, "sample.png", "image/png") }),
-  });
+  const register = async (content: Buffer) =>
+    fetchAuthenticated(token, uploadUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ file: await putPendingUpload(content, "sample.png", "image/png") }),
+    });
+  expect((await register(Buffer.from("Plain text"))).status).toBe(400);
+  const uploaded = await register(bytes);
   expect(uploaded.status).toBe(201);
   const { url } = await uploaded.json();
   const publicUrl = INTEGRATION_BASE_URL + url;
