@@ -9,7 +9,6 @@ import createCapObjectFromURLs from "#lib/shared/createCapObjectFromURLs.ts";
 import { sendEvenement } from "#lib/shared/aarri.ts";
 import { refreshNotifications } from "#lib/dossier/notification.ts";
 
-import type { default as DemarcheNumerique88444SynchronizationResult } from "@pitchou/types/database/public/DemarcheNumerique88444SynchronizationResult.ts";
 import type {
   PitchouInstructeurCapabilities,
   IdentiteInstructeurPitchou,
@@ -58,14 +57,12 @@ export function loadSchemaDS88444() {
 }
 
 export function loadSynchronizationResults() {
-  return json<DemarcheNumerique88444SynchronizationResult[]>("/resultats-synchronisation").then(
+  return json<{ success: boolean; timestamp: string }[]>("/resultats-synchronisation").then(
     (synchronizationResults) => {
       if (!synchronizationResults) throw new Error("Résultats de synchronisation absents");
-      for (const r of synchronizationResults) {
-        r.timestamp = new Date(r.timestamp);
-      }
-
-      store.demarcheNumerique88444SynchronizationResults = synchronizationResults;
+      store.demarcheNumerique88444SynchronizationResults = synchronizationResults.map(
+        ({ success, timestamp }) => ({ success, timestamp: new Date(timestamp) }),
+      );
     },
   );
 }

@@ -26,6 +26,17 @@ export async function getDemarcheNumerique88444SynchronizationResults(
   return databaseConnection("demarche_numerique_88444_synchronization_result").select("*");
 }
 
+export async function getLastSuccessfulDemarcheNumerique88444SynchronizationTimestamp(
+  databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
+): Promise<Date | null> {
+  const result = await databaseConnection<DemarcheNumerique88444SynchronizationResult>(
+    "demarche_numerique_88444_synchronization_result",
+  )
+    .where("success", true)
+    .first("timestamp");
+  return result?.timestamp ?? null;
+}
+
 export async function addDemarcheNumerique88444SynchronizationResult(
   result: DemarcheNumerique88444SynchronizationResult,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
