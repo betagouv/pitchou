@@ -3,9 +3,13 @@ import { getMaxUploadSizeBytes } from "@pitchou/server/upload.ts";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = ({ locals }) => {
+  const account = locals.user;
+  const isAdmin = account?.permissions.includes("admin:access") ?? false;
   return {
-    user: locals.user,
-    isAdmin: locals.user?.permissions.includes("admin:access") ?? false,
+    user: account
+      ? { email: account.email, permissions: isAdmin ? account.permissions : [] }
+      : null,
+    isAdmin,
     maxUploadSizeBytes: getMaxUploadSizeBytes(),
   };
 };
