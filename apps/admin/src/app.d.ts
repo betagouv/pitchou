@@ -6,7 +6,7 @@ declare global {
       user: SessionUser | null;
     }
     interface PageData {
-      user?: SessionUser | null;
+      user?: Pick<SessionUser, "email" | "permissions"> | null;
       isAdmin?: boolean;
     }
   }
