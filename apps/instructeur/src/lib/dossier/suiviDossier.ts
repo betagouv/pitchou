@@ -24,8 +24,6 @@ export function instructeurFollowsDossier(
   instructeurEmail: NonNullable<Personne["email"]>,
   dossierId: Dossier["id"],
 ) {
-  console.log("instructeurFollowsDossier", dossierId);
-
   const updateFollowRelation = store.capabilities.updateFollowRelation;
 
   if (!updateFollowRelation) {

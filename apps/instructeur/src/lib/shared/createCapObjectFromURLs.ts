@@ -46,8 +46,6 @@ function wrapModifierDossier(
   }
 
   const modifierDossier = (dossierId: Dossier["id"], args: any) => {
-    console.log("modifierDossier cap", args);
-
     return json(url.replace(dossierIdURLParam, String(dossierId)), {
       method: "POST",
       headers: { "Content-Type": "application/json" },

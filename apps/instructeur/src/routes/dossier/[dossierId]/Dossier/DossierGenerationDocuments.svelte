@@ -87,8 +87,6 @@
     // what the Projet tab displays.
     const tags = getDocumentGenerationTags(dossier, dossier.especesImpactees.impacts);
 
-    console.log("balises", tags);
-
     try {
       const documents = await fillTemplates(templates, tags, generationTimestamp(new Date()));
 
@@ -106,7 +104,7 @@
           dossier.id,
           documents.map(({ name }) => name),
         )
-        .catch((err) => console.warn(`Échec de l'enregistrement des documents générés`, err));
+        .catch(() => console.warn("Échec de l’enregistrement des documents générés."));
     } catch (err) {
       documentGenerationError = err instanceof Error ? err : new Error(String(err), { cause: err });
     }
