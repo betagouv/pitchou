@@ -25,7 +25,7 @@ test("an instruction grant on another dossier does not promote a direct read gra
   );
   expect(access.get(actor.dossier.id as DossierId)).toBe("lecture_complete");
   expect(access.get(other.id as DossierId)).toBe("complet");
-  const { grants } = await listDossierUserAccess(actor.dossier.id, db);
+  const { grants } = await listDossierUserAccess(actor.dossier.id, { database: db });
   expect(grants).toMatchObject([{ user_id: recipient.id, effective_access: "lecture_complete" }]);
 });
 

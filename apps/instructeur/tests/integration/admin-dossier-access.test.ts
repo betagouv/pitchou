@@ -1,4 +1,5 @@
 import { changeAssignments, changeDossierAccess } from "@pitchou/server/dossierRouting.ts";
+import { createSession } from "@pitchou/server/session.ts";
 import { expect, test } from "vitest";
 import { createDossier, createGroupeInstructeurs } from "../factories/index.ts";
 import { admin, saveGroup } from "../helpers/administration.ts";
@@ -85,9 +86,11 @@ test("direct user access can be added, changed and revoked with before and after
   const save = (accessLevel: unknown) => post(actor.token, route, { userId: user.id, accessLevel });
   const read = await save("read");
   expect(read.status).toBe(200);
-  expect((await read.json()).grants).toMatchObject([
+  const { grants, users } = await read.json();
+  expect(grants).toMatchObject([
     { user_id: user.id, access_level: "read", effective_access: "lecture_complete" },
   ]);
+  expect(users).toContainEqual(expect.objectContaining({ id: user.id, email: user.email }));
   expect(await db("user_groupe").where({ user_id: user.id })).toHaveLength(0);
   expect((await save("instruct")).status).toBe(200);
   const audit = await db("administration_event")
@@ -113,4 +116,50 @@ test("direct user access can be added, changed and revoked with before and after
   );
   expect((await save("read")).status).toBe(403);
   expect(await db("dossier_user_access")).toHaveLength(0);
+});
+
+test("only access managers receive candidate accounts in the dossier page and API", async () => {
+  const manager = await admin();
+  const dossier = await createDossier(db);
+  const [reader, grantedUser, candidateUser] = await db("auth_user")
+    .insert([
+      { email: "access-reader@example.org" },
+      { email: "access-granted@example.org" },
+      { email: "access-candidate@example.org" },
+    ])
+    .returning("*");
+  await db("auth_permission").insert({ user_id: reader.id, permission: "admin:access" });
+  const readerToken = await createSession(
+    { userId: reader.id, email: reader.email, name: "Reader", idToken: null },
+    db,
+  );
+  const accessUrl = `/api/dossiers/${dossier.id}/acces-utilisateurs`;
+  const pageDataUrl = `/dossiers/${dossier.id}/__data.json`;
+  const grant = await post(manager.token, accessUrl, {
+    userId: grantedUser.id,
+    accessLevel: "read",
+  });
+  expect(grant.status).toBe(200);
+
+  const [readerResponse, readerPage, managerResponse, managerPage] = await Promise.all([
+    fetchAuthenticated(readerToken, ADMIN_BASE_URL + accessUrl),
+    fetchAuthenticated(readerToken, ADMIN_BASE_URL + pageDataUrl),
+    fetchAuthenticated(manager.token, ADMIN_BASE_URL + accessUrl),
+    fetchAuthenticated(manager.token, ADMIN_BASE_URL + pageDataUrl),
+  ]);
+  expect([readerResponse, readerPage, managerResponse, managerPage].map((r) => r.status)).toEqual([
+    200, 200, 200, 200,
+  ]);
+  const readerAccess = await readerResponse.json();
+  expect(readerAccess.users).toEqual([]);
+  expect(readerAccess.grants).toMatchObject([
+    { user_id: grantedUser.id, email: grantedUser.email },
+  ]);
+  const readerPageData = await readerPage.text();
+  expect(readerPageData).toContain(grantedUser.email);
+  expect(readerPageData).not.toContain(candidateUser.email);
+  expect((await managerResponse.json()).users).toContainEqual(
+    expect.objectContaining({ id: candidateUser.id, email: candidateUser.email }),
+  );
+  expect(await managerPage.text()).toContain(candidateUser.email);
 });
