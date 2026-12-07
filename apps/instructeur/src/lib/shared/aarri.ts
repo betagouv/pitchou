@@ -62,7 +62,7 @@ export function sendEvenement(event: EvenementMetrique) {
   if (store.capabilities.creerEvenementMetrique) {
     store.capabilities
       .creerEvenementMetrique(event)
-      .catch((e) => console.warn(`Échec lors de la création de l’évènement:`, e, event));
+      .catch(() => console.warn("Échec lors de la création de l’évènement."));
   }
 }
 
