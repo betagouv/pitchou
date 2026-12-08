@@ -95,21 +95,31 @@ export type LoginIdentity = {
   lastName: string;
 };
 
+export class IdentityEmailConflictError extends Error {
+  override name = "IdentityEmailConflictError";
+
+  constructor() {
+    super(
+      "Cette adresse e-mail est déjà associée à un autre compte ou à une autre identité ProConnect. Contactez un administrateur.",
+    );
+  }
+}
+
 export async function connectUser(identity: LoginIdentity, db: Knex = database): Promise<AuthUser> {
-  return db.transaction(async (trx) => {
+  const login = db.transaction(async (trx) => {
     await trx.raw("select pg_advisory_xact_lock(2105102026)");
     const email = identity.email.trim().toLowerCase();
     const binding = await trx("auth_identity")
       .where({ issuer: identity.issuer, subject: identity.subject })
       .first();
-    let user = binding
-      ? await getUser(binding.user_id, trx)
-      : await trx("auth_user").where({ email }).first();
-    if (!binding && user && (await trx("auth_identity").where({ user_id: user.id }).first())) {
-      throw new Error(
-        "Cette adresse est déjà associée à une autre identité. Contactez un administrateur.",
-      );
+    const emailOwner = await trx("auth_user").whereRaw("lower(email) = ?", [email]).first();
+    if (emailOwner) {
+      const emailConflict = binding
+        ? emailOwner.id !== binding.user_id
+        : Boolean(await trx("auth_identity").where({ user_id: emailOwner.id }).first("user_id"));
+      if (emailConflict) throw new IdentityEmailConflictError();
     }
+    let user = binding ? await getUser(binding.user_id, trx) : emailOwner;
     if (!user) {
       [user] = await trx("auth_user")
         .insert({ email, first_names: identity.firstNames, last_name: identity.lastName })
@@ -132,5 +142,18 @@ export async function connectUser(identity: LoginIdentity, db: Knex = database):
       })
       .returning("*");
     return updated;
+  });
+
+  return login.catch((cause: unknown) => {
+    if (
+      cause instanceof Error &&
+      "code" in cause &&
+      cause.code === "23505" &&
+      "constraint" in cause &&
+      cause.constraint === "auth_user_email_unique"
+    ) {
+      throw new IdentityEmailConflictError();
+    }
+    throw cause;
   });
 }
