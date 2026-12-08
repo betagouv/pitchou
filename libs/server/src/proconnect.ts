@@ -108,11 +108,22 @@ export async function exchangeCodeAndFetchUser(
     }),
   });
   if (!tokenRes.ok) {
-    throw new Error(
-      `ProConnect token endpoint failed: ${tokenRes.status} ${await tokenRes.text()}`,
-    );
+    await tokenRes.body?.cancel().catch(() => undefined);
+    throw new Error(`ProConnect token endpoint failed: ${tokenRes.status}`);
   }
-  const tokens = (await tokenRes.json()) as { access_token: string; id_token: string };
+  const tokens: unknown = await tokenRes.json().catch(() => undefined);
+  if (
+    typeof tokens !== "object" ||
+    tokens === null ||
+    !("access_token" in tokens) ||
+    typeof tokens.access_token !== "string" ||
+    !tokens.access_token ||
+    !("id_token" in tokens) ||
+    typeof tokens.id_token !== "string" ||
+    !tokens.id_token
+  ) {
+    throw new Error("ProConnect returned an invalid token response");
+  }
 
   const { payload: idClaims } = await jwtVerify(tokens.id_token, jwks, {
     issuer: discovery.issuer,

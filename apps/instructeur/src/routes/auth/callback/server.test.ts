@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
@@ -52,6 +52,18 @@ beforeEach(() => {
     permissions: ["dossier:read", "dossier:instruct"],
   });
 });
+afterEach(() => vi.restoreAllMocks());
+
+test("a failed ProConnect exchange logs a short warning and creates no session", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  mocks.exchange.mockRejectedValue(new Error("Synthetic confidential diagnostic"));
+
+  await expect(callback()).rejects.toMatchObject({ status: 502 });
+  expect(log).toHaveBeenCalledExactlyOnceWith("ProConnect callback failed");
+  expect(mocks.connect).not.toHaveBeenCalled();
+  expect(mocks.cookie).not.toHaveBeenCalled();
+});
+
 test("an instructor can sign in without admin permission", async () => {
   await expect(callback()).rejects.toMatchObject({ status: 303, location: "/tous-les-dossiers" });
   expect(mocks.connect).toHaveBeenCalledWith(identity);
