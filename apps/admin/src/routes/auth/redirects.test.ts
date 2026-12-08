@@ -1,10 +1,10 @@
 import type { RequestEvent } from "@sveltejs/kit";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { deleteSession } from "@pitchou/server/session.ts";
 import { buildAuthorizationUrl, buildLogoutUrl } from "#lib/server/proconnect.ts";
 import { clearSessionCookie, readSessionToken, setTransaction } from "#lib/server/session.ts";
 import { GET as login } from "./proconnect/+server.ts";
-import { GET as logout } from "./logout/+server.ts";
+import { POST as logout } from "./logout/+server.ts";
 
 vi.mock("@pitchou/server/session.ts", () => ({ deleteSession: vi.fn() }));
 vi.mock("#lib/server/proconnect.ts", () => ({
@@ -18,11 +18,20 @@ vi.mock("#lib/server/session.ts", () => ({
   setTransaction: vi.fn(),
 }));
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal("__PITCHOU_ORIGIN__", null);
+});
+afterEach(() => vi.unstubAllGlobals());
 
 function request<Route extends "/auth/proconnect" | "/auth/logout">(path: Route, search = "") {
+  const url = new URL(path + search, "https://admin.example.fr");
   return {
-    url: new URL(path + search, "https://admin.example.fr"),
+    url,
+    request: new Request(url, {
+      method: path === "/auth/logout" ? "POST" : "GET",
+      headers: { origin: url.origin },
+    }),
     cookies: {},
   } as RequestEvent<Record<string, never>, Route>;
 }
@@ -47,15 +56,24 @@ test("logout clears the local session and redirects to ProConnect", async () => 
   vi.mocked(buildLogoutUrl).mockResolvedValue(location);
   const event = request("/auth/logout");
 
-  await expect(logout(event)).rejects.toMatchObject({ status: 302, location });
+  await expect(logout(event)).rejects.toMatchObject({ status: 303, location });
   expect(deleteSession).toHaveBeenCalledWith("session-token");
   expect(clearSessionCookie).toHaveBeenCalledWith(event.cookies);
 });
 
 test("logout without an identity token keeps the internal login fallback", async () => {
   await expect(logout(request("/auth/logout"))).rejects.toMatchObject({
-    status: 302,
+    status: 303,
     location: "/auth/login",
   });
   expect(buildLogoutUrl).not.toHaveBeenCalled();
+});
+
+test("logout requires an origin before changing the session", async () => {
+  const event = request("/auth/logout");
+  event.request.headers.delete("origin");
+
+  await expect(logout(event)).rejects.toMatchObject({ status: 403 });
+  expect(deleteSession).not.toHaveBeenCalled();
+  expect(clearSessionCookie).not.toHaveBeenCalled();
 });

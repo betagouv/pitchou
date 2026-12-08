@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
-  import { logout } from "#lib/shared/main.ts";
+  import { clearSessionOnLogoutNavigation } from "#lib/shared/main.ts";
   import UiHeader from "@pitchou/ui/Header.svelte";
   import AccountMenu from "@pitchou/ui/AccountMenu.svelte";
 
@@ -12,17 +11,11 @@
   };
 
   let { nav = true, email }: Props = $props();
-
-  function logoutAndRedirect() {
-    // Send straight to the sign-in page: the route guards only run on load, so
-    // redirecting through "/" would land back on the current (now empty) page.
-    logout().then(() => goto("/connexion"));
-  }
 </script>
 
 {#if nav && email}
   <!-- Internal pages: the compact banner replaces the official DSFR header. -->
-  <CompactHeader {email} onLogout={logoutAndRedirect} />
+  <CompactHeader {email} onLogout={clearSessionOnLogoutNavigation} />
 {:else}
   <UiHeader
     serviceTitle="Pitchou"
@@ -38,7 +31,7 @@
     <AccountMenu
       links={[{ href: "/parametres", label: "Paramètres", icon: "fr-icon-settings-5-line" }]}
       {email}
-      onLogout={logoutAndRedirect}
+      onLogout={clearSessionOnLogoutNavigation}
     />
   {/if}
 {/snippet}
@@ -48,7 +41,7 @@
     <AccountMenu
       links={[{ href: "/parametres", label: "Paramètres", icon: "fr-icon-settings-5-line" }]}
       {email}
-      onLogout={logoutAndRedirect}
+      onLogout={clearSessionOnLogoutNavigation}
       align="start"
     />
   {/if}

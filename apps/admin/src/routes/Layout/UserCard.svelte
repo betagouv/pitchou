@@ -3,11 +3,10 @@
 
   type Props = {
     email?: string;
-    onLogout: () => void;
     collapsed?: boolean;
   };
 
-  let { email = "", onLogout, collapsed = false }: Props = $props();
+  let { email = "", collapsed = false }: Props = $props();
 
   let open = $state(false);
   let containerEl: HTMLElement | undefined = $state();
@@ -83,10 +82,12 @@
         ></span>
         {theme === "dark" ? "Thème clair" : "Thème sombre"}
       </button>
-      <button type="button" class={itemClass} onclick={onLogout}>
-        <span class="fr-icon-logout-box-r-line fr-icon--sm" aria-hidden="true"></span>
-        Déconnexion
-      </button>
+      <form method="post" action="/auth/logout">
+        <button type="submit" class={itemClass}>
+          <span class="fr-icon-logout-box-r-line fr-icon--sm" aria-hidden="true"></span>
+          Déconnexion
+        </button>
+      </form>
     </div>
   {/if}
 

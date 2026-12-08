@@ -30,11 +30,6 @@
     }
   }
 
-  function deconnecter() {
-    close();
-    onLogout?.();
-  }
-
   // Light / dark theme through the DSFR system (data-fr-scheme is set, data-fr-theme is observed).
   let theme = $state<"light" | "dark">("light");
 
@@ -111,15 +106,14 @@
       >
         {theme === "dark" ? "Thème clair" : "Thème sombre"}
       </button>
-      {#if onLogout}
+      <form method="post" action="/auth/logout" class="mt-2" onsubmit={onLogout}>
         <button
-          type="button"
-          class="fr-btn fr-btn--tertiary fr-icon-logout-box-r-line fr-btn--icon-left w-full justify-start [&+&]:mt-2"
-          onclick={deconnecter}
+          type="submit"
+          class="fr-btn fr-btn--tertiary fr-icon-logout-box-r-line fr-btn--icon-left w-full justify-start"
         >
           Se déconnecter
         </button>
-      {/if}
+      </form>
     </div>
   {/if}
 </div>

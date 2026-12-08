@@ -79,7 +79,11 @@ test("dark mode swaps in the dark logo and account actions still work", async ()
   await userEvent.click(screen.getByRole("button", { name: "Mon espace" }));
   expect(screen.getByRole("link", { name: "Paramètres" })).toHaveAttribute("href", "/parametres");
   expect(screen.getByRole("link", { name: "Paramètres" })).toHaveClass("fr-icon-settings-5-line");
-  await userEvent.click(screen.getByRole("button", { name: "Se déconnecter" }));
+  const logout = screen.getByRole("button", { name: "Se déconnecter" }) as HTMLButtonElement;
+  expect(logout.form).toHaveAttribute("method", "post");
+  expect(logout.form).toHaveAttribute("action", "/auth/logout");
+  logout.form!.addEventListener("submit", (event) => event.preventDefault(), { once: true });
+  await userEvent.click(logout);
   expect(onLogout).toHaveBeenCalledOnce();
 
   // Switching back to light restores the light logo without a re-render.

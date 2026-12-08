@@ -45,7 +45,7 @@ export type AccountMenuLink = {
 export type AccountMenuProps = {
   /** Signed-in user email; the menu omits the email line when absent. */
   email?: string;
-  /** Logout handler; the logout action is hidden when not provided. */
+  /** Optional callback before submitting the sign-out form. */
   onLogout?: () => void;
   /** Side the panel opens on, under the button. */
   align?: "start" | "end";
