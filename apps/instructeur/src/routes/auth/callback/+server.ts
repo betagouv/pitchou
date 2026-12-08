@@ -1,6 +1,6 @@
 import { canReadDossiers } from "#lib/server/dossierEntry.ts";
 import { error, redirect } from "@sveltejs/kit";
-import { connectUser, getSessionUser } from "@pitchou/server/users.ts";
+import { connectUser, getSessionUser, IdentityEmailConflictError } from "@pitchou/server/users.ts";
 import { createSessionIfActive } from "@pitchou/server/session.ts";
 import { sanitizeInternalPath } from "@pitchou/server/redirect.ts";
 
@@ -29,7 +29,10 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   }
 
   // Record every successful login, including accounts awaiting administrator approval.
-  const account = await connectUser(user);
+  const account = await connectUser(user).catch((cause: unknown) => {
+    if (cause instanceof IdentityEmailConflictError) error(409, cause.message);
+    throw cause;
+  });
   if (!account.active) redirect(303, "/auth/acces-refuse?reason=disabled");
   const token = await createSessionIfActive({
     userId: account.id,

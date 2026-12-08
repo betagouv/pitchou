@@ -1,6 +1,6 @@
 import { changeDossierAccess } from "@pitchou/server/dossierRouting.ts";
 import { readSession } from "@pitchou/server/session.ts";
-import { connectUser, getSessionUser } from "@pitchou/server/users.ts";
+import { connectUser, getSessionUser, IdentityEmailConflictError } from "@pitchou/server/users.ts";
 import { expect, test } from "vitest";
 import { createInstructeurWithDossier } from "../factories/index.ts";
 import { fetchAuthenticated, sessionUserId } from "../helpers/auth.ts";
@@ -26,7 +26,7 @@ test("a new ProConnect identity is recorded without granting dossier permissions
 });
 
 test("prepared accounts retain grants on first connection and reject a second identity claiming their email", async () => {
-  const [invited] = await db("auth_user").insert({ email: "invited@test.fr" }).returning("*");
+  const [invited] = await db("auth_user").insert({ email: "Invited@test.fr" }).returning("*");
   await db("auth_permission_bundle").insert({ user_id: invited.id, bundle: "instructeur" });
   const identity = {
     issuer: "https://proconnect.test",
@@ -38,8 +38,27 @@ test("prepared accounts retain grants on first connection and reject a second id
   expect((await connectUser(identity, db)).id).toBe(invited.id);
   expect((await getSessionUser(invited.id, db))?.permissions).toContain("dossier:read");
   await expect(connectUser({ ...identity, subject: "someone-else" }, db)).rejects.toThrow(
-    "autre identité",
+    IdentityEmailConflictError,
   );
+});
+
+test("a ProConnect email change conflicts with an address already assigned to another account", async () => {
+  const assignedEmail = "Reassigned@example.test";
+  const [assigned] = await db("auth_user").insert({ email: assignedEmail }).returning("*");
+  const identity = {
+    issuer: "https://proconnect.test",
+    subject: "existing",
+    email: "existing@example.test",
+    firstNames: "Camille",
+    lastName: "Martin",
+  };
+  const existing = await connectUser(identity, db);
+
+  await expect(connectUser({ ...identity, email: assignedEmail }, db)).rejects.toThrow(
+    IdentityEmailConflictError,
+  );
+  expect(await db("auth_user").where({ id: existing.id }).first()).toEqual(existing);
+  expect(await db("auth_user").where({ id: assigned.id }).first()).toEqual(assigned);
 });
 
 test("permission exclusions and account deactivation take effect on an existing session", async () => {

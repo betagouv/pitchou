@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { IdentityEmailConflictError } from "@pitchou/server/users.ts";
 
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
@@ -15,7 +16,8 @@ vi.mock("#lib/server/session.ts", () => ({
   setSessionCookie: mocks.cookie,
 }));
 vi.mock("#lib/server/proconnect.ts", () => ({ exchangeCodeAndFetchUser: mocks.exchange }));
-vi.mock("@pitchou/server/users.ts", () => ({
+vi.mock(import("@pitchou/server/users.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   connectUser: mocks.connect,
   getSessionUser: mocks.sessionUser,
 }));
@@ -63,6 +65,18 @@ test("a failed ProConnect exchange logs a short warning and creates no session",
   await expect(callback()).rejects.toMatchObject({ status: 502 });
   expect(log).toHaveBeenCalledExactlyOnceWith("ProConnect callback failed");
   expect(mocks.connect).not.toHaveBeenCalled();
+  expect(mocks.cookie).not.toHaveBeenCalled();
+});
+
+test("a ProConnect email conflict stops sign-in with a clear message", async () => {
+  const conflict = new IdentityEmailConflictError();
+  mocks.connect.mockRejectedValue(conflict);
+
+  await expect(callback()).rejects.toMatchObject({
+    status: 409,
+    body: { message: conflict.message },
+  });
+  expect(mocks.createSessionIfActive).not.toHaveBeenCalled();
   expect(mocks.cookie).not.toHaveBeenCalled();
 });
 
