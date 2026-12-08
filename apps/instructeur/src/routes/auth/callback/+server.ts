@@ -22,8 +22,8 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   let user;
   try {
     user = await exchangeCodeAndFetchUser(code, tx.nonce);
-  } catch (err) {
-    console.error("ProConnect callback failed", err);
+  } catch {
+    console.error("ProConnect callback failed");
     error(502, "Échec de l'authentification ProConnect.");
   }
 

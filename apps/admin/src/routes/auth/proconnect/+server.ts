@@ -15,8 +15,8 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   try {
     await setTransaction(cookies, { state, nonce, redirectTo });
     authorizationUrl = await buildAuthorizationUrl(state, nonce);
-  } catch (err) {
-    console.error("ProConnect authorization start failed", err);
+  } catch {
+    console.error("ProConnect authorization start failed");
     error(
       502,
       "La connexion ProConnect est momentanément indisponible. Réessayez dans quelques instants.",
