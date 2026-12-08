@@ -8,6 +8,7 @@ import {
   closeDatabaseConnection,
   directDatabaseConnection,
 } from "@pitchou/server/database.ts";
+import { DemarcheNumeriqueRequestError } from "@pitchou/server/demarche-numerique/queryGraphQL.ts";
 import type { DossierDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
 import type { AnnotationsPriveesDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
 import type { SchemaDemarcheSimplifiee } from "@pitchou/types/demarche-numerique/schema.ts";
@@ -16,95 +17,133 @@ import { format, formatDistanceToNow, sub } from "date-fns";
 import { fr } from "date-fns/locale";
 import { parseArgs } from "node:util";
 import { synchronizeDemarcheNumerique } from "./synchronization-ds/synchronizeDemarcheNumerique.ts";
-import { synchronizationErrorMessage } from "./sync-demarche-numerique/error.ts";
 
-const apiToken = process.env.DEMARCHE_SIMPLIFIEE_API_TOKEN;
-if (!apiToken)
-  throw new TypeError(`Variable d'environnement DEMARCHE_SIMPLIFIEE_API_TOKEN manquante`);
-if (!process.env.DATABASE_URL)
-  throw new TypeError(`Variable d'environnement DATABASE_URL manquante`);
+const synchronizationStages = {
+  configuration: "Configuration de la synchronisation",
+  openTransaction: "Ouverture de la transaction",
+  synchronize: "Synchronisation des dossiers",
+  commit: "Validation de la transaction",
+  saveStatus: "Enregistrement du résultat",
+  notifications: "Envoi des notifications",
+  closeConnection: "Fermeture de la connexion à la base de données",
+} as const;
 
-const { values: args } = parseArgs({
-  options: { IdSchemaDS: { type: "string" }, lastModified: { type: "string" } },
-});
-const schemaId = args.IdSchemaDS;
-if (!schemaId) {
-  const files = await readdir(join(import.meta.dirname, `../../data/demarche-numerique/schema-DS`));
-  console.error(`
+function synchronizationFailure(stage: keyof typeof synchronizationStages): string {
+  return `Échec de la synchronisation · ${synchronizationStages[stage]}`;
+}
+
+async function loadConfiguration() {
+  const apiToken = process.env.DEMARCHE_SIMPLIFIEE_API_TOKEN;
+  if (!apiToken) {
+    console.error("La variable DEMARCHE_SIMPLIFIEE_API_TOKEN est requise.");
+    return;
+  }
+  if (!process.env.DATABASE_URL) {
+    console.error("La variable DATABASE_URL est requise.");
+    return;
+  }
+  const { values: args } = parseArgs({
+    options: { IdSchemaDS: { type: "string" }, lastModified: { type: "string" } },
+  });
+  if (!args.IdSchemaDS) {
+    const files = await readdir(
+      join(import.meta.dirname, "../../data/demarche-numerique/schema-DS"),
+    );
+    console.error(`
 Aucun argument --IdSchemaDS n'a été fourni.
 Voici la liste des ids des schémas DS disponibles :
   - ${files.map((file) => file.slice(0, -".json".length)).join("\n  - ")}
 `);
-  process.exit(1);
+    return;
+  }
+
+  const lastModified =
+    typeof args.lastModified === "string" && isValidDate(new Date(args.lastModified))
+      ? new Date(args.lastModified)
+      : sub(new Date(), { hours: 12 });
+  const schema: SchemaDemarcheSimplifiee = (
+    await import(`../../data/demarche-numerique/schema-DS/${args.IdSchemaDS}.json`, {
+      with: { type: "json" },
+    })
+  ).default;
+
+  const pitchouKeyToChampDS = new Map(
+    schema.revision.champDescriptors.map(({ label, id }) => [label, id] as const),
+  ) as Map<keyof DossierDemarcheNumerique88444, ChampDescriptor["id"]>;
+  const pitchouKeyToAnnotationDS = new Map(
+    schema.revision.annotationDescriptors.map(({ label, id }) => [label, id] as const),
+  ) as Map<keyof AnnotationsPriveesDemarcheNumerique88444, ChampDescriptor["id"]>;
+
+  return {
+    apiToken,
+    demarcheNumber: schema.number,
+    lastModified,
+    pitchouKeyToChampDS,
+    pitchouKeyToAnnotationDS,
+  };
 }
-const lastModified =
-  typeof args.lastModified === "string" && isValidDate(new Date(args.lastModified))
-    ? new Date(args.lastModified)
-    : sub(new Date(), { hours: 12 });
-const schema: SchemaDemarcheSimplifiee = (
-  await import(`../../data/demarche-numerique/schema-DS/${schemaId}.json`, {
-    with: { type: "json" },
-  })
-).default;
-console.info(
-  `Synchronisation des dossiers de la démarche`,
-  schema.number,
-  "modifiés depuis le",
-  format(lastModified, "d MMMM yyyy (HH:mm O) ", { locale: fr }),
-  `(${formatDistanceToNow(lastModified, { locale: fr })})`,
-);
 
-const pitchouKeyToChampDS = new Map(
-  schema.revision.champDescriptors.map(({ label, id }) => [label, id] as const),
-) as Map<keyof DossierDemarcheNumerique88444, ChampDescriptor["id"]>;
-export const pitchouKeyToAnnotationDS = new Map(
-  schema.revision.annotationDescriptors.map(({ label, id }) => [label, id] as const),
-) as Map<keyof AnnotationsPriveesDemarcheNumerique88444, ChampDescriptor["id"]>;
+async function runSynchronization() {
+  let stage: Parameters<typeof synchronizationFailure>[0] = "configuration";
+  let committed = false;
+  try {
+    const options = await loadConfiguration();
+    if (!options) {
+      process.exitCode = 1;
+      return;
+    }
+    console.info(
+      "Synchronisation des dossiers de la démarche",
+      options.demarcheNumber,
+      "modifiés depuis le",
+      format(options.lastModified, "d MMMM yyyy (HH:mm O)", { locale: fr }),
+      `(${formatDistanceToNow(options.lastModified, { locale: fr })})`,
+    );
 
-let committed = false;
-try {
-  // The callback transaction rejects on both synchronization and commit failures.
-  await directDatabaseConnection.transaction((transaction) =>
-    synchronizeDemarcheNumerique({
-      apiToken,
-      demarcheNumber: schema.number,
-      lastModified,
-      pitchouKeyToChampDS,
-      pitchouKeyToAnnotationDS,
-      transaction,
-    }),
-  );
-  committed = true;
-  await addDemarcheNumerique88444SynchronizationResult({
-    success: true,
-    timestamp: new Date(),
-    error: null,
-  });
-  console.log("Synchronisation terminée, transaction validée");
-  await dispatchArrivalEmailsAfterCommit();
-} catch (error) {
-  process.exitCode = 1;
-  const message = synchronizationErrorMessage(error);
-  console.error(
-    committed ? "Erreur après validation de la synchronisation" : "Synchronisation échouée",
-    message,
-  );
-  // A status or dispatch failure after commit must not be reported as a rollback.
-  if (!committed) {
+    stage = "openTransaction";
+    await directDatabaseConnection.transaction(async (transaction) => {
+      stage = "synchronize";
+      await synchronizeDemarcheNumerique({ ...options, transaction });
+      stage = "commit";
+    });
+    committed = true;
+    stage = "saveStatus";
+    await addDemarcheNumerique88444SynchronizationResult({
+      success: true,
+      timestamp: new Date(),
+      error: null,
+    });
+    console.log("Synchronisation terminée, transaction validée");
+    stage = "notifications";
+    await dispatchArrivalEmailsAfterCommit();
+  } catch (error) {
+    process.exitCode = 1;
+    const message =
+      error instanceof DemarcheNumeriqueRequestError
+        ? error.message
+        : synchronizationFailure(stage);
+    console.error(message);
+    // Record a database failure only after configuration and before a successful commit.
+    if (!committed && stage !== "configuration") {
+      try {
+        await addDemarcheNumerique88444SynchronizationResult({
+          success: false,
+          timestamp: new Date(),
+          error: message,
+        });
+      } catch {
+        console.error(synchronizationFailure("saveStatus"));
+      }
+    }
+  } finally {
+    console.log("Fin de la synchronisation, fermeture de la connexion à la base de données");
     try {
-      await addDemarcheNumerique88444SynchronizationResult({
-        success: false,
-        timestamp: new Date(),
-        error: message,
-      });
-    } catch (statusError) {
-      console.error(
-        "Enregistrement de l'échec impossible",
-        synchronizationErrorMessage(statusError),
-      );
+      await closeDatabaseConnection();
+    } catch {
+      process.exitCode = 1;
+      console.error(synchronizationFailure("closeConnection"));
     }
   }
-} finally {
-  console.log("Fin de la synchronisation, cloture de la connexion avec la base de données");
-  await closeDatabaseConnection();
 }
+
+await runSynchronization();
