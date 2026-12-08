@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Knex } from "knex";
 import type { DSFile } from "@pitchou/types/demarche-numerique/apiSchema.ts";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
@@ -14,6 +14,35 @@ vi.mock("@pitchou/server/database/fichier.ts", () => ({
 vi.mock("./downloadFichierDS.ts", () => ({ default: vi.fn() }));
 
 beforeEach(() => vi.resetAllMocks());
+afterEach(() => vi.restoreAllMocks());
+
+test("download and storage diagnostics contain only stages and counts", async () => {
+  const url = "https://example.invalid/file?token=synthetic";
+  const files = ["document privé", "deuxième document privé"].map(
+    (filename) =>
+      ({
+        filename,
+        url,
+        contentType: "text/plain",
+        checksum: filename,
+        createdAt: "2026-01-01",
+      }) as DSFile,
+  );
+  const logError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const logInfo = vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.mocked(findExistingFichiers).mockResolvedValue([]);
+  vi.mocked(downloadFichierDS)
+    .mockRejectedValueOnce(new Error(url, { cause: new Error(files[0].filename) }))
+    .mockResolvedValueOnce({ content: new ArrayBuffer(1), mediaType: null });
+  vi.mocked(storeNewFichier).mockRejectedValueOnce(new Error(files[1].filename));
+
+  expect(await downloadNewFichiers(new Map([[101, files]]))).toEqual(new Map());
+  expect(logError.mock.calls).toEqual([
+    ["Échec du téléchargement d’un fichier."],
+    ["Échec du stockage d’un fichier."],
+  ]);
+  expect(logInfo).toHaveBeenCalledExactlyOnceWith("Fichiers téléchargés et stockés", 0, "/", 2);
+});
 
 test("downloads overlap while file stores await the previous transaction write", async () => {
   const first = "00000000-0000-4000-8000-000000000001" as FileId;
