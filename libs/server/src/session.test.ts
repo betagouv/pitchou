@@ -12,8 +12,10 @@ import {
   readSession,
   deleteSession,
   deleteExpiredSessions,
+  SESSION_TTL_SECONDS,
 } from "./session.ts";
 import { fakeDatabase } from "./database/fakeDatabase.ts";
+import { getSessionUser } from "./users.ts";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -99,34 +101,43 @@ describe("createSession", () => {
 
 describe("readSession", () => {
   const token = "raw-token";
+  const withSession = (dateExpired = new Date(Date.now() + SESSION_TTL_SECONDS * 1000)) =>
+    fakeDatabase()
+      .selectResolves([
+        { id: sha256(token), user_id: 1, id_token: "tok", date_expired: dateExpired },
+      ])
+      .build();
 
   it("looks the row up by the hashed token and guards on expiry", async () => {
-    const db = fakeDatabase()
-      .selectResolves([{ email: "a@b.fr", name: "Nom", id_token: "tok" }])
-      .build();
+    const db = withSession();
     await readSession(token, db.knex);
     expect(db.where).toHaveBeenCalledWith({ id: sha256(token) });
-    expect(db.andWhere).toHaveBeenCalledWith("date_expired", ">", "now()");
+    expect(db.andWhere).toHaveBeenCalledWith("date_expired", ">", "statement_timestamp()");
   });
 
-  it("returns the identity for a live session", async () => {
-    const db = fakeDatabase()
-      .selectResolves([{ email: "a@b.fr", name: "Nom", id_token: "tok" }])
-      .build();
+  it("returns the identity for a recent session without extending it", async () => {
+    const db = withSession();
     const session = await readSession(token, db.knex);
     expect(session).toEqual({ email: "a@b.fr", name: "Nom", idToken: "tok" });
+    expect(db.update).not.toHaveBeenCalled();
   });
 
-  it("slides the expiry, throttled to rows older than the renewal window", async () => {
-    const db = fakeDatabase()
-      .selectResolves([{ email: "a@b.fr", name: "Nom", id_token: "tok" }])
-      .build();
+  it("locks a session due for renewal and checks expiry again before extending it", async () => {
+    const db = withSession(new Date(Date.now() + 60_000));
     await readSession(token, db.knex);
-    // The slide only updates rows whose expiry is below the throttle threshold.
+    expect(db.skipLocked).toHaveBeenCalledBefore(db.update);
+    expect(db.andWhere).toHaveBeenCalledWith("date_expired", ">", "clock_timestamp()");
     expect(db.andWhere).toHaveBeenCalledWith("date_expired", "<", expect.any(Date));
     expect(db.update).toHaveBeenCalledTimes(1);
     const updated = db.update.mock.calls[0][0] as { date_expired: Date };
     expect(updated.date_expired).toBeInstanceOf(Date);
+  });
+
+  it("does not extend a session without an active account", async () => {
+    vi.mocked(getSessionUser).mockResolvedValueOnce(null);
+    const db = withSession(new Date(Date.now() + 60_000));
+    expect(await readSession(token, db.knex)).toBeNull();
+    expect(db.update).not.toHaveBeenCalled();
   });
 
   it("returns null and never slides when no live session matches", async () => {

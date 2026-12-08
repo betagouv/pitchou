@@ -30,9 +30,8 @@ const RENEW_THROTTLE_SECONDS = 60 * 60;
 type SessionRow = {
   id: string;
   user_id: UserId;
-  email: string;
-  name: string;
   id_token: string | null;
+  date_expired: Date;
 };
 
 export type Session = SessionUser & { idToken: string | null };
@@ -94,24 +93,32 @@ export async function readSession(
 ): Promise<Session | null> {
   const id = hashToken(token);
   const row = await databaseConnection<SessionRow>("session")
-    .select("user_id", "email", "name", "id_token")
+    .select("user_id", "id_token", "date_expired")
     .where({ id })
-    .andWhere("date_expired", ">", databaseConnection.fn.now())
+    .andWhere("date_expired", ">", databaseConnection.raw("statement_timestamp()"))
     .first();
 
   if (!row) return null;
+  const user = await getSessionUser(row.user_id, databaseConnection);
+  if (!user) return null;
 
-  // Slide the expiry, throttled: only write when the last renewal is over an hour old.
+  // Renew only when due, and check expiry again after locking the row.
   const slideThreshold = new Date(
     Date.now() + (SESSION_TTL_SECONDS - RENEW_THROTTLE_SECONDS) * 1000,
   );
-  await databaseConnection("session")
-    .where({ id })
-    .andWhere("date_expired", "<", slideThreshold)
-    .update({ date_expired: expiryFromNow() });
+  if (row.date_expired < slideThreshold) {
+    await databaseConnection.transaction(async (trx) => {
+      const session = await trx("session").where({ id }).forUpdate().skipLocked().first("id");
+      if (!session) return;
+      await trx("session")
+        .where({ id })
+        .andWhere("date_expired", ">", trx.raw("clock_timestamp()"))
+        .andWhere("date_expired", "<", slideThreshold)
+        .update({ date_expired: expiryFromNow() });
+    });
+  }
 
-  const user = await getSessionUser(row.user_id, databaseConnection);
-  return user ? { ...user, idToken: row.id_token } : null;
+  return { ...user, idToken: row.id_token };
 }
 
 /** Deletes the session and returns its stored id_token (for the logout id_token_hint). */
