@@ -1,5 +1,4 @@
 import { extname } from "node:path";
-import { formatFileSize } from "@pitchou/common/fileSize.ts";
 import { HTTPError } from "ky";
 
 import {
@@ -96,6 +95,7 @@ export default async function downloadNewFichiers(
     fichiers.map((fichier) => ({ number, fichier })),
   );
   const newFichiersByDossier = new Map<DossierDS88444["number"], FileId[]>();
+  let storedCount = 0;
   // Bound buffered downloads and serialize storage calls sharing the transaction.
   const downloadBatchSize = 5;
   for (let index = 0; index < downloadCandidates.length; index += downloadBatchSize) {
@@ -105,19 +105,23 @@ export default async function downloadNewFichiers(
         .map(async ({ number, fichier }) => ({
           number,
           fichier,
-          buffer: await downloadFichier(fichier, number),
+          buffer: await downloadFichier(fichier.url),
         })),
     );
     for (const { number, fichier, buffer } of downloadedFichiers) {
       if (!buffer) continue;
-      const fileId = await storeFichier(fichier, buffer, number, transaction);
+      const fileId = await storeFichier(fichier, buffer, transaction);
       if (fileId === undefined) continue;
+      storedCount++;
       const fileIds = newFichiersByDossier.get(number) ?? [];
       fileIds.push(fileId);
       newFichiersByDossier.set(number, fileIds);
     }
   }
 
+  if (downloadCandidates.length > 0) {
+    console.info("Fichiers téléchargés et stockés", storedCount, "/", downloadCandidates.length);
+  }
   const fichiersByDossier = new Map<DossierDS88444["number"], FileId[]>();
   for (const [dossierNumber, candidates] of candidateFichiersDB) {
     const fichierIdsAlreadyInDB = candidates
@@ -134,30 +138,17 @@ export default async function downloadNewFichiers(
   return fichiersByDossier;
 }
 
-async function downloadFichier(fichier: FichierToDownload, number: DossierDS88444["number"]) {
-  const { url } = fichier;
+async function downloadFichier(url: string) {
   try {
     const { content } = await downloadFichierDS(url);
     return Buffer.from(content);
   } catch (err) {
     if (err instanceof HTTPError) {
-      console.error(
-        `Erreur HTTP ${err.response.status} lors du téléchagement de l'url`,
-        url,
-        `dossier DS`,
-        number,
-      );
+      console.error("Échec du téléchargement d’un fichier, code HTTP", err.response.status);
+    } else if (err instanceof Error && err.name === "TimeoutError") {
+      console.error("Délai dépassé pendant le téléchargement d’un fichier.");
     } else {
-      console.error(
-        `Erreur lors du téléchargement d'un fichier`,
-        url,
-        `dossier DS`,
-        number,
-        err instanceof Error ? err.message : String(err),
-        err instanceof Error && err.cause
-          ? `cause: ${err.cause instanceof Error ? err.cause.message : String(err.cause)}`
-          : "",
-      );
+      console.error("Échec du téléchargement d’un fichier.");
     }
   }
 }
@@ -165,11 +156,9 @@ async function downloadFichier(fichier: FichierToDownload, number: DossierDS8844
 async function storeFichier(
   fichier: FichierToDownload,
   buffer: Buffer,
-  number: DossierDS88444["number"],
   transaction?: Knex.Transaction | Knex,
 ) {
-  const { url, demarche_numerique_checksum, demarche_numerique_created_at, media_type, name } =
-    fichier;
+  const { demarche_numerique_checksum, demarche_numerique_created_at, media_type, name } = fichier;
   try {
     const insertedFichier = await storeNewFichier(
       {
@@ -181,20 +170,8 @@ async function storeFichier(
       },
       transaction,
     );
-    console.log(
-      `Dossier DS`,
-      number,
-      `- Téléchargement et stockage fichier '${name}'`,
-      `(${formatFileSize(buffer.byteLength)})`,
-    );
     return insertedFichier.id;
-  } catch (err) {
-    console.error(
-      `Échec stockage fichier pour`,
-      url,
-      `dossier DS`,
-      number,
-      err instanceof Error ? err.message : String(err),
-    );
+  } catch {
+    console.error("Échec du stockage d’un fichier.");
   }
 }

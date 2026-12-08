@@ -7,29 +7,11 @@ const TIMEOUT_DELAY = 20 * 1000;
 async function _downloadFichierDS(
   url: string,
 ): Promise<{ mediaType: string | null; content: ArrayBuffer }> {
-  try {
-    const responseWithoutBody = await ky.get(url, {
-      timeout: TIMEOUT_DELAY,
-    });
-
-    const mediaType = responseWithoutBody?.headers?.get("Content-Type");
-
-    const response = await responseWithoutBody.arrayBuffer();
-
-    return {
-      mediaType,
-      content: response,
-    };
-  } catch (err) {
-    if (err instanceof Error && err.name === "TimeoutError") {
-      const message = `\nTimeout d'une requête HTTP vers DS après ${TIMEOUT_DELAY / 1000} secondes\n\n`;
-      const simpleError = new Error(message);
-      console.error(message);
-      throw simpleError;
-    }
-
-    throw err;
-  }
+  const response = await ky.get(url, { timeout: TIMEOUT_DELAY });
+  return {
+    mediaType: response.headers.get("Content-Type"),
+    content: await response.arrayBuffer(),
+  };
 }
 
 /**
