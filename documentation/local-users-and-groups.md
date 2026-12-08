@@ -23,7 +23,7 @@ Effective permissions are the union of bundle permissions and individual grants,
 | `admin:changelog:create` | Create changelog drafts                                                 |
 | `admin:changelog:update` | Edit and publish changelog entries and manage their media               |
 | `admin:changelog:delete` | Delete changelog entries                                                |
-| `admin:sync:run`         | Run DN synchronization                                                  |
+| `admin:sync:run`         | Run DN synchronization and view its live diagnostics                    |
 | `admin:sync:simulate`    | Simulate DN changes on dossiers, where simulation is enabled            |
 | `admin:api:manage`       | Manage API integrations, service keys and grants                        |
 | `users:manage`           | Manage users and their permissions                                      |

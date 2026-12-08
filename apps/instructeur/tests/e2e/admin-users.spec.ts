@@ -192,6 +192,9 @@ test("limited administrators are not offered unrelated write actions", async ({
   await expect(page.getByRole("button", { name: "Nouvelle entrée", exact: true })).toHaveCount(0);
   await page.goto(E2E_ADMIN_BASE_URL + "/tech");
   await expect(
+    page.getByRole("heading", { name: "Synchronisation Démarches Numériques" }),
+  ).toBeVisible();
+  await expect(
     page.getByRole("button", { name: "Lancer la synchronisation", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
 });
