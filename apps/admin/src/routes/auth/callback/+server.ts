@@ -1,6 +1,7 @@
 import { error, redirect } from "@sveltejs/kit";
 import { connectUser, getSessionUser } from "@pitchou/server/users.ts";
 import { createSession } from "@pitchou/server/session.ts";
+import { sanitizeInternalPath } from "@pitchou/server/redirect.ts";
 
 import { exchangeCodeAndFetchUser } from "#lib/server/proconnect.ts";
 import { readTransaction, clearTransaction, setSessionCookie } from "#lib/server/session.ts";
@@ -41,5 +42,5 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
     redirect(303, "/auth/acces-refuse");
   }
 
-  redirect(303, tx.redirectTo || "/");
+  redirect(303, sanitizeInternalPath(tx.redirectTo));
 };
