@@ -14,29 +14,77 @@ export async function getUser(
   return db("auth_user").where({ id }).first();
 }
 
-export async function getSessionUser(
-  id: UserId,
-  db: Knex.Transaction | Knex = database,
-): Promise<SessionUser | null> {
-  const user = await getUser(id, db);
-  if (!user?.active || !user.email) return null;
-  const bundles = await db("auth_permission_bundle").where({ user_id: id }).pluck("bundle");
-  const grants = await db("auth_permission").where({ user_id: id }).pluck("permission");
-  const exclusions = await db("auth_permission_exclusion")
-    .where({ user_id: id })
-    .pluck("permission");
-  const groupes = await db("user_groupe as m")
-    .join("groupe_instructeurs as g", "g.id", "m.groupe_instructeurs")
-    .where({ "m.user_id": id, "g.active": true })
-    .select("g.id", "g.name")
-    .orderBy("g.name");
+type SessionUserRow = AuthUser & {
+  bundles: string[];
+  grants: string[];
+  exclusions: string[];
+  groupes: SessionUser["groupes"];
+};
+
+type SessionAccountRow = SessionUserRow & {
+  id_token: string | null;
+  date_expired: Date;
+};
+
+function selectSessionUsers<Row extends SessionUserRow>(db: Knex.Transaction | Knex) {
+  // Read the account, permissions and group membership from the same database snapshot.
+  return db<Row>("auth_user")
+    .select(
+      "auth_user.*",
+      db.raw(`array(
+        select bundle from auth_permission_bundle where user_id = auth_user.id order by bundle
+      ) as bundles`),
+      db.raw(`array(
+        select permission from auth_permission where user_id = auth_user.id order by permission
+      ) as grants`),
+      db.raw(`array(
+        select permission from auth_permission_exclusion
+        where user_id = auth_user.id order by permission
+      ) as exclusions`),
+      db.raw(`coalesce((
+        select json_agg(json_build_object('id', g.id, 'name', g.name) order by g.name, g.id)
+        from user_groupe m join groupe_instructeurs g on g.id = m.groupe_instructeurs
+        where m.user_id = auth_user.id and g.active
+      ), '[]'::json) as groupes`),
+    )
+    .where("auth_user.active", true);
+}
+
+function toSessionUser({
+  bundles,
+  grants,
+  exclusions,
+  ...user
+}: SessionUserRow): SessionUser | null {
+  if (!user.email) return null;
   return {
     ...user,
     email: user.email,
     name: [user.first_names, user.last_name].filter(Boolean).join(" "),
     permissions: effectivePermissions(bundles, grants, exclusions),
-    groupes,
   };
+}
+
+export async function getSessionUser(
+  id: UserId,
+  db: Knex.Transaction | Knex = database,
+): Promise<SessionUser | null> {
+  const row = await selectSessionUsers<SessionUserRow>(db).where("auth_user.id", id).first();
+  return row ? toSessionUser(row) : null;
+}
+
+export async function getSessionUserBySessionId(id: string, db: Knex.Transaction | Knex) {
+  const row = await selectSessionUsers<SessionAccountRow>(db)
+    .join("session", "session.user_id", "auth_user.id")
+    .select("session.id_token", "session.date_expired")
+    .where("session.id", id)
+    .andWhere("session.date_expired", ">", db.raw("statement_timestamp()"))
+    .first();
+  if (!row) return null;
+
+  const { id_token, date_expired, ...account } = row;
+  const user = toSessionUser(account);
+  return user ? { user, idToken: id_token, dateExpired: date_expired } : null;
 }
 
 export type LoginIdentity = {

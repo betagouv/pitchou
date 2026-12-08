@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import type { Knex } from "knex";
 
-import { getSessionUser } from "./users.ts";
+import { getSessionUserBySessionId } from "./users.ts";
 import type { SessionUser, UserId } from "@pitchou/types/permissions.ts";
 
 import { directDatabaseConnection } from "./database.ts";
@@ -26,13 +26,6 @@ export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 // Renewing on every request would mean a DB write per request; throttle so a
 // session slides at most about once per hour.
 const RENEW_THROTTLE_SECONDS = 60 * 60;
-
-type SessionRow = {
-  id: string;
-  user_id: UserId;
-  id_token: string | null;
-  date_expired: Date;
-};
 
 export type Session = SessionUser & { idToken: string | null };
 type NewSession = { userId: UserId; email: string; name: string; idToken: string | null };
@@ -92,21 +85,14 @@ export async function readSession(
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<Session | null> {
   const id = hashToken(token);
-  const row = await databaseConnection<SessionRow>("session")
-    .select("user_id", "id_token", "date_expired")
-    .where({ id })
-    .andWhere("date_expired", ">", databaseConnection.raw("statement_timestamp()"))
-    .first();
-
-  if (!row) return null;
-  const user = await getSessionUser(row.user_id, databaseConnection);
-  if (!user) return null;
+  const account = await getSessionUserBySessionId(id, databaseConnection);
+  if (!account) return null;
 
   // Renew only when due, and check expiry again after locking the row.
   const slideThreshold = new Date(
     Date.now() + (SESSION_TTL_SECONDS - RENEW_THROTTLE_SECONDS) * 1000,
   );
-  if (row.date_expired < slideThreshold) {
+  if (account.dateExpired < slideThreshold) {
     await databaseConnection.transaction(async (trx) => {
       const session = await trx("session").where({ id }).forUpdate().skipLocked().first("id");
       if (!session) return;
@@ -118,7 +104,7 @@ export async function readSession(
     });
   }
 
-  return { ...user, idToken: row.id_token };
+  return { ...account.user, idToken: account.idToken };
 }
 
 /** Deletes the session and returns its stored id_token (for the logout id_token_hint). */
@@ -126,7 +112,7 @@ export async function deleteSession(
   token: string,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<string | null> {
-  const [row] = await databaseConnection<SessionRow>("session")
+  const [row] = await databaseConnection<{ id: string; id_token: string | null }>("session")
     .where({ id: hashToken(token) })
     .del()
     .returning("id_token");

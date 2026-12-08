@@ -1,6 +1,6 @@
 import type { UserId } from "@pitchou/types/permissions.ts";
 vi.mock("./users.ts", () => ({
-  getSessionUser: vi.fn(async () => ({ email: "a@b.fr", name: "Nom" })),
+  getSessionUserBySessionId: vi.fn(),
 }));
 import { createHash } from "node:crypto";
 
@@ -15,7 +15,7 @@ import {
   SESSION_TTL_SECONDS,
 } from "./session.ts";
 import { fakeDatabase } from "./database/fakeDatabase.ts";
-import { getSessionUser } from "./users.ts";
+import { getSessionUserBySessionId } from "./users.ts";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -101,24 +101,34 @@ describe("createSession", () => {
 
 describe("readSession", () => {
   const token = "raw-token";
-  const withSession = (dateExpired = new Date(Date.now() + SESSION_TTL_SECONDS * 1000)) =>
-    fakeDatabase()
-      .selectResolves([
-        { id: sha256(token), user_id: 1, id_token: "tok", date_expired: dateExpired },
-      ])
+  const user = {
+    id: 1 as UserId,
+    email: "agent@example.test",
+    name: "Camille Martin",
+    first_names: "Camille",
+    last_name: "Martin",
+    first_login_at: null,
+    last_login_at: null,
+    active: true,
+    permissions: [],
+    groupes: [],
+  };
+  const withSession = (dateExpired = new Date(Date.now() + SESSION_TTL_SECONDS * 1000)) => {
+    vi.mocked(getSessionUserBySessionId).mockResolvedValueOnce({
+      user,
+      dateExpired,
+      idToken: "tok",
+    });
+    return fakeDatabase()
+      .selectResolves([{ id: sha256(token) }])
       .build();
-
-  it("looks the row up by the hashed token and guards on expiry", async () => {
-    const db = withSession();
-    await readSession(token, db.knex);
-    expect(db.where).toHaveBeenCalledWith({ id: sha256(token) });
-    expect(db.andWhere).toHaveBeenCalledWith("date_expired", ">", "statement_timestamp()");
-  });
+  };
 
   it("returns the identity for a recent session without extending it", async () => {
     const db = withSession();
     const session = await readSession(token, db.knex);
-    expect(session).toEqual({ email: "a@b.fr", name: "Nom", idToken: "tok" });
+    expect(getSessionUserBySessionId).toHaveBeenCalledWith(sha256(token), db.knex);
+    expect(session).toEqual({ ...user, idToken: "tok" });
     expect(db.update).not.toHaveBeenCalled();
   });
 
@@ -133,15 +143,9 @@ describe("readSession", () => {
     expect(updated.date_expired).toBeInstanceOf(Date);
   });
 
-  it("does not extend a session without an active account", async () => {
-    vi.mocked(getSessionUser).mockResolvedValueOnce(null);
-    const db = withSession(new Date(Date.now() + 60_000));
-    expect(await readSession(token, db.knex)).toBeNull();
-    expect(db.update).not.toHaveBeenCalled();
-  });
-
   it("returns null and never slides when no live session matches", async () => {
-    const db = fakeDatabase().selectResolves([]).build();
+    vi.mocked(getSessionUserBySessionId).mockResolvedValueOnce(null);
+    const db = fakeDatabase().build();
     const session = await readSession(token, db.knex);
     expect(session).toBeNull();
     expect(db.update).not.toHaveBeenCalled();
