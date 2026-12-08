@@ -40,21 +40,39 @@ function appendLog(chunk: string) {
 
 const INCEPTION_DATE = new Date("2024-01-01T00:00:00+01:00");
 
-// Auth is enforced upstream by hooks.server.ts (session and permissions).
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
+  if (!locals.user) error(401, "Authentification requise");
+  if (!locals.user.permissions.includes("admin:access")) error(403, "Accès refusé");
+
   const results = await getDemarcheNumerique88444SynchronizationResults();
-
-  const requestedOffset = Number(url.searchParams.get("logOffset") ?? 0);
-  const logOffset = Math.min(Math.max(requestedOffset, logStart), logStart + logBuffer.length);
-
-  return json({
+  const status = {
     running: currentRun !== null && currentRun.finishedAt === null,
-    lastRun: currentRun,
-    logChunk: logBuffer.slice(logOffset - logStart),
-    logOffset: logStart + logBuffer.length,
-    logTruncated: requestedOffset < logStart,
-    results,
-  });
+    lastRun: currentRun && {
+      startedAt: currentRun.startedAt,
+      finishedAt: currentRun.finishedAt,
+      failed: currentRun.finishedAt !== null && currentRun.exitCode !== 0,
+    },
+    results: results.map(({ success, timestamp }) => ({ success, timestamp })),
+  };
+  const options = { headers: { "cache-control": "private, no-store" } };
+  if (!locals.user.permissions.includes("admin:sync:run")) return json(status, options);
+
+  const offset = Number(url.searchParams.get("logOffset"));
+  const requestedOffset = Number.isSafeInteger(offset) ? offset : 0;
+  const logOffset = Math.min(Math.max(requestedOffset, logStart), logStart + logBuffer.length);
+  return json(
+    {
+      ...status,
+      diagnostics: {
+        lastModified: currentRun?.lastModified ?? null,
+        exitCode: currentRun?.exitCode ?? null,
+        logChunk: logBuffer.slice(logOffset - logStart),
+        logOffset: logStart + logBuffer.length,
+        logTruncated: requestedOffset < logStart,
+      },
+    },
+    options,
+  );
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -127,10 +145,10 @@ function startSynchronization(lastModified: Date) {
     appendLog(chunk.toString());
   });
 
-  child.on("error", (spawnError) => {
+  child.on("error", () => {
     run.finishedAt = new Date();
     run.exitCode = -1;
-    appendLog(`${String(spawnError)}\n`);
+    appendLog("Impossible de démarrer la synchronisation.\n");
   });
 
   child.on("exit", (code) => {
