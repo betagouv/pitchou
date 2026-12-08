@@ -1,6 +1,6 @@
 // this script gets the dossiers of démarche 88444
 
-import ky from "ky";
+import ky, { HTTPError, TimeoutError } from "ky";
 
 const ENDPOINT = "https://www.demarches-simplifiees.fr/api/v2/graphql";
 
@@ -12,9 +12,7 @@ export default async function (
   query: string,
   variables: Record<string, any>,
 ): Promise<any> {
-  //console.log('graphQL query', query, variables)
-
-  let response: { errors: any; data: unknown };
+  let response: { errors?: unknown; data: unknown };
   try {
     response = await ky
       .post(ENDPOINT, {
@@ -30,22 +28,17 @@ export default async function (
         },
       })
       .json();
-
-    if (response.errors) {
-      throw new Error(`Erreur graphQL ${JSON.stringify(response.errors, null, 2)}`);
+  } catch (error) {
+    let message = "Échec de la requête Démarches Numériques.";
+    if (error instanceof HTTPError) {
+      message = `Échec de la requête Démarches Numériques (HTTP ${error.response.status}).`;
+    } else if (error instanceof TimeoutError) {
+      message = "Délai dépassé pendant la requête Démarches Numériques.";
     }
-
-    return response.data;
-  } catch (err) {
-    if (err instanceof Error && err.name === "TimeoutError") {
-      const message = `\nTimeout d'une requête HTTP vers ${ENDPOINT} après ${TIMEOUT_DELAY / 1000} secondes\n\n`;
-      const simpleError = new Error(message);
-      console.error(message);
-      throw simpleError;
-    } else {
-      console.error("HTTP error", err);
-    }
-
-    throw err;
+    // oxlint-disable-next-line eslint/preserve-caught-error -- Ky errors can retain the authenticated request and response body.
+    throw new Error(message);
   }
+
+  if (response.errors) throw new Error("Démarches Numériques a renvoyé une erreur GraphQL.");
+  return response.data;
 }
