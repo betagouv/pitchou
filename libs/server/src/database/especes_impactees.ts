@@ -1,7 +1,6 @@
 import type { PreparedImpactFile } from "./impact_espece/prepareImpactEspeceFile.ts";
 import type { Knex } from "knex";
 
-import { anomaliesTitle } from "@pitchou/common/impact_espece/anomalies.ts";
 import { speciesImpactChangeField } from "@pitchou/common/especes/impactGroup.ts";
 
 import { directDatabaseConnection } from "../database.ts";
@@ -59,7 +58,6 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
     await synchronizeDossierImpacts(
       current,
       fileId,
-      number,
       changedDossiers,
       databaseConnection,
       preparedFiles,
@@ -82,7 +80,6 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
 async function synchronizeDossierImpacts(
   current: { id: DossierId; especes_impactees: FileId | null },
   fileId: FileId | null,
-  number: number,
   changedDossiers: Set<DossierId>,
   databaseConnection: Knex.Transaction | Knex,
   preparedFiles?: ReadonlyMap<FileId, PreparedImpactFile>,
@@ -101,7 +98,9 @@ async function synchronizeDossierImpacts(
         preparedFiles ? (preparedFiles.get(fileId) ?? null) : undefined,
       )
     : [];
-  if (anomalies.length > 0) console.warn(`Dossier ${number} — ${anomaliesTitle(anomalies)}`);
+  if (anomalies.length > 0) {
+    console.warn("Anomalies dans un fichier d’espèces impactées", anomalies.length);
+  }
 
   // An old file may still be shared elsewhere, so its cascade is not enough to clear rows.
   const obsolete = databaseConnection("impact_espece").where({ dossier: current.id });

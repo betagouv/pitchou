@@ -52,17 +52,8 @@ export async function makeChampsDossierForInitialization(
           ) as AdditionalDataForDossierCreation,
         )
       : undefined;
-    if (additionalData) {
-      console.log(
-        `Il y a des données supplémentaires dans le dossier DN`,
-        dossierDS.number,
-        additionalData,
-      );
-    }
-  } catch (error) {
-    console.warn(
-      `Une erreur est survenue pendant le déchiffrage des données supplémentaires: ${error}`,
-    );
+  } catch {
+    console.warn("Les données supplémentaires d’un dossier n’ont pas pu être déchiffrées ou lues.");
   }
   return {
     dossier: {

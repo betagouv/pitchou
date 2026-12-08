@@ -122,10 +122,7 @@ export async function synchronizeDownloadedDossierFiles(
   const filesByDossierId = new Map(
     [...downloads.piecesJointesPetitionnaire].map(([number, files]) => {
       const id = dossierIdByDNNumber.get(number);
-      if (!id) {
-        console.log("dossierIdByDNNumber", dossierIdByDNNumber);
-        throw new Error(`Id de dossier manquant pour dossier DS ${number}`);
-      }
+      if (!id) throw new Error("Dossier introuvable lors de l’association des pièces jointes");
       return [id, files] as const;
     }),
   );
