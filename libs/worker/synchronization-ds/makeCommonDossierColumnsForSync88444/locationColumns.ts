@@ -56,8 +56,8 @@ export function makeDossierLocationColumns88444(
   } else if (projetSitue === `d'une ou plusieurs régions` && champRegions) {
     regions = [...new Set(champRegions.rows.map((row) => row.champs[0].stringValue))];
   } else if (projetSitue && projetSitue !== "de toute la France") {
-    console.log("localisation manquante", projetSitue, champs);
-    process.exit(1);
+    console.warn("Localisation du projet manquante.");
+    throw new Error("Localisation du projet manquante");
   }
 
   if (primaryDepartment?.departement && (!departments || departments.length === 0)) {

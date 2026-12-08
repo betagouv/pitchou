@@ -127,15 +127,7 @@ function truncateDossierStrings(dossiers: (DossierForInsert | DossierForUpdate)[
   for (const { dossier } of dossiers) {
     for (const key of varcharKeys) {
       if (typeof dossier[key] === "string" && dossier[key].length >= 255) {
-        console.warn(
-          "Attontion !! Dossier DS numéro",
-          dossier.demarche_numerique_number,
-          "key",
-          key,
-          ".length >= 255",
-        );
-        console.warn("Valeur:", dossier[key]);
-        console.warn(`La valeur est coupée pour qu'elle rentre en base de données`);
+        console.warn("Intitulé d’un dossier tronqué à 255 caractères.");
         dossier[key] = dossier[key].slice(0, 255);
       }
     }
