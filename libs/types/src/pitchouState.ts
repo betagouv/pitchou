@@ -48,5 +48,8 @@ export type PitchouState = {
   /** Last searches typed in the dossiers search bar, most recent first */
   recentSearches?: string[];
   errors: Set<{ message: string }>;
-  demarcheNumerique88444SynchronizationResults?: DemarcheNumerique88444SynchronizationResult[];
+  demarcheNumerique88444SynchronizationResults?: Pick<
+    DemarcheNumerique88444SynchronizationResult,
+    "success" | "timestamp"
+  >[];
 };
