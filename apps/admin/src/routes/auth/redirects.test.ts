@@ -1,6 +1,6 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createSession, deleteSession } from "@pitchou/server/session.ts";
+import { createSessionIfActive, deleteSession } from "@pitchou/server/session.ts";
 import { connectUser, getSessionUser } from "@pitchou/server/users.ts";
 import {
   buildAuthorizationUrl,
@@ -11,13 +11,17 @@ import {
   clearSessionCookie,
   readSessionToken,
   readTransaction,
+  setSessionCookie,
   setTransaction,
 } from "#lib/server/session.ts";
 import { GET as callback } from "./callback/+server.ts";
 import { GET as login } from "./proconnect/+server.ts";
 import { POST as logout } from "./logout/+server.ts";
 
-vi.mock("@pitchou/server/session.ts", () => ({ createSession: vi.fn(), deleteSession: vi.fn() }));
+vi.mock("@pitchou/server/session.ts", () => ({
+  createSessionIfActive: vi.fn(),
+  deleteSession: vi.fn(),
+}));
 vi.mock("@pitchou/server/users.ts", () => ({ connectUser: vi.fn(), getSessionUser: vi.fn() }));
 vi.mock("#lib/server/proconnect.ts", () => ({
   randomToken: () => "random-token",
@@ -68,7 +72,14 @@ test("login redirects to ProConnect using SvelteKit's real redirect helper", asy
   });
 });
 
-test("the callback falls back to the home page for an external return URL", async () => {
+test.each([
+  { outcome: "uses the home page for an external return URL", token: "session", location: "/" },
+  {
+    outcome: "refuses access when the account is now disabled",
+    token: null,
+    location: "/auth/acces-refuse",
+  },
+])("the callback $outcome", async ({ token, location }) => {
   const identity = {
     issuer: "https://proconnect.example.fr",
     subject: "subject",
@@ -100,11 +111,12 @@ test("the callback falls back to the home page for an external return URL", asyn
     permissions: ["admin:access"],
     groupes: [],
   });
-  vi.mocked(createSession).mockResolvedValue("session");
+  vi.mocked(createSessionIfActive).mockResolvedValue(token);
 
   await expect(callback(request("/auth/callback", "?code=code&state=state"))).rejects.toMatchObject(
-    { status: 303, location: "/" },
+    { status: 303, location },
   );
+  expect(setSessionCookie).toHaveBeenCalledTimes(token ? 1 : 0);
 });
 
 test("logout clears the local session and redirects to ProConnect", async () => {

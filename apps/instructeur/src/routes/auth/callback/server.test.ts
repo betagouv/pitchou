@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   exchange: vi.fn(),
   connect: vi.fn(),
   sessionUser: vi.fn(),
-  createSession: vi.fn(),
+  createSessionIfActive: vi.fn(),
 }));
 vi.mock("#lib/server/session.ts", () => ({
   readTransaction: mocks.transaction,
@@ -19,7 +19,9 @@ vi.mock("@pitchou/server/users.ts", () => ({
   connectUser: mocks.connect,
   getSessionUser: mocks.sessionUser,
 }));
-vi.mock("@pitchou/server/session.ts", () => ({ createSession: mocks.createSession }));
+vi.mock("@pitchou/server/session.ts", () => ({
+  createSessionIfActive: mocks.createSessionIfActive,
+}));
 import { GET } from "./+server.ts";
 const identity = {
   issuer: "https://proconnect.test",
@@ -45,7 +47,7 @@ beforeEach(() => {
   });
   mocks.exchange.mockResolvedValue(identity);
   mocks.connect.mockResolvedValue({ id: 7, active: true });
-  mocks.createSession.mockResolvedValue("session");
+  mocks.createSessionIfActive.mockResolvedValue("session");
   mocks.sessionUser.mockResolvedValue({
     active: true,
     groupes: [{ id: "group" }],
@@ -67,7 +69,7 @@ test("a failed ProConnect exchange logs a short warning and creates no session",
 test("an instructor can sign in without admin permission", async () => {
   await expect(callback()).rejects.toMatchObject({ status: 303, location: "/tous-les-dossiers" });
   expect(mocks.connect).toHaveBeenCalledWith(identity);
-  expect(mocks.createSession).toHaveBeenCalledWith({
+  expect(mocks.createSessionIfActive).toHaveBeenCalledWith({
     userId: 7,
     email: identity.email,
     name: identity.name,
@@ -79,7 +81,7 @@ test("a first login is recorded even when the account awaits access", async () =
   mocks.sessionUser.mockResolvedValue({ groupes: [], permissions: [] });
   await expect(callback()).rejects.toMatchObject({ status: 303, location: "/auth/acces-refuse" });
   expect(mocks.connect).toHaveBeenCalledOnce();
-  expect(mocks.createSession).toHaveBeenCalledOnce();
+  expect(mocks.createSessionIfActive).toHaveBeenCalledOnce();
 });
 test("an active account without dossier access returns to API settings", async () => {
   mocks.transaction.mockResolvedValue({
@@ -103,7 +105,16 @@ test("disabled accounts cannot create sessions", async () => {
     location: "/auth/acces-refuse?reason=disabled",
   });
   expect(mocks.cookie).not.toHaveBeenCalled();
-  expect(mocks.createSession).not.toHaveBeenCalled();
+  expect(mocks.createSessionIfActive).not.toHaveBeenCalled();
+});
+test("the callback refuses access when session creation finds the account disabled", async () => {
+  mocks.createSessionIfActive.mockResolvedValue(null);
+
+  await expect(callback()).rejects.toMatchObject({
+    status: 303,
+    location: "/auth/acces-refuse?reason=disabled",
+  });
+  expect(mocks.cookie).not.toHaveBeenCalled();
 });
 test("invalid state never exchanges the authorization code", async () => {
   await expect(callback("wrong")).rejects.toMatchObject({ status: 400 });

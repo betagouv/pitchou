@@ -6,7 +6,13 @@ import { createHash } from "node:crypto";
 
 import { describe, it, expect, vi } from "vitest";
 
-import { createSession, readSession, deleteSession, deleteExpiredSessions } from "./session.ts";
+import {
+  createSession,
+  createSessionIfActive,
+  readSession,
+  deleteSession,
+  deleteExpiredSessions,
+} from "./session.ts";
 import { fakeDatabase } from "./database/fakeDatabase.ts";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -19,18 +25,31 @@ describe("createSession", () => {
     idToken: "id-token-xyz",
   };
 
-  it("only touches the session table", async () => {
-    const db = fakeDatabase().build();
+  const activeAccountDatabase = () =>
+    fakeDatabase()
+      .selectResolvesForTable("auth_user", [{ id: newSession.userId }])
+      .build();
+
+  it("locks the active account before inserting its session", async () => {
+    const db = activeAccountDatabase();
     await createSession(newSession, db.knex);
-    const tables = new Set(db.table.mock.calls.map(([name]) => name));
-    expect(tables).toEqual(new Set(["session"]));
-    expect(db.insert).toHaveBeenCalledTimes(1);
+    expect(db.transaction).toHaveBeenCalledOnce();
+    expect(db.table.mock.calls).toEqual([["auth_user"], ["session"]]);
+    expect(db.where).toHaveBeenCalledWith({ id: newSession.userId, active: true });
+    expect(db.forShare).toHaveBeenCalledBefore(db.insert);
+    expect(db.insert).toHaveBeenCalledOnce();
+  });
+
+  it("does not insert a session if no active account matches", async () => {
+    const db = fakeDatabase().build();
+    expect(await createSessionIfActive(newSession, db.knex)).toBeNull();
+    expect(db.insert).not.toHaveBeenCalled();
   });
 
   // Security contract: the cookie carries the raw token, the DB only ever stores
   // its sha256 hash, so a DB read-leak can't be replayed as a cookie.
   it("returns the raw token but stores only its sha256 hash", async () => {
-    const db = fakeDatabase().build();
+    const db = activeAccountDatabase();
     const token = await createSession(newSession, db.knex);
     const inserted = db.insert.mock.calls[0][0] as { id: string };
     expect(inserted.id).toBe(sha256(token));
@@ -38,7 +57,7 @@ describe("createSession", () => {
   });
 
   it("returns a URL-safe token with at least 128 bits of entropy", async () => {
-    const db = fakeDatabase().build();
+    const db = activeAccountDatabase();
     const token = await createSession(newSession, db.knex);
     expect(token).toMatch(/^[A-Za-z0-9_-]+$/u);
     // 32 random bytes ≈ 43 base64url chars, well above the ~22-char / 128-bit floor.
@@ -48,14 +67,14 @@ describe("createSession", () => {
   it("generates a distinct token on every call (100 samples, all unique)", async () => {
     const tokens = new Set<string>();
     for (let i = 0; i < 100; i++) {
-      const db = fakeDatabase().build();
+      const db = activeAccountDatabase();
       tokens.add(await createSession(newSession, db.knex));
     }
     expect(tokens.size).toBe(100);
   });
 
   it("stores the identity and a future expiry", async () => {
-    const db = fakeDatabase().build();
+    const db = activeAccountDatabase();
     const before = Date.now();
     await createSession(newSession, db.knex);
     const inserted = db.insert.mock.calls[0][0] as {
@@ -71,7 +90,7 @@ describe("createSession", () => {
   });
 
   it("accepts a null id_token", async () => {
-    const db = fakeDatabase().build();
+    const db = activeAccountDatabase();
     await createSession({ userId: 1 as UserId, email: "a@b.fr", name: "", idToken: null }, db.knex);
     const inserted = db.insert.mock.calls[0][0] as { id_token: string | null };
     expect(inserted.id_token).toBeNull();

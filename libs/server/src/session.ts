@@ -36,6 +36,7 @@ type SessionRow = {
 };
 
 export type Session = SessionUser & { idToken: string | null };
+type NewSession = { userId: UserId; email: string; name: string; idToken: string | null };
 
 /**
  * Both apps must use the same parent domain to share sessions across subdomains.
@@ -54,24 +55,37 @@ function expiryFromNow(): Date {
 }
 
 export async function createSession(
-  {
-    userId,
-    email,
-    name,
-    idToken,
-  }: { userId: UserId; email: string; name: string; idToken: string | null },
+  session: NewSession,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<string> {
-  const token = randomBytes(32).toString("base64url");
-  await databaseConnection("session").insert({
-    id: hashToken(token),
-    user_id: userId,
-    email,
-    name,
-    id_token: idToken,
-    date_expired: expiryFromNow(),
-  });
+  const token = await createSessionIfActive(session, databaseConnection);
+  if (!token) throw new Error("Cannot create a session without an active account");
   return token;
+}
+
+export async function createSessionIfActive(
+  { userId, email, name, idToken }: NewSession,
+  databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
+): Promise<string | null> {
+  return databaseConnection.transaction(async (trx) => {
+    // Disabling an account updates this row before deleting its sessions.
+    const account = await trx("auth_user")
+      .where({ id: userId, active: true })
+      .forShare()
+      .first("id");
+    if (!account) return null;
+
+    const token = randomBytes(32).toString("base64url");
+    await trx("session").insert({
+      id: hashToken(token),
+      user_id: userId,
+      email,
+      name,
+      id_token: idToken,
+      date_expired: expiryFromNow(),
+    });
+    return token;
+  });
 }
 
 export async function readSession(

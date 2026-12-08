@@ -79,6 +79,7 @@ class FakeDatabaseBuilder {
       thenable.first = () => Promise.resolve(rows[0]);
       thenable.where = where;
       thenable.andWhere = andWhere;
+      thenable.forShare = forShare;
       thenable.update = update;
       thenable.delete = deleteQuery;
       thenable.del = deleteQuery;
@@ -90,6 +91,7 @@ class FakeDatabaseBuilder {
     // `.andWhere(...)` chains exactly like `.where(...)`; tracked separately so
     // tests can assert the extra predicate (e.g. the `date_expired` guard).
     const andWhere = vi.fn((..._args: unknown[]) => buildWhereResult());
+    const forShare = vi.fn(() => buildWhereResult());
 
     // Tracks every whereIn call regardless of the chain (select vs delete).
     const whereIn = vi.fn();
@@ -147,9 +149,15 @@ class FakeDatabaseBuilder {
     // Attached via a cast so `table`'s call-signature typing stays intact.
     const fnNow = vi.fn(() => "now()");
     (table as unknown as { fn: { now: typeof fnNow } }).fn = { now: fnNow };
+    const knex = table as unknown as Knex;
+    const trx = knex as Knex.Transaction;
+    const transaction = vi.fn((callback: (connection: Knex.Transaction) => Promise<unknown>) =>
+      callback(trx),
+    );
+    Object.assign(knex, { transaction });
 
     return {
-      knex: table as unknown as Knex,
+      knex,
       table,
       insert,
       where,
@@ -159,6 +167,8 @@ class FakeDatabaseBuilder {
       select,
       delete: deleteQuery,
       fnNow,
+      forShare,
+      transaction,
     };
   }
 }

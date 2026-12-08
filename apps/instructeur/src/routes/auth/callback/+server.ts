@@ -1,7 +1,7 @@
 import { canReadDossiers } from "#lib/server/dossierEntry.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { connectUser, getSessionUser } from "@pitchou/server/users.ts";
-import { createSession } from "@pitchou/server/session.ts";
+import { createSessionIfActive } from "@pitchou/server/session.ts";
 import { sanitizeInternalPath } from "@pitchou/server/redirect.ts";
 
 import { exchangeCodeAndFetchUser } from "#lib/server/proconnect.ts";
@@ -31,12 +31,13 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   // Record every successful login, including accounts awaiting administrator approval.
   const account = await connectUser(user);
   if (!account.active) redirect(303, "/auth/acces-refuse?reason=disabled");
-  const token = await createSession({
+  const token = await createSessionIfActive({
     userId: account.id,
     email: user.email,
     name: user.name,
     idToken: user.idToken,
   });
+  if (!token) redirect(303, "/auth/acces-refuse?reason=disabled");
   setSessionCookie(cookies, token);
 
   const redirectTo = sanitizeInternalPath(tx.redirectTo);
