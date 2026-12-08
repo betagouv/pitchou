@@ -1,6 +1,7 @@
 import { canReadDossiers } from "#lib/server/dossierEntry.ts";
 import { handleExternalApi, isExternalApiPath } from "#lib/server/externalApi.ts";
 import { withSentryResponseStatus } from "@pitchou/common/sentryResponse.ts";
+import { withPrivateCacheControl } from "@pitchou/server/privateResponse.ts";
 import { hasExpectedOrigin } from "@pitchou/server/requestOrigin.ts";
 import { readSession } from "@pitchou/server/session.ts";
 import { readSessionToken, setSessionCookie } from "#lib/server/session.ts";
@@ -80,8 +81,22 @@ const authenticate: Handle = async ({ event, resolve }) => {
   }
   return resolve(event);
 };
+
+const handlePrivateResponse: Handle = async (input) => {
+  const response = await authenticate(input);
+  const { locals, url } = input.event;
+  const path = url.pathname;
+  // Even a public route can refresh the session cookie of a signed-in visitor.
+  const isPrivate =
+    Boolean(locals.user) ||
+    !isPublicRoute(path) ||
+    path.startsWith("/auth/") ||
+    path === "/api/webhooks/brevo";
+  return isPrivate ? withPrivateCacheControl(response) : response;
+};
+
 const handleBrowser = withSentryResponseStatus(
-  sequence(Sentry.sentryHandle(), requestLogger, authenticate),
+  sequence(Sentry.sentryHandle(), requestLogger, handlePrivateResponse),
 );
 export const handle: Handle = (input) =>
   isExternalApiPath(input.event.url.pathname) || isExternalApiPath(input.event.route.id ?? "")
