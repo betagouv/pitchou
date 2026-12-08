@@ -79,8 +79,6 @@ export function sourceService(sample) {
     const demande = rows.demandes?.find((row) => row.demandesid === sample.identity.sourceId);
     const acteur = rows.acteurs?.find((row) => row.acteursid === demande?.acteursid);
     if (!acteur) return { reason: "missing_acteur" };
-    const type = rows.typesacteur?.find((row) => row.typesacteurid === acteur.typesacteurid);
-    if (type?.libtypesacteur === "Administrateur national") return { reason: "national_admin" };
     servicesid = acteur.servicesid;
   }
   if (!servicesid) return { reason: "missing_service" };

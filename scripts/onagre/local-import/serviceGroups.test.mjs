@@ -52,10 +52,14 @@ test("initial demandes use the project coordinator service", () => {
   });
 });
 
-test("national administrators and unmapped services stay without a group", () => {
+test("national administrators follow their service like any other creator", () => {
   assert.deepEqual(serviceGroupName(demande({ typesacteurid: "2" })), {
-    reason: "national_admin",
+    servicesid: "25",
+    groupName: "DREAL Occitanie",
   });
+});
+
+test("unmapped services and missing creators stay without a group", () => {
   assert.deepEqual(serviceGroupName(demande({ servicesid: "127" })), {
     reason: "unmapped_service",
     servicesid: "127",
