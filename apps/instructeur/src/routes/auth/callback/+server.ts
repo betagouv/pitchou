@@ -2,9 +2,10 @@ import { canReadDossiers } from "#lib/server/dossierEntry.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { connectUser, getSessionUser } from "@pitchou/server/users.ts";
 import { createSession } from "@pitchou/server/session.ts";
+import { sanitizeInternalPath } from "@pitchou/server/redirect.ts";
 
 import { exchangeCodeAndFetchUser } from "#lib/server/proconnect.ts";
-import { isSettingsPath, sanitizeInternalPath } from "#lib/server/redirect.ts";
+import { isSettingsPath } from "#lib/server/redirect.ts";
 import { readTransaction, clearTransaction, setSessionCookie } from "#lib/server/session.ts";
 
 import type { RequestHandler } from "./$types";

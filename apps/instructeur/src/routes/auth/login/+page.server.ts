@@ -1,7 +1,8 @@
 import { canReadDossiers } from "#lib/server/dossierEntry.ts";
 import { redirect } from "@sveltejs/kit";
+import { sanitizeInternalPath } from "@pitchou/server/redirect.ts";
 
-import { isSettingsPath, sanitizeInternalPath } from "#lib/server/redirect.ts";
+import { isSettingsPath } from "#lib/server/redirect.ts";
 
 import type { PageServerLoad } from "./$types";
 

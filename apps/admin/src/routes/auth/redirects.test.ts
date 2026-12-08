@@ -1,20 +1,36 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { deleteSession } from "@pitchou/server/session.ts";
-import { buildAuthorizationUrl, buildLogoutUrl } from "#lib/server/proconnect.ts";
-import { clearSessionCookie, readSessionToken, setTransaction } from "#lib/server/session.ts";
+import { createSession, deleteSession } from "@pitchou/server/session.ts";
+import { connectUser, getSessionUser } from "@pitchou/server/users.ts";
+import {
+  buildAuthorizationUrl,
+  buildLogoutUrl,
+  exchangeCodeAndFetchUser,
+} from "#lib/server/proconnect.ts";
+import {
+  clearSessionCookie,
+  readSessionToken,
+  readTransaction,
+  setTransaction,
+} from "#lib/server/session.ts";
+import { GET as callback } from "./callback/+server.ts";
 import { GET as login } from "./proconnect/+server.ts";
 import { POST as logout } from "./logout/+server.ts";
 
-vi.mock("@pitchou/server/session.ts", () => ({ deleteSession: vi.fn() }));
+vi.mock("@pitchou/server/session.ts", () => ({ createSession: vi.fn(), deleteSession: vi.fn() }));
+vi.mock("@pitchou/server/users.ts", () => ({ connectUser: vi.fn(), getSessionUser: vi.fn() }));
 vi.mock("#lib/server/proconnect.ts", () => ({
   randomToken: () => "random-token",
   buildAuthorizationUrl: vi.fn(),
   buildLogoutUrl: vi.fn(),
+  exchangeCodeAndFetchUser: vi.fn(),
 }));
 vi.mock("#lib/server/session.ts", () => ({
   clearSessionCookie: vi.fn(),
   readSessionToken: vi.fn(),
+  readTransaction: vi.fn(),
+  clearTransaction: vi.fn(),
+  setSessionCookie: vi.fn(),
   setTransaction: vi.fn(),
 }));
 
@@ -24,7 +40,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function request<Route extends "/auth/proconnect" | "/auth/logout">(path: Route, search = "") {
+function request<Route extends "/auth/proconnect" | "/auth/callback" | "/auth/logout">(
+  path: Route,
+  search = "",
+) {
   const url = new URL(path + search, "https://admin.example.fr");
   return {
     url,
@@ -47,6 +66,45 @@ test("login redirects to ProConnect using SvelteKit's real redirect helper", asy
     nonce: "random-token",
     redirectTo: "/dossiers",
   });
+});
+
+test("the callback falls back to the home page for an external return URL", async () => {
+  const identity = {
+    issuer: "https://proconnect.example.fr",
+    subject: "subject",
+    email: "agent@example.fr",
+    firstNames: "Camille",
+    lastName: "Martin",
+    name: "Camille Martin",
+    idToken: "signed-token",
+  };
+  const account = {
+    id: 7 as Awaited<ReturnType<typeof connectUser>>["id"],
+    email: identity.email,
+    first_names: identity.firstNames,
+    last_name: identity.lastName,
+    active: true,
+    first_login_at: null,
+    last_login_at: null,
+  };
+  vi.mocked(readTransaction).mockResolvedValue({
+    state: "state",
+    nonce: "nonce",
+    redirectTo: "https://example.test/dossiers",
+  });
+  vi.mocked(exchangeCodeAndFetchUser).mockResolvedValue(identity);
+  vi.mocked(connectUser).mockResolvedValue(account);
+  vi.mocked(getSessionUser).mockResolvedValue({
+    ...account,
+    name: identity.name,
+    permissions: ["admin:access"],
+    groupes: [],
+  });
+  vi.mocked(createSession).mockResolvedValue("session");
+
+  await expect(callback(request("/auth/callback", "?code=code&state=state"))).rejects.toMatchObject(
+    { status: 303, location: "/" },
+  );
 });
 
 test("logout clears the local session and redirects to ProConnect", async () => {
