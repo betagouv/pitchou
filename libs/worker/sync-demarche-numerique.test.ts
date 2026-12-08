@@ -85,6 +85,10 @@ test("a failure to save status still fails the command and closes connections", 
   mocks.record.mockRejectedValue(new Error("Status unavailable"));
   await run();
   expect(process.exitCode).toBe(1);
+  expect(vi.mocked(console.error).mock.calls).toEqual([
+    ["Échec de la synchronisation · Synchronisation des dossiers"],
+    ["Échec de la synchronisation · Enregistrement du résultat"],
+  ]);
   expect(mocks.close).toHaveBeenCalledOnce();
 });
 
@@ -106,17 +110,49 @@ test("a status failure after commit does not falsely report that data rolled bac
   expect(mocks.close).toHaveBeenCalledOnce();
 });
 
-test("saved synchronization errors retain the database cause without the SQL statement", async () => {
+test("only the stage reaches the console and result row when an error contains dossier data", async () => {
   mocks.synchronize.mockRejectedValue(
-    new Error(
-      `insert into "action_dossier" values ${"($1),".repeat(30_000)} - bind message has 53308 parameter formats but 0 parameters`,
-    ),
-  );
-  await run();
-  expect(mocks.record).toHaveBeenCalledWith(
-    expect.objectContaining({
-      success: false,
-      error: "bind message has 53308 parameter formats but 0 parameters",
+    new Error("insert into dossier values ('Nom privé') - dossier name: Nom privé", {
+      cause: new Error("https://example.invalid/signed?secret=synthetic"),
     }),
   );
+  await run();
+  const expected = "Échec de la synchronisation · Synchronisation des dossiers";
+  expect(mocks.record).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ success: false, error: expected }),
+  );
+  expect(console.error).toHaveBeenCalledExactlyOnceWith(expected);
+});
+
+test("database close failures keep raw errors out of the worker output", async () => {
+  mocks.close.mockRejectedValue(new Error("postgresql://private:secret@example.invalid/database"));
+  await run();
+  expect(process.exitCode).toBe(1);
+  expect(console.error).toHaveBeenCalledExactlyOnceWith(
+    "Échec de la synchronisation · Fermeture de la connexion à la base de données",
+  );
+});
+
+test("keeps the safe status from a failed Démarches Numériques request", async () => {
+  const { DemarcheNumeriqueRequestError } =
+    await import("@pitchou/server/demarche-numerique/queryGraphQL.ts");
+  const message = "Échec de la requête Démarches Numériques (HTTP 503).";
+  mocks.synchronize.mockRejectedValue(new DemarcheNumeriqueRequestError(message));
+  await run();
+  expect(console.error).toHaveBeenCalledExactlyOnceWith(message);
+  expect(mocks.record).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ success: false, error: message }),
+  );
+});
+
+test("an invalid schema reports a configuration failure without printing its input", async () => {
+  process.argv[3] = "unknown-test-schema";
+  await run();
+  expect(process.exitCode).toBe(1);
+  expect(console.error).toHaveBeenCalledExactlyOnceWith(
+    "Échec de la synchronisation · Configuration de la synchronisation",
+  );
+  expect(mocks.transaction).not.toHaveBeenCalled();
+  expect(mocks.record).not.toHaveBeenCalled();
+  expect(mocks.close).toHaveBeenCalledOnce();
 });

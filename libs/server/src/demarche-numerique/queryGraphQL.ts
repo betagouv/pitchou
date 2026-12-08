@@ -7,6 +7,9 @@ const ENDPOINT = "https://www.demarches-simplifiees.fr/api/v2/graphql";
 // milliseconds
 const TIMEOUT_DELAY = 40 * 1000;
 
+/** A request failure whose message contains only text set by this client. */
+export class DemarcheNumeriqueRequestError extends Error {}
+
 export default async function (
   token: string,
   query: string,
@@ -35,10 +38,11 @@ export default async function (
     } else if (error instanceof TimeoutError) {
       message = "Délai dépassé pendant la requête Démarches Numériques.";
     }
-    // oxlint-disable-next-line eslint/preserve-caught-error -- Ky errors can retain the authenticated request and response body.
-    throw new Error(message);
+    // Ky errors can retain the authenticated request and response body.
+    throw new DemarcheNumeriqueRequestError(message);
   }
 
-  if (response.errors) throw new Error("Démarches Numériques a renvoyé une erreur GraphQL.");
+  if (response.errors)
+    throw new DemarcheNumeriqueRequestError("Démarches Numériques a renvoyé une erreur GraphQL.");
   return response.data;
 }
