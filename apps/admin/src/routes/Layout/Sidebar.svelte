@@ -15,10 +15,9 @@
     onClose: () => void;
     email?: string;
     permissions: readonly Permission[];
-    onLogout: () => void;
   };
 
-  let { open, collapsed, onClose, email, permissions, onLogout }: Props = $props();
+  let { open, collapsed, onClose, email, permissions }: Props = $props();
   const visibleNav = $derived(
     NAV.filter((item) => !item.permission || permissions.includes(item.permission)),
   );
@@ -86,7 +85,7 @@
     </nav>
 
     <div class="border-t border-solid border-[color:var(--border-default-grey)] p-3">
-      <UserCard {email} {onLogout} collapsed={iconOnly} />
+      <UserCard {email} collapsed={iconOnly} />
     </div>
   </div>
 {/snippet}

@@ -21,7 +21,20 @@ for (const logoutApp of ["instructeur", "admin"]) {
 
     const logoutPage = logoutApp === "instructeur" ? page : adminPage;
     const origin = logoutApp === "instructeur" ? E2E_BASE_URL : E2E_ADMIN_BASE_URL;
-    await logoutPage.goto(`${origin}/auth/logout`);
+    expect((await context.request.get(`${origin}/auth/logout`)).status()).toBe(405);
+    expect((await context.request.get(`${E2E_BASE_URL}/api/session`)).status()).toBe(200);
+
+    const logoutRequest = logoutPage.waitForRequest(`${origin}/auth/logout`);
+    if (logoutApp === "instructeur") {
+      await page.getByRole("button", { name: "Mon espace" }).click();
+      await page.getByRole("button", { name: "Se déconnecter" }).click();
+    } else {
+      await adminPage.locator("#admin-sidebar").getByRole("button", { name: user.email }).click();
+      await adminPage.getByRole("button", { name: "Déconnexion" }).click();
+    }
+    const submitted = await logoutRequest;
+    expect(submitted.method()).toBe("POST");
+    expect(await submitted.headerValue("origin")).toBe(origin);
     await expect(
       logoutPage.getByRole("link", { name: "S'identifier avec ProConnect" }),
     ).toBeVisible();

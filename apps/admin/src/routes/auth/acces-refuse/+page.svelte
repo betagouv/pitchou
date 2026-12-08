@@ -11,10 +11,12 @@
     </p>
   </div>
 
-  <a
-    class="fr-btn fr-btn--secondary fr-icon-logout-box-r-line fr-btn--icon-left"
-    href="/auth/logout"
-  >
-    Se déconnecter de ProConnect
-  </a>
+  <form method="post" action="/auth/logout">
+    <button
+      type="submit"
+      class="fr-btn fr-btn--secondary fr-icon-logout-box-r-line fr-btn--icon-left"
+    >
+      Se déconnecter de ProConnect
+    </button>
+  </form>
 </section>

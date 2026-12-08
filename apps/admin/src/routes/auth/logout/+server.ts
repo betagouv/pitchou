@@ -1,5 +1,6 @@
-import { redirect } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 
+import { hasExpectedOrigin } from "@pitchou/server/requestOrigin.ts";
 import { deleteSession } from "@pitchou/server/session.ts";
 
 import { randomToken, buildLogoutUrl } from "#lib/server/proconnect.ts";
@@ -7,7 +8,10 @@ import { readSessionToken, clearSessionCookie } from "#lib/server/session.ts";
 
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = async ({ cookies }) => {
+export const POST: RequestHandler = async ({ request, url, cookies }) => {
+  if (!hasExpectedOrigin(request, url, __PITCHOU_ORIGIN__))
+    error(403, "Origine de la requête refusée");
+
   const token = readSessionToken(cookies);
   const idToken = token ? await deleteSession(token) : null;
   clearSessionCookie(cookies);
@@ -18,10 +22,10 @@ export const GET: RequestHandler = async ({ cookies }) => {
   if (idToken) {
     try {
       logoutUrl = await buildLogoutUrl(idToken, randomToken());
-    } catch (err) {
-      console.error("ProConnect logout URL build failed", err);
+    } catch {
+      console.error("ProConnect logout URL build failed");
     }
   }
 
-  redirect(302, logoutUrl, { external: true });
+  redirect(303, logoutUrl, { external: true });
 };

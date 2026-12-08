@@ -67,7 +67,12 @@ export function loadSynchronizationResults() {
   );
 }
 
-export async function logout() {
+export function clearSessionOnLogoutNavigation() {
+  // The account form must stay mounted until the browser has submitted it.
+  window.addEventListener("pagehide", clearLocalSession, { once: true });
+}
+
+function clearLocalSession() {
   store.capabilities = {};
   store.identité = undefined;
 
@@ -78,16 +83,7 @@ export async function logout() {
   store.notificationByDossier = new SvelteMap();
   store.recentSearches = undefined;
 
-  await removeStorage(PITCHOU_SECRET_STORAGE_KEY);
-  window.location.href = "/auth/logout";
-}
-
-export async function logoutAndRedirectToHome(erreur?: { message: string }) {
-  if (erreur) {
-    store.errors.add(erreur);
-  }
-
-  return logout();
+  void removeStorage(PITCHOU_SECRET_STORAGE_KEY).catch(() => undefined);
 }
 
 let authorizationVersion: string | undefined;

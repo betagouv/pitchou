@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clearSessionOnLogoutNavigation } from "#lib/shared/main.ts";
   import type { PageData } from "./$types";
   let { data }: { data: PageData } = $props();
 </script>
@@ -31,10 +32,18 @@
     <a class="fr-btn fr-icon-mail-line fr-btn--icon-left" href="mailto:support@pitchou.beta.gouv.fr"
       >Contacter le support</a
     >
-    {#if data.signedIn}<a
-        class="fr-btn fr-btn--secondary fr-icon-logout-box-r-line fr-btn--icon-left"
-        href="/auth/logout">Se déconnecter</a
-      >{:else}<a class="fr-btn fr-btn--secondary" href="/auth/login">Retour à la connexion</a>{/if}
+    {#if data.signedIn}
+      <form method="post" action="/auth/logout" onsubmit={clearSessionOnLogoutNavigation}>
+        <button
+          type="submit"
+          class="fr-btn fr-btn--secondary fr-icon-logout-box-r-line fr-btn--icon-left"
+        >
+          Se déconnecter
+        </button>
+      </form>
+    {:else}
+      <a class="fr-btn fr-btn--secondary" href="/auth/login">Retour à la connexion</a>
+    {/if}
   </div>
 </section>
 

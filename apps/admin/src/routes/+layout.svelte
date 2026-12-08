@@ -29,10 +29,6 @@
   afterNavigate(() => {
     sidebarOpen = false;
   });
-
-  function logout() {
-    window.location.href = "/auth/logout";
-  }
 </script>
 
 <svelte:head>
@@ -51,7 +47,6 @@
         onClose={() => (sidebarOpen = false)}
         email={data.user?.email}
         permissions={data.user?.permissions ?? []}
-        onLogout={logout}
       />
 
       <!-- Contain absolute elements such as hidden table captions inside this scroll area. -->
@@ -92,9 +87,9 @@
 {/if}
 
 {#snippet tools()}
-  <AccountMenu email={data.user?.email} onLogout={logout} />
+  <AccountMenu email={data.user?.email} />
 {/snippet}
 
 {#snippet menuLinks()}
-  <AccountMenu align="start" email={data.user?.email} onLogout={logout} />
+  <AccountMenu align="start" email={data.user?.email} />
 {/snippet}
