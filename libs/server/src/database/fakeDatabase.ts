@@ -80,6 +80,8 @@ class FakeDatabaseBuilder {
       thenable.where = where;
       thenable.andWhere = andWhere;
       thenable.forShare = forShare;
+      thenable.forUpdate = forUpdate;
+      thenable.skipLocked = skipLocked;
       thenable.update = update;
       thenable.delete = deleteQuery;
       thenable.del = deleteQuery;
@@ -92,6 +94,8 @@ class FakeDatabaseBuilder {
     // tests can assert the extra predicate (e.g. the `date_expired` guard).
     const andWhere = vi.fn((..._args: unknown[]) => buildWhereResult());
     const forShare = vi.fn(() => buildWhereResult());
+    const forUpdate = vi.fn(() => buildWhereResult());
+    const skipLocked = vi.fn(() => buildWhereResult());
 
     // Tracks every whereIn call regardless of the chain (select vs delete).
     const whereIn = vi.fn();
@@ -154,7 +158,8 @@ class FakeDatabaseBuilder {
     const transaction = vi.fn((callback: (connection: Knex.Transaction) => Promise<unknown>) =>
       callback(trx),
     );
-    Object.assign(knex, { transaction });
+    const raw = vi.fn((sql: string) => sql);
+    Object.assign(knex, { raw, transaction });
 
     return {
       knex,
@@ -168,6 +173,7 @@ class FakeDatabaseBuilder {
       delete: deleteQuery,
       fnNow,
       forShare,
+      skipLocked,
       transaction,
     };
   }
