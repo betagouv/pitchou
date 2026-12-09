@@ -1,7 +1,7 @@
 export async function identity(client, key, sourceKey) {
   return (
     await client.query(
-      "SELECT * FROM onagre_local_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
+      "SELECT * FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
       [key, sourceKey],
     )
   ).rows[0];

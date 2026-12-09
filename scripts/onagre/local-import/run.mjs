@@ -11,7 +11,6 @@ import { lockDossierAccess } from "../../../libs/server/src/dossierRouting.ts";
 import { assertNoUnreviewedDuplicates } from "./reconciliation.mjs";
 import { readReconciledLinks } from "./linked.mjs";
 import { prepareReviewedLocation } from "./locations.mjs";
-import { writeConsultations } from "./consultations.mjs";
 import { writeAttachments } from "./attachments.mjs";
 import { enrichLinkedDemande } from "./enrich.mjs";
 import { derivedDepotDate } from "./depot.mjs";
@@ -151,11 +150,10 @@ async function importDemandes(client, samples, reviewer, options, projectName, e
     }
     for (const sourceId of attachments.ids.keys())
       targets.set(`onagre-national:piecesjointes:${sourceId}:attachment`, true);
-    await writeConsultations(client, sample, Number(dossier.targetId), targets, attachments.ids);
     if (reviewer) await grantLocalReview(client, key, Number(dossier.targetId), reviewer.id);
     const stale = (
       await client.query(
-        "SELECT source_key FROM onagre_local_import.identity WHERE dossier_key=$1 AND table_name NOT IN ('dossier_user_access','dossier_demande','dossier_group_override')",
+        "SELECT source_key FROM onagre_import.identity WHERE dossier_key=$1 AND table_name NOT IN ('dossier_user_access','dossier_demande','dossier_group_override')",
         [key],
       )
     ).rows
@@ -250,7 +248,7 @@ async function prepareDossier(client, sample, projectName, excluded) {
   }
   const owned = (
     await client.query(
-      "SELECT target_id, last_fields FROM onagre_local_import.identity WHERE dossier_key=$1 AND source_key=$1",
+      "SELECT target_id, last_fields FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$1",
       [key],
     )
   ).rows[0];
@@ -258,7 +256,7 @@ async function prepareDossier(client, sample, projectName, excluded) {
     ? (
         await client.query(
           `SELECT d.id, EXISTS (
-          SELECT 1 FROM onagre_local_import.identity i
+          SELECT 1 FROM onagre_import.identity i
           WHERE i.table_name='dossier' AND i.target_id=d.id::text
             AND i.source_key=i.dossier_key AND i.dossier_key LIKE 'onagre-national:demandes:%'
         ) AS imported_onagre FROM dossier d WHERE d.onagre_demande_identifier=$1`,

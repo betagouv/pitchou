@@ -31,7 +31,7 @@ export async function writeRecord(client, dossierKey, sourceKey, table, values, 
   if (!writableTables.has(table)) throw new Error(`Unsupported import table: ${table}`);
   const identity = (
     await client.query(
-      "SELECT * FROM onagre_local_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
+      "SELECT * FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
       [dossierKey, sourceKey],
     )
   ).rows[0];
@@ -71,12 +71,12 @@ export async function writeRecord(client, dossierKey, sourceKey, table, values, 
       status = "updated";
     }
     await client.query(
-      "UPDATE onagre_local_import.identity SET last_fields=$3 WHERE dossier_key=$1 AND source_key=$2",
+      "UPDATE onagre_import.identity SET last_fields=$3 WHERE dossier_key=$1 AND source_key=$2",
       [dossierKey, sourceKey, JSON.stringify(values)],
     );
   } else {
     targetId = await insert(client, table, { ...values, ...parent });
-    await client.query("INSERT INTO onagre_local_import.identity VALUES ($1,$2,$3,$4,$5)", [
+    await client.query("INSERT INTO onagre_import.identity VALUES ($1,$2,$3,$4,$5)", [
       dossierKey,
       sourceKey,
       table,

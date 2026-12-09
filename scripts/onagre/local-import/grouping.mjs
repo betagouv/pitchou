@@ -19,7 +19,7 @@ export async function writeMembership(client, demande, dossierId, projectId) {
   const values = { projet: projectId, label: demande.label };
   const owned = (
     await client.query(
-      "SELECT * FROM onagre_local_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
+      "SELECT * FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
       [key, sourceKey],
     )
   ).rows[0];
@@ -48,7 +48,7 @@ export async function writeMembership(client, demande, dossierId, projectId) {
       status = "updated";
     }
     await client.query(
-      "UPDATE onagre_local_import.identity SET last_fields=$3 WHERE dossier_key=$1 AND source_key=$2",
+      "UPDATE onagre_import.identity SET last_fields=$3 WHERE dossier_key=$1 AND source_key=$2",
       [key, sourceKey, JSON.stringify(values)],
     );
   } else {
@@ -59,7 +59,7 @@ export async function writeMembership(client, demande, dossierId, projectId) {
       demande.label,
     ]);
     await client.query(
-      "INSERT INTO onagre_local_import.identity VALUES ($1,$2,'dossier_demande',$3,$4)",
+      "INSERT INTO onagre_import.identity VALUES ($1,$2,'dossier_demande',$3,$4)",
       [key, sourceKey, String(dossierId), JSON.stringify(values)],
     );
     status = "created";

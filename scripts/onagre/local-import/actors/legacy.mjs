@@ -54,7 +54,7 @@ export async function removeLegacyContacts(client, sample, dossierId) {
     await client.query("DELETE FROM dossier_acteur WHERE id=$1", [actor.target_id]);
     await client.query("DELETE FROM personne_physique WHERE id=$1", [person.target_id]);
     await client.query(
-      "DELETE FROM onagre_local_import.identity WHERE dossier_key=$1 AND source_key = ANY($2)",
+      "DELETE FROM onagre_import.identity WHERE dossier_key=$1 AND source_key = ANY($2)",
       [key, [personKey, actorKey]],
     );
     for (const [sourceKey, table, targetId] of [

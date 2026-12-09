@@ -11,15 +11,15 @@ export async function loadImportedDuplicateDemandes(db: Knex, keys: string[]) {
   const imported = new Map<string, ImportedDemande>();
   if (
     keys.length === 0 ||
-    !(await db.schema.withSchema("onagre_local_import").hasTable("reconciled_demande"))
+    !(await db.schema.withSchema("onagre_import").hasTable("reconciled_demande"))
   )
     return imported;
   const { rows } = await db.raw<{ rows: ImportedDemande[] }>(
     `SELECT DISTINCT i.source_key, r.project_key, r.source_hash, d.id AS dossier_id
-      FROM onagre_local_import.identity i
+      FROM onagre_import.identity i
       JOIN dossier d ON d.id::text = i.target_id
       JOIN dossier_demande member ON member.dossier = d.id
-      JOIN onagre_local_import.reconciled_demande r ON r.project_id = member.projet
+      JOIN onagre_import.reconciled_demande r ON r.project_id = member.projet
       WHERE i.table_name = 'dossier' AND d.source = 'onagre'
         AND i.source_key = i.dossier_key AND i.source_key = ANY(?::text[])`,
     [keys],

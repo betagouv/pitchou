@@ -56,7 +56,7 @@ export async function linkExistingDemandes(client, entries, reviewerEmail) {
     );
     if (
       (
-        await client.query("SELECT 1 FROM onagre_local_import.identity WHERE source_key=$1", [
+        await client.query("SELECT 1 FROM onagre_import.identity WHERE source_key=$1", [
           group.project.identity.key,
         ])
       ).rows.length > 0

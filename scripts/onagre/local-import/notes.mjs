@@ -78,7 +78,7 @@ export async function moveImportedComment(client, dossierKey, record) {
   if (target.table !== "onagre_dossier_note") return false;
   const identity = (
     await client.query(
-      "SELECT * FROM onagre_local_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
+      "SELECT * FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
       [dossierKey, record.sourceKey],
     )
   ).rows[0];
@@ -104,7 +104,7 @@ export async function moveImportedComment(client, dossierKey, record) {
   ).rows[0];
   await client.query("DELETE FROM commentaire WHERE id=$1", [comment.id]);
   await client.query(
-    `UPDATE onagre_local_import.identity SET table_name='onagre_dossier_note', target_id=$3, last_fields=$4
+    `UPDATE onagre_import.identity SET table_name='onagre_dossier_note', target_id=$3, last_fields=$4
      WHERE dossier_key=$1 AND source_key=$2`,
     [dossierKey, record.sourceKey, note.id, JSON.stringify(values)],
   );

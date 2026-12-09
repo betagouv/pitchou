@@ -30,12 +30,12 @@ export function reconciliationSource(project) {
 
 export async function reconciliationTargets(client) {
   const identityExists = (
-    await client.query("SELECT to_regclass('onagre_local_import.identity') IS NOT NULL AS exists")
+    await client.query("SELECT to_regclass('onagre_import.identity') IS NOT NULL AS exists")
   ).rows[0].exists;
   // Only this importer's stable identities establish ownership, never dossier.source alone.
   const excludeOwned = identityExists
     ? `WHERE NOT EXISTS (
-        SELECT 1 FROM onagre_local_import.identity i
+        SELECT 1 FROM onagre_import.identity i
         WHERE i.table_name='dossier' AND i.target_id=d.id::text AND i.source_key=i.dossier_key
       )`
     : "";

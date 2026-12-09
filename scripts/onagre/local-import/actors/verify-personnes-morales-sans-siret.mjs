@@ -162,7 +162,7 @@ async function verifyLocalChanges({
   await verifyIgnoredProvenance(client, run, sample, first);
   await rejected(sample, /ownership changed/u, () =>
     client.query(
-      "DELETE FROM onagre_local_import.identity WHERE dossier_key=$1 AND table_name='personne_morale_sans_siret'",
+      "DELETE FROM onagre_import.identity WHERE dossier_key=$1 AND table_name='personne_morale_sans_siret'",
       [sample.identity.key],
     ),
   );

@@ -35,7 +35,7 @@ export async function writeAttachments(client, sample, dossierId, options) {
   const recorded = new Map(
     (
       await client
-        .trx("onagre_local_import.identity")
+        .trx("onagre_import.identity")
         .where({ dossier_key: key, table_name: "other_attachment" })
     ).map((entry) => [entry.source_key, entry]),
   );

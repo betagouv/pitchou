@@ -36,7 +36,7 @@ export function batches({
             ),
         ))
           await client.query(
-            "INSERT INTO onagre_local_import.staging_progress(bundle_sha256,project_key) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+            "INSERT INTO onagre_import.staging_progress(bundle_sha256,project_key) VALUES ($1,$2) ON CONFLICT DO NOTHING",
             [progressSha256, entry.project.identity.key],
           );
         await client.finish(true);

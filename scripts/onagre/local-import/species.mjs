@@ -68,7 +68,7 @@ export async function writeSpecies(client, sample, dossierId) {
   );
   const existing = (
     await client.query(
-      "SELECT source_key FROM onagre_local_import.identity WHERE dossier_key=$1 AND table_name='impact_espece'",
+      "SELECT source_key FROM onagre_import.identity WHERE dossier_key=$1 AND table_name='impact_espece'",
       [sample.identity.key],
     )
   ).rows;
@@ -78,7 +78,7 @@ export async function writeSpecies(client, sample, dossierId) {
   if (impacts.length === 0) return [];
   const unowned = (
     await client.query(
-      "SELECT i.id FROM impact_espece i WHERE dossier=$1 AND NOT EXISTS (SELECT 1 FROM onagre_local_import.identity l WHERE l.table_name='impact_espece' AND l.target_id=i.id::text AND l.dossier_key=$2)",
+      "SELECT i.id FROM impact_espece i WHERE dossier=$1 AND NOT EXISTS (SELECT 1 FROM onagre_import.identity l WHERE l.table_name='impact_espece' AND l.target_id=i.id::text AND l.dossier_key=$2)",
       [dossierId, sample.identity.key],
     )
   ).rows;

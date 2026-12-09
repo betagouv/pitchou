@@ -54,21 +54,6 @@ export type FrontEndAvisExpert = Omit<AvisExpert, "avis_fichier" | "saisine_fich
   saisine_fichier_description?: FrontEndFichier;
 };
 
-export type OnagreConsultation = {
-  key: string;
-  avisExpertId: FrontEndAvisExpert["id"] | null;
-  kind: "saisine" | "regulatory" | "optional";
-  organisation: string | null;
-  saisineDate: string | null;
-  responseDate: string | null;
-  outcome: string | null;
-  comment: string | null;
-  relatedResponseDate?: string;
-  relatedSaisineDate?: string;
-  relatedKey?: string;
-  files: { name: string; fileId?: File["id"] }[];
-};
-
 export type FrontEndOtherAttachment = {
   id: string;
   dossier: Dossier["id"];
@@ -136,7 +121,6 @@ export type DossierFull = Omit<
     evenementsPhase: (Omit<EvenementPhaseDossier, "recorded_at"> & { recorded_at?: Date })[];
     decisionsAdministratives: FrontEndDecisionAdministrative[] | undefined;
     avisExpert: FrontEndAvisExpert[];
-    onagreConsultations?: OnagreConsultation[];
     /** Name of the Onagre actor who created the demande; never sent to restricted viewers. */
     onagreDemandeCreator?: string | null;
     piecesJointesPetitionnaires: (Pick<

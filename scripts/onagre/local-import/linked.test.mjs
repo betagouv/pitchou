@@ -117,7 +117,7 @@ test(
       }
       const ledger = (
         await c.query(
-          "SELECT project_key, source_key FROM onagre_local_import.reconciled_demande WHERE dossier_id=$1",
+          "SELECT project_key, source_key FROM onagre_import.reconciled_demande WHERE dossier_id=$1",
           [target.id],
         )
       ).rows;
@@ -555,7 +555,7 @@ test(
       // Simulate a separately reviewed full source snapshot that includes a held sibling.
       const multi = project(["990001", "990002"]);
       await c.query(
-        "UPDATE onagre_local_import.reconciled_demande SET source_hash=$1 WHERE source_key=$2",
+        "UPDATE onagre_import.reconciled_demande SET source_hash=$1 WHERE source_key=$2",
         [reconciliationHash(multi), decision.demandeKey],
       );
       const partial = await importSamples(c, [multi], email);
@@ -625,7 +625,7 @@ test(
       assert.equal(
         (
           await c.query(
-            "SELECT count(*)::integer AS n FROM onagre_local_import.reconciled_demande WHERE project_key=$1",
+            "SELECT count(*)::integer AS n FROM onagre_import.reconciled_demande WHERE project_key=$1",
             [p.identity.key],
           )
         ).rows[0].n,
@@ -805,7 +805,7 @@ test(
       assert.deepEqual(await current(), original);
       const ledger = (
         await c.query(
-          "SELECT decision,original_identity FROM onagre_local_import.reconciled_demande WHERE dossier_id=$1",
+          "SELECT decision,original_identity FROM onagre_import.reconciled_demande WHERE dossier_id=$1",
           [target.id],
         )
       ).rows[0];

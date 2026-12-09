@@ -12,7 +12,6 @@ import { withProjetMembership } from "./projet.ts";
 import {
   getAvisExpertDossier,
   getDecisionsDossier,
-  getOnagreConsultations,
   getOnagreDemandeCreator,
   getPiecesJointes,
 } from "./fullQueries.ts";
@@ -39,7 +38,6 @@ export async function getDossierFull(
     const dossier = await loadDossier(dossierId, transaction);
     const events = await getEvenementsPhaseDossier(dossierId, transaction);
     const avis = await getAvisExpertDossier(dossierId, transaction);
-    dossier.onagreConsultations = await getOnagreConsultations(dossierId, transaction);
     dossier.onagreDemandeCreator = await getOnagreDemandeCreator(dossierId, transaction);
     const pieces = await getPiecesJointes(dossierId, transaction);
     const decisions = await getDecisionsDossier(dossierId, transaction);

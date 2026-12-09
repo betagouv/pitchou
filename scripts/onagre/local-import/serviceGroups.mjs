@@ -130,7 +130,7 @@ async function projectAlreadyAssigned(client, dossierId) {
   return (
     (
       await client.query(
-        `SELECT 1 FROM onagre_local_import.identity
+        `SELECT 1 FROM onagre_import.identity
          WHERE table_name='dossier_group_override'
            AND split_part(target_id, ':', 1)::integer = ANY($1::integer[]) LIMIT 1`,
         [shared],
@@ -177,7 +177,7 @@ export async function assignServiceGroups(client, entries) {
       continue;
     }
     await client.query(
-      "INSERT INTO onagre_local_import.identity VALUES ($1,$2,'dossier_group_override',$3,$4)",
+      "INSERT INTO onagre_import.identity VALUES ($1,$2,'dossier_group_override',$3,$4)",
       [key, sourceKey, `${dossierId}:${values.groupe_instructeurs}`, JSON.stringify(values)],
     );
     // Recalculate now so project siblings sharing this group are no longer groupless.

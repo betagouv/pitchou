@@ -2,7 +2,7 @@
 
 Ce script copie une préparation Onagre vers une copie de production dédiée à la répétition de l'import. Il ne crée aucun dossier Pitchou.
 
-Les deux bases doivent avoir les mêmes migrations de préparation, jusqu'à `20261026120000_onagre-review-status.ts`. Limite connue : les migrations Onagre suivantes créent des tables absentes de la liste autorisée (`onagre_duplicate_*`, `onagre_comment_*`, `onagre_consultation`, `onagre_dossier_note`). Sur une base entièrement migrée, le transfert est donc refusé. Il faut compléter `transfer/catalog.ts` avant toute nouvelle répétition.
+Les deux bases doivent avoir les mêmes migrations de préparation, jusqu'à `20261026120000_onagre-review-status.ts`. Limite connue : les migrations Onagre suivantes créent des tables absentes de la liste autorisée (`onagre_duplicate_*`, `onagre_comment_*`, `onagre_dossier_note`). Sur une base entièrement migrée, le transfert est donc refusé. Il faut compléter `transfer/catalog.ts` avant toute nouvelle répétition.
 
 ## Exécution locale
 

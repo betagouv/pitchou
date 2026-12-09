@@ -137,7 +137,7 @@ export async function writePorteur(client, sample, dossierId, proposal = sample.
     result.status = owned ? "updated" : "created";
   }
   await client.query(
-    `INSERT INTO onagre_local_import.identity (dossier_key,source_key,table_name,target_id,last_fields)
+    `INSERT INTO onagre_import.identity (dossier_key,source_key,table_name,target_id,last_fields)
     VALUES ($1,$2,'dossier_porteur',$3,$4) ON CONFLICT (dossier_key,source_key) DO UPDATE SET last_fields=EXCLUDED.last_fields`,
     [
       key,

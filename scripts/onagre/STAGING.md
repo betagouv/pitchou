@@ -62,7 +62,7 @@ retains failures. Existing data is never deleted. Missing species reference rows
 are inserted without replacing staging choices. Same-SIRET metadata is normalised
 to the first prepared occurrence, as in the full local importer.
 
-Progress is recorded transactionally in `onagre_local_import.staging_progress`.
+Progress is recorded transactionally in `onagre_import.staging_progress`.
 Rerunning the exact bundle resumes committed projects; the underlying importer
 preserves human edits and rejects unowned conflicts. Reports are retained under
 `onagre-import/<bundle-sha256>/` in the private staging bucket. Onagre attachments

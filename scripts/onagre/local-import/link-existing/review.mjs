@@ -94,7 +94,7 @@ export async function reviewedTarget(client, project, demande, decision) {
   if (
     (
       await client.query(
-        "SELECT 1 FROM onagre_local_import.identity WHERE table_name='dossier' AND target_id=$1",
+        "SELECT 1 FROM onagre_import.identity WHERE table_name='dossier' AND target_id=$1",
         [String(decision.dossierId)],
       )
     ).rows.length > 0

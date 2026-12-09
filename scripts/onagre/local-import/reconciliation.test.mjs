@@ -149,7 +149,7 @@ test(
       await client.query("UPDATE dossier SET source='onagre' WHERE id=$1", [id]);
       await assert.rejects(assertNoUnreviewedDuplicates(client, [fixture]), /reconciliation/u);
       await client.query(
-        "INSERT INTO onagre_local_import.identity(dossier_key,source_key,table_name,target_id,last_fields) VALUES ('test','test','dossier',$1,'{}')",
+        "INSERT INTO onagre_import.identity(dossier_key,source_key,table_name,target_id,last_fields) VALUES ('test','test','dossier',$1,'{}')",
         [String(id)],
       );
       await assertNoUnreviewedDuplicates(client, [fixture]);

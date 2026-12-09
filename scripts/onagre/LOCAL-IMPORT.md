@@ -165,7 +165,7 @@ Only `--apply` uploads Onagre attachment bytes, exclusively to local storage on 
 
 Species imports reject edited or unowned impacts and removed impact identities until explicitly reconciled. This is stricter than ordinary fields, whose unchanged proposals preserve local edits.
 
-A private `onagre_local_import.identity` table records project, demande, membership, local review grant and child identities, target IDs and previous imported values in the same transaction as the business records. Demande and child keys remain unchanged from version 1, so grouping existing owned imports does not require recreating them. Existing unowned group memberships are rejected.
+A private `onagre_import.identity` table records project, demande, membership, local review grant and child identities, target IDs and previous imported values in the same transaction as the business records. Demande and child keys remain unchanged from version 1, so grouping existing owned imports does not require recreating them. Existing unowned group memberships are rejected.
 
 - An unchanged proposal reuses the existing dossier and child IDs.
 - A changed proposal updates fields that have not been edited locally.

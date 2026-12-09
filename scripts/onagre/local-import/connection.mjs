@@ -87,13 +87,20 @@ export async function initialize(client, environment = "development") {
   await client.query("SELECT set_config('pitchou.environment', $1, true)", [environment]);
   await client.query("SELECT pg_advisory_xact_lock(2105102026)");
   await client.query("SELECT pg_advisory_xact_lock(27102026)");
-  await client.query("CREATE SCHEMA IF NOT EXISTS onagre_local_import");
-  await client.query(`CREATE TABLE IF NOT EXISTS onagre_local_import.identity (
+  await client.query(`DO $$ BEGIN
+    IF to_regnamespace('onagre_local_import') IS NOT NULL
+       AND to_regnamespace('onagre_import') IS NULL THEN
+      ALTER SCHEMA onagre_local_import RENAME TO onagre_import;
+    END IF;
+  END $$`);
+  await client.query("CREATE SCHEMA IF NOT EXISTS onagre_import");
+  await client.query(`COMMENT ON SCHEMA onagre_import IS 'Bookkeeping for the Onagre → Pitchou migration scripts (scripts/onagre). Tracks the identity of every imported record, reviewed links between Onagre demandes and existing dossiers, rejected look-alike candidates, and staging import progress. The application reads it to recognise dossiers imported from Onagre. Do not edit by hand.'`);
+  await client.query(`CREATE TABLE IF NOT EXISTS onagre_import.identity (
     dossier_key text NOT NULL, source_key text NOT NULL, table_name text NOT NULL,
     target_id text NOT NULL, last_fields jsonb NOT NULL,
     PRIMARY KEY (dossier_key, source_key), UNIQUE (table_name, target_id)
   )`);
-  await client.query(`CREATE TABLE IF NOT EXISTS onagre_local_import.reconciled_demande (
+  await client.query(`CREATE TABLE IF NOT EXISTS onagre_import.reconciled_demande (
     source_key text PRIMARY KEY, project_key text NOT NULL, source_hash text NOT NULL,
     dossier_id integer NOT NULL REFERENCES public.dossier(id),
     project_id uuid NOT NULL REFERENCES public.dossier_projet(id),
@@ -102,9 +109,9 @@ export async function initialize(client, environment = "development") {
     recorded_at timestamptz NOT NULL DEFAULT now()
   )`);
   // Several reviewed source demandes can describe one unchanged DN record.
-  await client.query(`ALTER TABLE onagre_local_import.reconciled_demande
+  await client.query(`ALTER TABLE onagre_import.reconciled_demande
     DROP CONSTRAINT IF EXISTS reconciled_demande_dossier_id_key`);
-  await client.query(`CREATE TABLE IF NOT EXISTS onagre_local_import.excluded_candidate (
+  await client.query(`CREATE TABLE IF NOT EXISTS onagre_import.excluded_candidate (
     project_key text NOT NULL, dossier_id integer NOT NULL REFERENCES public.dossier(id),
     source_hash text NOT NULL, target_hash text NOT NULL, evidence_hash text NOT NULL,
     decision jsonb NOT NULL, reviewed_by integer NOT NULL REFERENCES public.auth_user(id),

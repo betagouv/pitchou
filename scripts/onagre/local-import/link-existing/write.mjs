@@ -29,7 +29,7 @@ export async function writeReviewedGroup(client, group, reviewerId) {
       writtenTargets.add(decision.dossierId);
     }
     await client.query(
-      `INSERT INTO onagre_local_import.reconciled_demande
+      `INSERT INTO onagre_import.reconciled_demande
       (source_key,project_key,source_hash,dossier_id,project_id,original_identity,decision,reviewed_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
       [

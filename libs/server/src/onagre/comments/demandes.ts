@@ -56,12 +56,12 @@ export async function loadCommentDemandes(
 async function resolveDossiers(db: Knex, selectedKeys: string[]) {
   const references: { key: string; id: string | number }[] = [];
   const [hasLocal, hasReconciled] = await Promise.all([
-    db.schema.withSchema("onagre_local_import").hasTable("identity"),
-    db.schema.withSchema("onagre_local_import").hasTable("reconciled_demande"),
+    db.schema.withSchema("onagre_import").hasTable("identity"),
+    db.schema.withSchema("onagre_import").hasTable("reconciled_demande"),
   ]);
   if (hasLocal) {
     references.push(
-      ...(await db("onagre_local_import.identity")
+      ...(await db("onagre_import.identity")
         .select({ key: "source_key", id: "target_id" })
         .where("table_name", "dossier")
         .whereIn("source_key", selectedKeys)),
@@ -69,7 +69,7 @@ async function resolveDossiers(db: Knex, selectedKeys: string[]) {
   }
   if (hasReconciled) {
     references.push(
-      ...(await db("onagre_local_import.reconciled_demande")
+      ...(await db("onagre_import.reconciled_demande")
         .select({ key: "source_key", id: "dossier_id" })
         .whereIn("source_key", selectedKeys)),
     );

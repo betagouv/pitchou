@@ -49,14 +49,14 @@ try {
   const projects = reconcileProjects(sources, targets).filter((p) => p.candidates.length);
   const hasLedger = (
     await client.query(
-      "SELECT to_regclass('onagre_local_import.reconciled_demande') IS NOT NULL AS present",
+      "SELECT to_regclass('onagre_import.reconciled_demande') IS NOT NULL AS present",
     )
   ).rows[0].present;
   const linkedProjects = new Set(
     hasLedger
       ? (
           await client.query(
-            "SELECT DISTINCT project_key FROM onagre_local_import.reconciled_demande",
+            "SELECT DISTINCT project_key FROM onagre_import.reconciled_demande",
           )
         ).rows.map((r) => r.project_key)
       : [],

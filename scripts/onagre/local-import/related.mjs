@@ -42,8 +42,8 @@ export async function reviewedRelatedCandidates(client, decisions) {
     )
       throw new Error(`Related DN record changed; review again: ${entry.dossierId}`);
     const owned = await client.query(
-      `SELECT 1 FROM onagre_local_import.reconciled_demande WHERE dossier_id=$1
-      UNION ALL SELECT 1 FROM onagre_local_import.identity WHERE table_name='dossier' AND target_id=$2`,
+      `SELECT 1 FROM onagre_import.reconciled_demande WHERE dossier_id=$1
+      UNION ALL SELECT 1 FROM onagre_import.identity WHERE table_name='dossier' AND target_id=$2`,
       [entry.dossierId, String(entry.dossierId)],
     );
     if (owned.rows.length > 0)

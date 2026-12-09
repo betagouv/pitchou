@@ -158,7 +158,7 @@ async function verifyLegacyWorkbookDetached(c, run, rejected, dossierId, key) {
   await c.query("UPDATE dossier SET especes_impactees=$2 WHERE id=$1", [dossierId, file.id]);
   await c.query("UPDATE impact_espece SET source_file=$2 WHERE dossier=$1", [dossierId, file.id]);
   await c.query(
-    `UPDATE onagre_local_import.identity SET last_fields = last_fields || jsonb_build_object(
+    `UPDATE onagre_import.identity SET last_fields = last_fields || jsonb_build_object(
       CASE WHEN table_name='dossier' THEN 'especes_impactees' ELSE 'source_file' END, $2::text)
     WHERE dossier_key=$1 AND table_name IN ('dossier','impact_espece')`,
     [key, file.id],

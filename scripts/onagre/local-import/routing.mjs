@@ -21,7 +21,7 @@ export async function grantLocalReview(client, demandeKey, dossierId, reviewerId
   const sourceKey = `${demandeKey}:local-reviewer:${reviewerId}`;
   const owned = (
     await client.query(
-      "SELECT * FROM onagre_local_import.identity WHERE dossier_key=$1 AND source_key=$2",
+      "SELECT * FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$2",
       [demandeKey, sourceKey],
     )
   ).rows[0];
@@ -45,7 +45,7 @@ export async function grantLocalReview(client, demandeKey, dossierId, reviewerId
       .trx("dossier_user_access")
       .insert({ dossier: dossierId, user_id: reviewerId, access_level: "instruct" });
   await client.query(
-    "INSERT INTO onagre_local_import.identity VALUES ($1,$2,'dossier_user_access',$3,$4)",
+    "INSERT INTO onagre_import.identity VALUES ($1,$2,'dossier_user_access',$3,$4)",
     [
       demandeKey,
       sourceKey,

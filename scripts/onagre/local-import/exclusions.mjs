@@ -49,13 +49,13 @@ export async function recordExcludedCandidates(client, entries, reviewerEmail) {
       throw new Error("Excluded target or evidence changed since review");
     await assertExcludedFiles(client, target, decision);
     const linked = await client.query(
-      "SELECT 1 FROM onagre_local_import.reconciled_demande WHERE project_key=$1 AND dossier_id=$2",
+      "SELECT 1 FROM onagre_import.reconciled_demande WHERE project_key=$1 AND dossier_id=$2",
       [project.identity.key, decision.dossierId],
     );
     if (linked.rows.length > 0) throw new Error("A linked pair cannot be excluded");
     const previous = (
       await client.query(
-        "SELECT decision FROM onagre_local_import.excluded_candidate WHERE project_key=$1 AND dossier_id=$2",
+        "SELECT decision FROM onagre_import.excluded_candidate WHERE project_key=$1 AND dossier_id=$2",
         [project.identity.key, decision.dossierId],
       )
     ).rows[0];
@@ -75,7 +75,7 @@ async function writeExclusions(client, checked, reviewerId) {
   for (const { project, decision, unchanged } of checked) {
     if (unchanged) continue;
     await client.query(
-      `INSERT INTO onagre_local_import.excluded_candidate
+      `INSERT INTO onagre_import.excluded_candidate
       (project_key,dossier_id,source_hash,target_hash,evidence_hash,decision,reviewed_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [
@@ -94,7 +94,7 @@ async function writeExclusions(client, checked, reviewerId) {
 export async function readExcludedCandidates(client, project) {
   const exists = (
     await client.query(
-      "SELECT to_regclass('onagre_local_import.excluded_candidate') IS NOT NULL AS present",
+      "SELECT to_regclass('onagre_import.excluded_candidate') IS NOT NULL AS present",
     )
   ).rows[0].present;
   if (!exists) return new Set();
@@ -105,7 +105,7 @@ export async function readExcludedCandidates(client, project) {
   const rows = (
     await client.query(
       `SELECT r.*,to_jsonb(d) AS current
-    FROM onagre_local_import.excluded_candidate r LEFT JOIN dossier d ON d.id=r.dossier_id
+    FROM onagre_import.excluded_candidate r LEFT JOIN dossier d ON d.id=r.dossier_id
     WHERE r.project_key=$1`,
       [project.identity.key],
     )

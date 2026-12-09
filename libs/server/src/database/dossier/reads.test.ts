@@ -34,7 +34,6 @@ vi.mock("./acteurs.ts", () => ({
 }));
 vi.mock("./fullQueries.ts", () => ({
   getAvisExpertDossier: () => queries.run("avis", []),
-  getOnagreConsultations: () => queries.run("onagreConsultations", []),
   getOnagreDemandeCreator: () => queries.run("onagreDemandeCreator", null),
   getPiecesJointes: () => queries.run("pieces", []),
   getDecisionsDossier: () => queries.run("decisions", [{ id: "decision", dossier: 42 }]),
@@ -94,7 +93,6 @@ describe.each([
       "acteurs",
       "events",
       "avis",
-      "onagreConsultations",
       "onagreDemandeCreator",
       "pieces",
       "decisions",

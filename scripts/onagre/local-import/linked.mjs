@@ -40,14 +40,14 @@ export async function reconciliationEvidence(client, dossierId) {
 export async function readReconciledLinks(client, project) {
   const exists = (
     await client.query(
-      "SELECT to_regclass('onagre_local_import.reconciled_demande') IS NOT NULL AS present",
+      "SELECT to_regclass('onagre_import.reconciled_demande') IS NOT NULL AS present",
     )
   ).rows[0].present;
   if (!exists) return [];
   const rows = (
     await client.query(
       `SELECT r.*, to_jsonb(d) AS current, m.projet AS current_project
-    FROM onagre_local_import.reconciled_demande r
+    FROM onagre_import.reconciled_demande r
     LEFT JOIN public.dossier d ON d.id=r.dossier_id
     LEFT JOIN public.dossier_demande m ON m.dossier=r.dossier_id
     WHERE r.project_key=$1 ORDER BY r.source_key`,

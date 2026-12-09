@@ -3,7 +3,7 @@ export async function writePhase(client, dossierKey, record, dossierId) {
   const { sourceKey, values } = record;
   const identity = (
     await client.query(
-      "SELECT * FROM onagre_local_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
+      "SELECT * FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
       [dossierKey, sourceKey],
     )
   ).rows[0];
@@ -47,7 +47,7 @@ export async function writePhase(client, dossierKey, record, dossierId) {
   }
   const targetId = JSON.stringify([Number(dossierId), values.phase, values.timestamp]);
   await client.query(
-    `INSERT INTO onagre_local_import.identity VALUES ($1,$2,$3,$4,$5)
+    `INSERT INTO onagre_import.identity VALUES ($1,$2,$3,$4,$5)
     ON CONFLICT (dossier_key,source_key) DO UPDATE SET target_id=EXCLUDED.target_id,last_fields=EXCLUDED.last_fields`,
     [dossierKey, sourceKey, table, targetId, JSON.stringify(values)],
   );

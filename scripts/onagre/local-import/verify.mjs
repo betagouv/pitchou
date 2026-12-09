@@ -174,7 +174,7 @@ try {
   duplicate.identity.sourceId += "1";
   duplicate.identity.key += "1";
   await client.query(
-    "DELETE FROM onagre_local_import.identity WHERE table_name='dossier' AND target_id=$1",
+    "DELETE FROM onagre_import.identity WHERE table_name='dossier' AND target_id=$1",
     [String(first.dossierId)],
   );
   await assert.rejects(() => run(duplicate), /unowned dossier/u);

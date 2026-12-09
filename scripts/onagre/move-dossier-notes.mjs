@@ -11,7 +11,7 @@ let moved = 0;
 try {
   await client.begin();
   const { rows } = await client.query(
-    `SELECT dossier_key, source_key, last_fields FROM onagre_local_import.identity
+    `SELECT dossier_key, source_key, last_fields FROM onagre_import.identity
      WHERE table_name='commentaire' ORDER BY dossier_key, source_key`,
   );
   await client.finish(false);
