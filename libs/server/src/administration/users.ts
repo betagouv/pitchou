@@ -39,7 +39,7 @@ export async function listUserGroupOptions() {
     .orderBy("active", "desc")
     .orderBy("name");
 }
-export async function saveUser(actor: UserId, input: UserUpdate) {
+export async function saveUser(actor: UserId, input: UserUpdate, database: Knex = db) {
   if (!input.id && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(input.email))
     throw new TypeError("Adresse e-mail invalide");
   if (
@@ -47,7 +47,7 @@ export async function saveUser(actor: UserId, input: UserUpdate) {
     [...input.grants, ...input.exclusions].some((value) => !Object.hasOwn(PERMISSIONS, value))
   )
     throw new TypeError("Permission inconnue");
-  return db.transaction(async (trx) => {
+  return database.transaction(async (trx) => {
     await trx.raw("select pg_advisory_xact_lock(2105102026)");
     await validateUserAdministration(actor, input.groupIds, trx);
     const before = await previousUser(input.id, trx);

@@ -43,9 +43,9 @@ test("a queued administrator self-save cannot restore permissions revoked while 
     await recalculateAssignments(revocation, { silent: true });
     await revocation.commit();
     const response = await request;
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({
-      message: "Gestion des utilisateurs non autorisée",
+      message: "Permission insuffisante",
     });
     expect(await db("auth_permission_bundle").where({ user_id: actor.id })).toEqual([]);
     expect(await db("administration_event").where({ action: "user_saved" })).toEqual([]);
@@ -76,4 +76,18 @@ test("an authorized self-save still cannot remove the actor's own administration
   expect(await db("auth_permission_bundle").where({ user_id: actor.id }).pluck("bundle")).toEqual([
     "administrateur",
   ]);
+});
+
+test("the account form saves a new user with a current admin session", async () => {
+  const actor = await admin();
+  const email = "prepared-by-form@example.test";
+
+  const response = await fetchAuthenticated(actor.token, `${ADMIN_BASE_URL}/utilisateurs`, {
+    method: "POST",
+    headers: { accept: "text/html" },
+    body: new URLSearchParams({ email, active: "on" }),
+  });
+
+  expect(response.status).toBe(200);
+  expect(await db("auth_user").where({ email }).first("active")).toEqual({ active: true });
 });
