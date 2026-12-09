@@ -75,7 +75,7 @@ export function especesSearchableText(
  * Every searchable field of a dossier concatenated and normalised. Covers the nom,
  * commentaire libre, activité principale, départements (code + name), communes (name +
  * postal code), régions, décision numéros, porteur de projet, déposants and mandataires, the DS number, the
- * ONAGRE identifier, the instructeurs following the dossier and the impacted especes.
+ * ONAGRE identifier, the Onagre creator of the demande, the instructeurs following the dossier and the impacted especes.
  */
 const baseTextByDossier = new WeakMap<DossierSummary, string>();
 
@@ -92,6 +92,7 @@ export function baseSearchableText(dossier: DossierSummary): string {
     dossier.activite_label,
     dossier.demarche_numerique_number,
     dossier.onagre_demande_identifier,
+    dossier.onagreDemandeCreator,
     ...porteurDeProjetSearchTerms(dossier.porteur_de_projet),
     ...acteursSearchTerms(dossier.acteurs),
   ];

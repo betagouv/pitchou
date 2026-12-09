@@ -56,6 +56,12 @@ export const searches = [
   "q=Activite introuvable",
   "q=autre",
   "localisation=france&q=confidentiel",
+  "q=lucie martin",
+  "q=martin-durand",
+  "q=garat joana",
+  "q=utiliser",
+  "q=creator example",
+  "localisation=france&q=creatrice",
   "q=zzzz&nouveaute=oui",
   "q=24, activite&enjeu=1&instructeur=sans-instructeur",
 ];

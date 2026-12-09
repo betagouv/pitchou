@@ -185,3 +185,11 @@ describe("filterDossiers — recherche multi-champs (critères Trello)", () => {
     expect(search("bordeau", dossiers)).toEqual([1]);
   });
 });
+
+test("the search finds an Onagre dossier by the name of the creator of its demande", () => {
+  const dossiers = [
+    makeDossier({ id: dossierId(1), onagreDemandeCreator: "MARTIN-DURAND Lucie" }),
+    makeDossier({ id: dossierId(2) }),
+  ];
+  expect(search("lucie martin", dossiers)).toEqual([1]);
+});

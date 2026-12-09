@@ -106,6 +106,7 @@ export async function getOnagreDemandeCreator(
     .select("content")
     .where({ dossier: dossierId, kind: "demande_creator" })
     .orderBy("created_at")
+    .orderBy("id")
     .first();
   return onagreDemandeCreatorName(note?.content);
 }

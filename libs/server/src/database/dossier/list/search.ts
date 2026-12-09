@@ -5,6 +5,14 @@ import { summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
 import { normalizedSql } from "./params.ts";
 import { visibleFollows } from "./relations.ts";
 
+// Same rule as onagreDemandeCreatorName in libs/common/src/onagre/demandeCreator.ts.
+// `\\?` keeps knex from reading the regex option `(?n)` as a binding.
+const onagreCreatorNameSql = `select regexp_replace(btrim(substring(note.content from '(\\?n)^Nom : (.*)$')),
+    '^#+\\s*(.*\\S)\\s*-\\s*Ne pas utiliser$', '\\1', 'i')
+  from onagre_dossier_note note
+  where note.dossier = d.id and note.kind = 'demande_creator'
+  order by note.created_at, note.id limit 1`;
+
 /** Build one searchable value per demande inside PostgreSQL, never transfer full summaries. */
 export function applySearch(
   query: Knex.QueryBuilder,
@@ -52,6 +60,7 @@ export function applySearch(
       (select string_agg(decision.number, ' ') from decision_administrative decision where decision.dossier = d.id),
       case when access.access <> 'lecture' then
         (select content from commentaire where dossier = d.id order by created_at desc, id desc limit 1) end,
+      case when access.access <> 'lecture' then (${onagreCreatorNameSql}) end,
       (?), (?)
     )`)} as text) searchable`,
         [

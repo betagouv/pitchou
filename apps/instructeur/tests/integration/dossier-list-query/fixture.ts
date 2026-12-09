@@ -84,6 +84,19 @@ export async function seedList(db: Knex) {
       created_at: new Date("2025-02-01"),
     },
   ]);
+  // 21 is instructed, 25 is lecture_complete (keeps the name); 33 is only visible as lecture.
+  await db("onagre_dossier_note").insert(
+    [
+      [21, "Lucie MARTIN-DURAND"],
+      [25, "### Joana GARAT - Ne pas utiliser"],
+      [33, "Confidentielle CREATRICE"],
+    ].map(([index, name]) => ({
+      dossier: dossiers[index as number].id,
+      kind: "demande_creator",
+      source_key: `test:creator:${index}`,
+      content: `Onagre · Créateur de la demande\n\nNom : ${name}\nEmail : creator@example.org\nService : DREAL test`,
+    })),
+  );
   await db("dossier")
     .where({ id: dossiers[4].id })
     .update({

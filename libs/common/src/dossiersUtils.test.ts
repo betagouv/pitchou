@@ -29,3 +29,10 @@ test("keeps the DDEP deposit date as the same calendar day the list reads", () =
     new Date(2025, 2, 30),
   );
 });
+
+test("opening a dossier keeps its Onagre creator searchable in the list", () => {
+  expect(
+    DossierFullToDossierSummary({ ...full, onagreDemandeCreator: "DUPONT Marie" })
+      .onagreDemandeCreator,
+  ).toBe("DUPONT Marie");
+});

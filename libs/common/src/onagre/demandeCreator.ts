@@ -1,6 +1,7 @@
 // Matches the `Nom : …` line written by scripts/onagre/local-import/notes.mjs.
 const NAME_LINE = /^Nom : (.+)$/mu;
-const DEACTIVATED = /^#+\s*(.*?)\s*-\s*Ne pas utiliser$/iu;
+// Kept in sync with the SQL version in libs/server/src/database/dossier/list/search.ts.
+const DEACTIVATED = /^#+\s*(.*\S)\s*-\s*Ne pas utiliser$/iu;
 
 /**
  * The name of the Onagre actor who created the demande, read from its imported admin note.

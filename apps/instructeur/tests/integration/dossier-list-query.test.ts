@@ -194,3 +194,22 @@ test("calendar filters preserve browser timezone boundaries, DST and UTC date-on
     else process.env.TZ = originalTimeZone;
   }
 });
+
+test("the search finds a dossier by its Onagre creator's name, never their emails", async () => {
+  const total = async (q: string) =>
+    (await getDossiersListPage(data.user, new URLSearchParams({ q }), "all", fixture.db)).total;
+  expect(await total("lucie martin")).toBe(1);
+  expect(await total("garat joana")).toBe(1);
+  expect(await total("utiliser")).toBe(0);
+  expect(await total("creator example")).toBe(0);
+  // Dossier 33 is visible only as lecture, which never exposes the creator.
+  const france = (q?: string) =>
+    getDossiersListIds(
+      data.user,
+      new URLSearchParams({ localisation: "france", ...(q ? { q } : {}) }),
+      "all",
+      fixture.db,
+    );
+  expect(await france()).toContain(data.dossiers[33]!.id);
+  expect(await france("creatrice")).toEqual([]);
+});

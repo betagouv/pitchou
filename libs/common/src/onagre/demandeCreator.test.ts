@@ -17,6 +17,9 @@ test("only the name is read from the creator note", () => {
 
 test("a deactivated Onagre account shows its bare name", () => {
   expect(onagreDemandeCreatorName(note("### DUPONT Marie - Ne pas utiliser"))).toBe("DUPONT Marie");
+  expect(onagreDemandeCreatorName(note("### MARTIN-DURAND Lucie - Ne pas utiliser"))).toBe(
+    "MARTIN-DURAND Lucie",
+  );
 });
 
 test("a note without a name gives no creator", () => {

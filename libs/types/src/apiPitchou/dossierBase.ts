@@ -83,4 +83,6 @@ export type DossierSummary = Pick<
     especesImpacteesRenseignees: boolean;
     /** Content of the dossier's most recent commentaire, omitted for foreign readers. */
     latestCommentaire?: string | null;
+    /** Name of the Onagre actor who created the demande, omitted for foreign readers. */
+    onagreDemandeCreator?: string | null;
   };

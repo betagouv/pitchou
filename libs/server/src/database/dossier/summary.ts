@@ -13,6 +13,7 @@ import { joinDossierActivite } from "./fullColumns.ts";
 import { summaryActeurs, summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
 import { summaryPorteurDeProjet } from "@pitchou/common/porteurDeProjet.ts";
 import { withProjetMembership } from "./projet.ts";
+import { onagreDemandeCreatorName } from "@pitchou/common/onagre/demandeCreator.ts";
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 import type EvenementPhaseDossier from "@pitchou/types/database/public/EvenementPhaseDossier.ts";
 import type { DossierSummary, FrontEndDecisionAdministrative } from "@pitchou/types/API_Pitchou.ts";
@@ -88,6 +89,7 @@ export async function getDossiersSummariesForUser(
       dossier.avisExperts = avisByDossier.get(dossier.id) ?? [];
       if (dossier.access === "lecture") {
         delete dossier.latestCommentaire;
+        delete dossier.onagreDemandeCreator;
         dossier.avisExperts = dossier.avisExperts
           .filter(({ expert }) => isOfficialAvisExpert(expert))
           .map(({ expert, hasAvisFile }) => ({ expert, hasAvisFile }));
@@ -149,10 +151,25 @@ function loadDossierSummaries(
         "dossier.id",
       )
       .select("latest_commentaire.content as latestCommentaire")
+      .leftJoin(
+        transaction("onagre_dossier_note")
+          .distinctOn("dossier")
+          .select("dossier", "content")
+          .where("kind", "demande_creator")
+          .whereIn("dossier", transaction("accessible_dossiers").select("dossier"))
+          .orderBy("dossier")
+          .orderBy("created_at")
+          .orderBy("id")
+          .as("onagre_creator"),
+        "onagre_creator.dossier",
+        "dossier.id",
+      )
+      .select("onagre_creator.content as onagreDemandeCreator")
       .join("accessible_dossiers as dossier_access", "dossier_access.dossier", "dossier.id")
       .then((dossiers: Omit<DossierSummary, "porteur_de_projet">[]) =>
         dossiers.map((dossier) => {
           dossier.especesImpacteesRenseignees = dossier.especesImpacteesCD_REF.length > 0;
+          dossier.onagreDemandeCreator = onagreDemandeCreatorName(dossier.onagreDemandeCreator);
           const { porteur_de_projet, ...summary } = withPorteurDeProjet(dossier);
           return withResolvedActivite({
             ...summary,
