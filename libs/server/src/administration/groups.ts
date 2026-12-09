@@ -2,6 +2,7 @@ import type AuthUser from "@pitchou/types/database/public/AuthUser.ts";
 import type GroupeInstructeurs from "@pitchou/types/database/public/GroupeInstructeurs.ts";
 import type { GroupRule } from "@pitchou/types/groupRouting.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
+import type { Knex } from "knex";
 import { directDatabaseConnection as db } from "../database/connection.ts";
 import { recalculateAssignments } from "../dossierRouting.ts";
 import { audit } from "./audit.ts";
@@ -72,9 +73,9 @@ export type GroupUpdate = {
   rules?: GroupRule[];
   previewToken?: string;
 };
-export async function saveGroup(actor: UserId, input: GroupUpdate) {
+export async function saveGroup(actor: UserId, input: GroupUpdate, database: Knex = db) {
   if (!input.name.trim()) throw new TypeError("Le nom du groupe est requis");
-  return db.transaction(async (trx) => {
+  return database.transaction(async (trx) => {
     await trx.raw("select pg_advisory_xact_lock(2105102026)");
     const before = input.id
       ? await trx("groupe_instructeurs").where({ id: input.id }).first()

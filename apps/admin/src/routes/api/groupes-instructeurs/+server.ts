@@ -1,4 +1,5 @@
 import { readJsonObject } from "#lib/server/requestValidation.ts";
+import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
 import { json } from "@sveltejs/kit";
 
 import type { RequestHandler } from "./$types";
@@ -11,9 +12,13 @@ export const GET: RequestHandler = async () => {
 
 import { saveGroup } from "@pitchou/server/administration.ts";
 import { parseGroup, saveAdministration } from "#lib/server/administration.ts";
-export const POST: RequestHandler = async ({ request, locals }) =>
-  json(
-    await saveAdministration(async () =>
-      saveGroup(locals.user!.id, parseGroup(await readJsonObject(request))),
+export const POST: RequestHandler = async ({ request, locals }) => {
+  const input = parseGroup(await readJsonObject(request));
+  return json(
+    await saveAdministration(() =>
+      withAdminWriteAccess(locals, "groups:manage", (trx, actor) =>
+        saveGroup(actor.id, input, trx),
+      ),
     ),
   );
+};
