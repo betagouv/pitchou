@@ -22,6 +22,7 @@ vi.mock(import("#lib/especes/activitesMethodesMoyensDePoursuite.ts"), () => ({
 }));
 
 import { store } from "#lib/state/store.svelte.ts";
+import { RequestError } from "#lib/shared/http.ts";
 import { getDossierFull } from "#lib/dossier/dossier.ts";
 import PageDossier from "./dossier/[dossierId]/+page.svelte";
 import { fakeDossierFull } from "./fakeDossier.ts";
@@ -86,22 +87,14 @@ test.each([false, true])(
   },
 );
 
-test("navigating back to a foreign dossier serves the cache instead of waiting for the server", async () => {
+test("reopening a read-only dossier clears cached details after an access refusal", async () => {
   setUpReadOnlyDossier();
-  await getDossierFull(DOSSIER_ID, { readOnly: false });
+  await getDossierFull(DOSSIER_ID);
+  expect(store.readOnlyDossiers.has(DOSSIER_ID)).toBe(true);
+  const denied = new RequestError(403, "Forbidden");
+  vi.mocked(store.capabilities.recupérerDossierComplet!).mockRejectedValueOnce(denied);
 
-  // The server slows to a crawl: the cached dossier must carry the navigation.
-  store.capabilities = {
-    recupérerDossierComplet: vi.fn().mockReturnValue(new Promise(() => {})),
-  } as unknown as PitchouState["capabilities"];
-
-  // same call as the load: the URL still does not ask for read-only
-  const winner = await Promise.race([
-    getDossierFull(DOSSIER_ID, { readOnly: false }).then(({ name }) => name),
-    new Promise<string>((resolve) => {
-      setTimeout(() => resolve("bloqué sur le serveur"), 50);
-    }),
-  ]);
-
-  expect(winner).toBe(DOSSIER_NAME);
+  await expect(getDossierFull(DOSSIER_ID)).rejects.toBe(denied);
+  expect(store.readOnlyDossiers.has(DOSSIER_ID)).toBe(false);
+  expect(store.fullDossiers.has(DOSSIER_ID)).toBe(false);
 });

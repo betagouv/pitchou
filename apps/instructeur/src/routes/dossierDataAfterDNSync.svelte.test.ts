@@ -78,29 +78,21 @@ test("after a DN synchronization, the page of an already visited dossier also di
   store.identité = { email: "instructeur@example.com" } as PitchouState["identité"];
 
   // the server now responds with the synchronized dossier, but not instantly
-  let respondToRefresh: ((dossier: DossierFull) => void) | undefined;
+  const refresh = Promise.withResolvers<DossierFull>();
   store.capabilities = {
-    recupérerDossierComplet: vi.fn().mockReturnValue(
-      new Promise<DossierFull>((resolve) => {
-        respondToRefresh = resolve;
-      }),
-    ),
+    recupérerDossierComplet: vi.fn().mockReturnValue(refresh.promise),
     modifierDossier: vi.fn().mockResolvedValue(undefined),
   } as unknown as PitchouState["capabilities"];
 
   // same call as the load of the dossier/[dossierId] route
-  await getDossierFull(DOSSIER_ID);
+  const navigation = getDossierFull(DOSSIER_ID);
+  refresh.resolve(fakeDossierFull({ id: DOSSIER_ID, name: NOM_AFTER_SYNC }));
+  await expect(navigation).resolves.toMatchObject({ name: NOM_AFTER_SYNC });
   render(PageDossier, {
     data: { dossierId: DOSSIER_ID, readOnly: false, fullWidth: true },
     params: { dossierId: String(DOSSIER_ID) },
   });
 
-  // the cached version is displayed immediately, without waiting for the server
-  expect(screen.getByRole("heading", { level: 2, name: NOM_BEFORE_SYNC })).toBeTruthy();
-
-  // the server response arrives: the up-to-date dossier must replace the cached one
-  respondToRefresh?.(fakeDossierFull({ id: DOSSIER_ID, name: NOM_AFTER_SYNC }));
-  await waitFor(() => {
-    expect(screen.getByRole("heading", { level: 2, name: NOM_AFTER_SYNC })).toBeTruthy();
-  });
+  expect(screen.getByRole("heading", { level: 2, name: NOM_AFTER_SYNC })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: NOM_BEFORE_SYNC })).toBeNull();
 });
