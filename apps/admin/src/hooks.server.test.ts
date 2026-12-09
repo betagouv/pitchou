@@ -47,9 +47,15 @@ describe("authentication responses", () => {
     "/docs/style/dsfr/dsfr.module.js",
   ])("serves %s without a session through the resolved docs route", async (path) => {
     const input = request(path, "/docs/[...path]");
+    input.resolve.mockResolvedValue(
+      new Response("asset", {
+        headers: { "cache-control": "public, max-age=600" },
+      }),
+    );
     const response = await handle(input);
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("public, max-age=600");
     expect(response.headers.has("location")).toBe(false);
     expect(input.resolve).toHaveBeenCalledWith(input.event);
     expect(readSessionToken).not.toHaveBeenCalled();
@@ -71,6 +77,7 @@ describe("authentication responses", () => {
       const response = await handle(input);
 
       expect(response.status).toBe(302);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
       expect(response.headers.get("location")).toBe(
         `/auth/login?redirectTo=${encodeURIComponent(path)}`,
       );
@@ -158,6 +165,7 @@ describe("authentication responses", () => {
     const response = await handle(input);
 
     expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     if (status === 200) expect(input.resolve).toHaveBeenCalledWith(input.event);
     else expect(input.resolve).not.toHaveBeenCalled();
   });

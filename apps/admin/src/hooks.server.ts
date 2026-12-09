@@ -3,6 +3,7 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import * as Sentry from "@sentry/sveltekit";
 
 import { withSentryResponseStatus } from "@pitchou/common/sentryResponse.ts";
+import { withPrivateCacheControl } from "@pitchou/server/privateResponse.ts";
 import { readSession } from "@pitchou/server/session.ts";
 import { hasExpectedOrigin } from "@pitchou/server/requestOrigin.ts";
 
@@ -18,13 +19,6 @@ const ASSET_PREFIXES = ["/docs/", "/_app/", "/favicon"];
 const authenticate: Handle = async ({ event, resolve }) => {
   const { pathname } = event.url;
   const routeId = event.route.id;
-
-  if (
-    routeId === "/docs/[...path]" ||
-    (!routeId && ASSET_PREFIXES.some((prefix) => pathname.startsWith(prefix)))
-  ) {
-    return resolve(event);
-  }
 
   const token = readSessionToken(event.cookies);
   const session = token ? await readSession(token) : null;
@@ -67,4 +61,18 @@ const authenticate: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
-export const handle = withSentryResponseStatus(sequence(Sentry.sentryHandle(), authenticate));
+const handlePrivateResponse: Handle = async (input) => {
+  const { event, resolve } = input;
+  const routeId = event.route.id;
+  if (
+    routeId === "/docs/[...path]" ||
+    (!routeId && ASSET_PREFIXES.some((prefix) => event.url.pathname.startsWith(prefix)))
+  ) {
+    return resolve(event);
+  }
+  return withPrivateCacheControl(await authenticate(input));
+};
+
+export const handle = withSentryResponseStatus(
+  sequence(Sentry.sentryHandle(), handlePrivateResponse),
+);
