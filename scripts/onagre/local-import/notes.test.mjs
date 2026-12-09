@@ -54,7 +54,7 @@ const creatorSample = (acteur = {}) => ({
   },
 });
 
-test("the demande creator becomes an admin note and an instructors' comment", () => {
+test("the demande creator becomes an admin note, without an instructors' comment", () => {
   const content = [
     "Onagre · Créateur de la demande",
     "",
@@ -72,11 +72,6 @@ test("the demande creator becomes an admin note and an instructors' comment", ()
         source_key: "onagre-national:demandes:10:creator",
         content,
       },
-    },
-    {
-      table: "commentaire",
-      sourceKey: "onagre-national:demandes:10:creator-comment",
-      values: { content },
     },
   ]);
 });
@@ -106,7 +101,7 @@ test("contact emails show only when they differ; unknown references are left out
   assert.doesNotMatch(withInterim(" Dreal-OC@example.org"), /intérim/u);
 });
 
-test("initial demandes and demandes without a known creator get neither record", () => {
+test("initial demandes and demandes without a known creator get no note", () => {
   const initial = creatorSample();
   initial.identity.sourceTable = "projet";
   assert.deepEqual(creatorRecords(initial), []);

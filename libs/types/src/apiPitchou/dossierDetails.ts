@@ -137,6 +137,8 @@ export type DossierFull = Omit<
     decisionsAdministratives: FrontEndDecisionAdministrative[] | undefined;
     avisExpert: FrontEndAvisExpert[];
     onagreConsultations?: OnagreConsultation[];
+    /** Name of the Onagre actor who created the demande; never sent to restricted viewers. */
+    onagreDemandeCreator?: string | null;
     piecesJointesPetitionnaires: (Pick<
       File,
       "demarche_numerique_created_at" | "media_type" | "name"

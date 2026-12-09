@@ -5,9 +5,10 @@ import { rawText } from "./actors/source.mjs";
 const noteKinds = [[":species-review", "species_precision"]];
 
 /**
- * The Onagre actor who created the demande (owner decisions, 2026-12-03), written both as an admin
- * note and as an instructors' comment: `demandes.acteursid` → `acteurs`, its service and its actor
- * type. Initial demandes, prepared from `projet`, have no creator and get neither record.
+ * The Onagre actor who created the demande (owner decision, 2026-12-03), written as an admin note:
+ * `demandes.acteursid` → `acteurs`, its service and its actor type. Instructors see only the name,
+ * in the project details (owner decision, 2026-12-09). Initial demandes, prepared from `projet`,
+ * have no creator and get no note.
  */
 export function creatorRecords(sample) {
   if (sample.identity.sourceTable !== "demandes") return [];
@@ -41,6 +42,7 @@ export function creatorRecords(sample) {
     ],
   ].filter(([, value]) => value);
   if (lines.length === 0) return [];
+  // libs/common/src/onagre/demandeCreator.ts reads the `Nom : …` line back for instructors.
   const content = [
     "Onagre · Créateur de la demande",
     "",
@@ -52,11 +54,6 @@ export function creatorRecords(sample) {
       table: "onagre_dossier_note",
       sourceKey: noteKey,
       values: { kind: "demande_creator", source_key: noteKey, content },
-    },
-    {
-      table: "commentaire",
-      sourceKey: `${sample.identity.key}:creator-comment`,
-      values: { content },
     },
   ];
 }

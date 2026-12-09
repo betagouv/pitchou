@@ -13,6 +13,7 @@ import {
   getAvisExpertDossier,
   getDecisionsDossier,
   getOnagreConsultations,
+  getOnagreDemandeCreator,
   getPiecesJointes,
 } from "./fullQueries.ts";
 import { getImpactOnEspeces } from "../impact_espece/read.ts";
@@ -39,6 +40,7 @@ export async function getDossierFull(
     const events = await getEvenementsPhaseDossier(dossierId, transaction);
     const avis = await getAvisExpertDossier(dossierId, transaction);
     dossier.onagreConsultations = await getOnagreConsultations(dossierId, transaction);
+    dossier.onagreDemandeCreator = await getOnagreDemandeCreator(dossierId, transaction);
     const pieces = await getPiecesJointes(dossierId, transaction);
     const decisions = await getDecisionsDossier(dossierId, transaction);
     const attachments = await getOtherAttachmentsForDossier(dossierId, transaction);

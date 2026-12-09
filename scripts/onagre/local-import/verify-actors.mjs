@@ -96,23 +96,7 @@ try {
       },
     ],
   );
-  const creatorComment = first.outcomes.find((x) => x.sourceKey.endsWith(":creator-comment"));
-  assert.equal(creatorComment?.status, "created");
-  assert.deepEqual(
-    (
-      await client.query("SELECT dossier, personne, content FROM commentaire WHERE id=$1", [
-        creatorComment.targetId,
-      ])
-    ).rows,
-    [
-      {
-        dossier: first.dossierId,
-        personne: null,
-        content:
-          "Onagre · Créateur de la demande\n\nNom : MARTIN Lou\nEmail : lou@example.test\nService : Service de test",
-      },
-    ],
-  );
+  assert(!first.outcomes.some((x) => x.sourceKey.endsWith(":creator-comment")));
   const personId = first.outcomes.find((x) => x.table === "personne_physique").targetId;
   const actorId = first.outcomes.find((x) => x.table === "dossier_acteur").targetId;
   const porteurId = (
@@ -209,7 +193,7 @@ try {
   await verifyPersonnesMoralesSansSiret(client, sample, run);
   await verifySourceActors(client, sample, run);
   console.log(
-    "Passed PostgreSQL actor checks: stable replay, demande creator admin note and comment, shared SIRET porteurs, separate persons, corrections, local-edit preservation/conflicts, deleted/reassigned/shared-person protection, retained contacts, physical porteurs, unowned company preservation, pétitionnaire decision (Bénéficiaire, coordinator contact, physical porteur, former contact removal and edit protection). All fixtures rolled back.",
+    "Passed PostgreSQL actor checks: stable replay, demande creator admin note without comment, shared SIRET porteurs, separate persons, corrections, local-edit preservation/conflicts, deleted/reassigned/shared-person protection, retained contacts, physical porteurs, unowned company preservation, pétitionnaire decision (Bénéficiaire, coordinator contact, physical porteur, former contact removal and edit protection). All fixtures rolled back.",
   );
 } finally {
   await client.end();
