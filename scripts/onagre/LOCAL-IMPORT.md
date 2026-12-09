@@ -4,7 +4,7 @@
 
 The migration branch now includes the unfinished `feat/dossier-demandes-captures` feature. This is a development dependency, not acceptance of the UI or authorization to merge or deploy it. Further generic feature improvements should stay on that feature branch and be merged into this branch as needed.
 
-The owner-approved target is one Pitchou dossier per Onagre project, containing independently editable demandes. Access is shared across the dossier; every subsequent business change is recorded for historical consultation and comparison. Historical Onagre demandes are separate demandes, not reconstructed revisions of one demande.
+The owner-approved target is one Pitchou dossier per Onagre project, containing independently editable demandes. Access is shared across the dossier. Historical Onagre demandes are separate demandes, not reconstructed revisions of one demande.
 
 The local importer accepts version 2 project files: `identity` identifies the Onagre `projet`, `proposal.name` is its shared title, and `demandes` contains the independently prepared demandes. Each demande retains its version 1 identity, source rows, evidence, mapping decisions, issues and related records, plus a `label` for the selector. Its `proposal.dossier` no longer contains `name`: the importer derives that from the project title. Selector labels use the original Onagre code followed by the prepared location. `omittedDemandes` lists known siblings outside the prepared sample set; it does not authorize their import or deletion.
 
@@ -172,7 +172,7 @@ A private `onagre_import.identity` table records project, demande, membership, l
 - A demande omitted from a later project file keeps its data and membership. Changed or deleted memberships require explicit reconciliation.
 - Deleted or reassigned imported records require explicit resolution. Existing unowned dossiers with the same Onagre code are not automatically adopted.
 
-Imports establish notification baselines without queuing arrival emails. No mail delivery or synchronization workers are started. Each complete imported demande receives one historical state at commit; unchanged replay creates no new historical state. Source phase events remain business data inside that baseline, not fabricated past revisions.
+Imports establish notification baselines without queuing arrival emails. No mail delivery or synchronization workers are started. Source phase events remain business data, not fabricated past revisions.
 
 If the development database was reset while the private identity schema survived, do not bypass missing-target checks. Back up the current database and archive the ledger, verify that its target dossiers are absent, then explicitly reconcile those stale entries. Likewise, missing target species references must be restored from a known reference source or left for review; the importer never invents them.
 

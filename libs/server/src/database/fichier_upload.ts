@@ -77,7 +77,7 @@ export async function registerUploadedFichier(
 ): Promise<Partial<File>> {
   const { id: uploadId, name } = upload;
   const pending = await headPendingUpload(upload);
-  // Never let a client-selected upload ID overwrite bytes retained by a historical state.
+  // Never let a client-selected upload ID overwrite the bytes of an existing file.
   const id = randomUUID() as File["id"];
   const key = fileKey(id);
   await copyObject(pendingKey(uploadId), key);

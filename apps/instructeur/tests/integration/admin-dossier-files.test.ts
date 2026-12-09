@@ -71,8 +71,7 @@ test("pièces jointes admin : ajout/suppression sur dossier natif, refus sur dos
   ).toContain("note.pdf");
   await deletePieceJointeFromAdmin(id, stored.id as FileId, db);
   expect((await getDossierDetailForAdmin(id, db)).piecesJointes).toEqual([]);
-  expect(await db("demande_revision_file").where({ fichier: stored.id })).not.toHaveLength(0);
-  expect(await db("file").where({ id: stored.id }).first()).toBeDefined();
+  expect(await db("file").where({ id: stored.id }).first()).toBeUndefined();
   const dnDossier = await createDossierRow(db, { demarche_numerique_number: "910102" });
   await expect(
     addPieceJointeFromAdmin(

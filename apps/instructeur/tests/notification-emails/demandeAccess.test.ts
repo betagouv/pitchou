@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
 import { createDemande } from "@pitchou/server/database/dossierDemandes.ts";
-import { listDemandeRevisions } from "@pitchou/server/database/demandeHistory.ts";
 import { saveDossierUserAccess } from "@pitchou/server/administration/dossierAccess.ts";
 import {
   saveDossierAssignment,
@@ -12,7 +11,7 @@ import { createInstructeurWithDossier } from "../factories/index.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
-test("a manual access change on one demande applies to the whole dossier and its history", async () => {
+test("a manual access change on one demande applies to the whole dossier", async () => {
   const actor = await createInstructeurWithDossier(db);
   const actorId = actor.id as UserId;
   await db("auth_permission_bundle").insert({ user_id: actorId, bundle: "administrateur" });
@@ -25,10 +24,8 @@ test("a manual access change on one demande applies to the whole dossier and its
     "lecture_complete",
     "lecture_complete",
   ]);
-  expect(await listDemandeRevisions(second, reader.id)).not.toBeUndefined();
   await saveDossierUserAccess(actorId, second, reader.id, null);
   expect((await dossiersAccessibleToUser([first, second], reader.id)).size).toBe(0);
-  expect(await listDemandeRevisions(first, reader.id)).toBeUndefined();
 });
 
 test("routing explanations include other demandes and group exclusions apply across the dossier", async () => {
