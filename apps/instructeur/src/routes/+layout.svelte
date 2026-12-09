@@ -12,6 +12,7 @@
   import { store } from "#lib/state/store.svelte.ts";
 
   import EnvironmentBanner from "@pitchou/ui/EnvironmentBanner.svelte";
+  import RevalidateOnHistoryRestore from "@pitchou/ui/RevalidateOnHistoryRestore.svelte";
   import Header from "./Layout/Header/Header.svelte";
   import Footer from "./Layout/Footer.svelte";
   import { createPageViewTracker } from "./Layout/tracking.ts";
@@ -46,6 +47,8 @@
 <svelte:head>
   <title>Pitchou</title>
 </svelte:head>
+
+<RevalidateOnHistoryRestore enabled={Boolean(email)} />
 
 <EnvironmentBanner staging={env.PUBLIC_PITCHOU_ENV === "staging"} />
 

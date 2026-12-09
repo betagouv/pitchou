@@ -8,6 +8,7 @@
   import UiFooter from "@pitchou/ui/Footer.svelte";
   import AccountMenu from "@pitchou/ui/AccountMenu.svelte";
   import EnvironmentBanner from "@pitchou/ui/EnvironmentBanner.svelte";
+  import RevalidateOnHistoryRestore from "@pitchou/ui/RevalidateOnHistoryRestore.svelte";
 
   import AdminHeader from "./Layout/Header.svelte";
   import Sidebar from "./Layout/Sidebar.svelte";
@@ -34,6 +35,8 @@
 <svelte:head>
   <title>Pitchou — Admin</title>
 </svelte:head>
+
+<RevalidateOnHistoryRestore enabled={Boolean(data.user)} />
 
 {#if data.isAdmin}
   <div class="flex h-dvh flex-col overflow-hidden">
