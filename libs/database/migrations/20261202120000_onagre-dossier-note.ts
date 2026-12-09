@@ -6,7 +6,7 @@ import type { Knex } from "knex";
 export async function up(db: Knex) {
   await db.schema.createTable("onagre_dossier_note", (table) => {
     table.comment(
-      "Onagre notes visible to administrators only. Used to check dossiers during the Onagre import (end of 2026).",
+      "Onagre notes for administrators, used to check dossiers imported from Onagre. Instructors with full access only see the demande_creator note, which names the Onagre creator.",
     );
     table.uuid("id").primary().defaultTo(db.raw("gen_random_uuid()"));
     table

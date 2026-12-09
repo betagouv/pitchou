@@ -1,6 +1,6 @@
 export type OnagreDossierNoteKind = "demande_creator" | "species_precision";
 
-/** Onagre information kept for administrators; instructors never see these notes. */
+/** Onagre information kept for administrators. Instructors with full access only see the demande creator. */
 export type OnagreDossierNote = {
   id: string;
   kind: OnagreDossierNoteKind;

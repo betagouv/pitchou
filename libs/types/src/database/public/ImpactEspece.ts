@@ -22,7 +22,7 @@ export default interface ImpactEspece {
 
   dossier: DossierId;
 
-  /** The file this row was parsed from. Null when the source provides no species file, as for Onagre imports. */
+  /** The file this row was parsed from. Null for impacts imported from Onagre, which has no species file. */
   source_file: FileId | null;
 
   /** TAXREF identifier of the impacted espece. No foreign key: 'espece_protegee' is a view, so Postgres cannot enforce one. A CD_REF missing from the referential is reported to the instructrice rather than imported. */
@@ -55,6 +55,7 @@ export default interface ImpactEspece {
 
   updated_at: Date;
 
+  /** Label of the original Onagre activity of this impact, set by the Onagre import. Needed to correct impact types after release. */
   onagre_activity: string | null;
 }
 
@@ -68,7 +69,7 @@ export interface ImpactEspeceInitializer {
 
   dossier: DossierId;
 
-  /** The file this row was parsed from. Null when the source provides no species file, as for Onagre imports. */
+  /** The file this row was parsed from. Null for impacts imported from Onagre, which has no species file. */
   source_file?: FileId | null;
 
   /** TAXREF identifier of the impacted espece. No foreign key: 'espece_protegee' is a view, so Postgres cannot enforce one. A CD_REF missing from the referential is reported to the instructrice rather than imported. */
@@ -103,6 +104,7 @@ export interface ImpactEspeceInitializer {
   /** Default value: CURRENT_TIMESTAMP */
   updated_at?: Date;
 
+  /** Label of the original Onagre activity of this impact, set by the Onagre import. Needed to correct impact types after release. */
   onagre_activity?: string | null;
 }
 
@@ -115,7 +117,7 @@ export interface ImpactEspeceMutator {
 
   dossier?: DossierId;
 
-  /** The file this row was parsed from. Null when the source provides no species file, as for Onagre imports. */
+  /** The file this row was parsed from. Null for impacts imported from Onagre, which has no species file. */
   source_file?: FileId | null;
 
   /** TAXREF identifier of the impacted espece. No foreign key: 'espece_protegee' is a view, so Postgres cannot enforce one. A CD_REF missing from the referential is reported to the instructrice rather than imported. */
@@ -148,5 +150,6 @@ export interface ImpactEspeceMutator {
 
   updated_at?: Date;
 
+  /** Label of the original Onagre activity of this impact, set by the Onagre import. Needed to correct impact types after release. */
   onagre_activity?: string | null;
 }

@@ -19,6 +19,7 @@ export default interface EvenementPhaseDossier {
 
   demarche_numerique_motivation: string | null;
 
+  /** When the event was recorded. Orders phases whose date is unknown, since timestamp can be null. */
   recorded_at: Date;
 }
 
@@ -36,7 +37,10 @@ export interface EvenementPhaseDossierInitializer {
 
   demarche_numerique_motivation?: string | null;
 
-  /** Default value: CURRENT_TIMESTAMP */
+  /**
+   * When the event was recorded. Orders phases whose date is unknown, since timestamp can be null.
+   * Default value: clock_timestamp()
+   */
   recorded_at?: Date;
 }
 
@@ -54,5 +58,6 @@ export interface EvenementPhaseDossierMutator {
 
   demarche_numerique_motivation?: string | null;
 
+  /** When the event was recorded. Orders phases whose date is unknown, since timestamp can be null. */
   recorded_at?: Date;
 }

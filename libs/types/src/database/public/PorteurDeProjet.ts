@@ -19,6 +19,7 @@ export default interface PorteurDeProjet {
 
   personne_morale: EntrepriseSiret | null;
 
+  /** Porteur that is a personne morale without a known SIRET, alongside personne physique and personne morale. */
   personne_morale_sans_siret: PersonneMoraleSansSiretId | null;
 }
 
@@ -34,6 +35,7 @@ export interface PorteurDeProjetInitializer {
 
   personne_morale?: EntrepriseSiret | null;
 
+  /** Porteur that is a personne morale without a known SIRET, alongside personne physique and personne morale. */
   personne_morale_sans_siret?: PersonneMoraleSansSiretId | null;
 }
 
@@ -48,5 +50,6 @@ export interface PorteurDeProjetMutator {
 
   personne_morale?: EntrepriseSiret | null;
 
+  /** Porteur that is a personne morale without a known SIRET, alongside personne physique and personne morale. */
   personne_morale_sans_siret?: PersonneMoraleSansSiretId | null;
 }

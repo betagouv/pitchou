@@ -45,10 +45,8 @@ function parsePhaseEvents(raw: unknown): AdminPhaseEvent[] {
       error(400, "Each phase event must be an object.");
     const value = event as Record<string, unknown>;
     rejectUnknownProperties(value, new Set(["phase", "timestamp"]));
-    return {
-      phase: parsePhase(value.phase),
-      timestamp: value.timestamp === null ? null : parseDate("timestamp", value.timestamp),
-    };
+    // Only the Onagre import records undated phases; a new phase entered here is always dated.
+    return { phase: parsePhase(value.phase), timestamp: parseDate("timestamp", value.timestamp) };
   });
 }
 function parseCreationRelations(raw: unknown): AdminDossierRelations {

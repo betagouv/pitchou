@@ -5,11 +5,11 @@ import { parseDossierUpdate } from "./updatePayload.ts";
 
 const DOSSIER_ID = 123 as DossierId;
 
-test("accepts an unknown phase date but does not let the client set recording time", () => {
-  const event = { dossier: DOSSIER_ID, phase: "Instruction", timestamp: null };
-  expect(
-    parseDossierUpdate({ evenementsPhase: [event] }, DOSSIER_ID).evenementsPhase?.[0],
-  ).toMatchObject({ timestamp: null });
+test("requires a phase date and does not let the client set recording time", () => {
+  const event = { dossier: DOSSIER_ID, phase: "Instruction", timestamp: "2026-12-01T10:00:00Z" };
+  expect(() =>
+    parseDossierUpdate({ evenementsPhase: [{ ...event, timestamp: null }] }, DOSSIER_ID),
+  ).toThrow();
   expect(() =>
     parseDossierUpdate({ evenementsPhase: [{ ...event, recorded_at: "2020-01-01" }] }, DOSSIER_ID),
   ).toThrow();

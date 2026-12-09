@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
-import { createDemande } from "@pitchou/server/database/dossierDemandes.ts";
+import { createDemande } from "../helpers/demandes.ts";
 import { saveDossierUserAccess } from "@pitchou/server/administration/dossierAccess.ts";
 import {
   saveDossierAssignment,

@@ -87,15 +87,9 @@ export async function initialize(client, environment = "development") {
   await client.query("SELECT set_config('pitchou.environment', $1, true)", [environment]);
   await client.query("SELECT pg_advisory_xact_lock(2105102026)");
   await client.query("SELECT pg_advisory_xact_lock(27102026)");
-  await client.query(`DO $$ BEGIN
-    IF to_regnamespace('onagre_local_import') IS NOT NULL
-       AND to_regnamespace('onagre_import') IS NULL THEN
-      ALTER SCHEMA onagre_local_import RENAME TO onagre_import;
-    END IF;
-  END $$`);
   await client.query("CREATE SCHEMA IF NOT EXISTS onagre_import");
   await client.query(
-    `COMMENT ON SCHEMA onagre_import IS 'Bookkeeping for the Onagre → Pitchou migration scripts (scripts/onagre). Tracks the identity of every imported record and the import progress. The application reads it to recognise dossiers imported from Onagre. Do not edit by hand.'`,
+    `COMMENT ON SCHEMA onagre_import IS 'Bookkeeping for the Onagre → Pitchou migration scripts (scripts/onagre). Tracks the identity of every imported record and the import progress. The application never reads it. Do not edit by hand; drop it once the import is over.'`,
   );
   await client.query(`CREATE TABLE IF NOT EXISTS onagre_import.identity (
     dossier_key text NOT NULL, source_key text NOT NULL, table_name text NOT NULL,

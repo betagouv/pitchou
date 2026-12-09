@@ -1,8 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { connect, initialize } from "./local-import/connection.mjs";
 import { importSamples } from "./local-import/run.mjs";
-import { assertIgnoredFile } from "./local-import/files.mjs";
-import { uploadLocalFiles } from "./local-import/files.mjs";
+import { assertIgnoredFile, uploadLocalFiles } from "./local-import/files.mjs";
 import { readAttachmentManifest } from "./local-import/attachments.mjs";
 const args = process.argv.slice(2),
   apply = args[0] === "--apply";

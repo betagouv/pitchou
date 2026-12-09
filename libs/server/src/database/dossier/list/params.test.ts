@@ -24,10 +24,18 @@ describe("server list URL parameters", () => {
     ).toEqual(["demarche_numerique", "onagre"]);
   });
 
-  it("normalizes accents and punctuation and deduplicates terms without truncating", () => {
+  it("normalizes accents and punctuation and deduplicates terms", () => {
+    expect(readParams(new URLSearchParams({ q: "ÉTÉ, été! mot" })).terms).toEqual(["ete", "mot"]);
+  });
+
+  it("bounds the search to 20 terms and 500 characters", () => {
     const terms = Array.from({ length: 70 }, (_, i) => `mot${i}`);
-    const params = new URLSearchParams({ q: `ÉTÉ, été! ${terms.join(" ")}` });
-    expect(readParams(params).terms).toEqual(["ete", ...terms]);
+    expect(readParams(new URLSearchParams({ q: terms.join(" ") })).terms).toEqual(
+      terms.slice(0, 20),
+    );
+    expect(readParams(new URLSearchParams({ q: "a".repeat(600) })).terms).toEqual([
+      "a".repeat(500),
+    ]);
   });
 
   it.each([

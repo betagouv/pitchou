@@ -157,6 +157,6 @@ export type AdminDossierMinimalCreationPayload = {
 
 export type AdminDossierUpdatePayload = {
   columns?: Record<string, unknown>;
-  evenementsPhase?: { phase: string; timestamp: string | null }[];
+  evenementsPhase?: { phase: string; timestamp: string }[];
   relations?: AdminDossierRelationsPayload;
 };

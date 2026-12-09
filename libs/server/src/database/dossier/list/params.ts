@@ -1,6 +1,10 @@
 import { removeAccents } from "@pitchou/common/stringManipulation.ts";
 import { readDossierSourceFilter } from "@pitchou/types/dossierSource.ts";
 
+// Each term adds a scan over several joined tables: bound what one request can ask for.
+const MAX_SEARCH_LENGTH = 500;
+const MAX_SEARCH_TERMS = 20;
+
 /** Keep the URL defaults identical to the list controls. Unknown categorical values match nothing. */
 export function readParams(params: URLSearchParams) {
   const departments = [...new Set(params.getAll("departement").filter(Boolean))];
@@ -21,12 +25,12 @@ export function readParams(params: URLSearchParams) {
     source: readDossierSourceFilter(params.getAll("source")),
     terms: [
       ...new Set(
-        removeAccents(params.get("q") ?? "")
+        removeAccents((params.get("q") ?? "").slice(0, MAX_SEARCH_LENGTH))
           .toLowerCase()
           .split(/[^\p{L}\p{N}]+/u)
           .filter(Boolean),
       ),
-    ],
+    ].slice(0, MAX_SEARCH_TERMS),
     phase: params.getAll("phase"),
     activite: params.getAll("activite"),
     espece: params.getAll("espece"),

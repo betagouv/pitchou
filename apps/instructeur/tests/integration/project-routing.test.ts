@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { listDossierAssignments } from "@pitchou/server/administration/groups/assignments.ts";
-import { createDemande } from "@pitchou/server/database/dossierDemandes.ts";
+import { createDemande } from "../helpers/demandes.ts";
 import { recalculateAssignments } from "@pitchou/server/dossierRouting.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";

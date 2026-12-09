@@ -1,11 +1,8 @@
 import type { UserId } from "@pitchou/types/permissions.ts";
 import { expect, test } from "vitest";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
-import {
-  createDemande,
-  getDossierWorkspace,
-  linkDemande,
-} from "@pitchou/server/database/dossierDemandes.ts";
+import { getDossierWorkspace } from "@pitchou/server/database/dossierDemandes.ts";
+import { createDemande, linkDemande } from "../helpers/demandes.ts";
 import { dossiersAccessibleToUser } from "@pitchou/server/database/dossier/access.ts";
 import { dossierAccessSql } from "@pitchou/server/dossierRouting/access.ts";
 import { getDossiersSummariesForUser } from "@pitchou/server/database/dossier/summary.ts";

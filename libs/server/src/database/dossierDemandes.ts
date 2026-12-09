@@ -7,8 +7,6 @@ import { orderPhaseEvents } from "./phaseHistory.ts";
 import { directDatabaseConnection } from "./connection.ts";
 import { sharedDossierIdsSql } from "../dossierRouting/projet.ts";
 
-export { createDemande, linkDemande } from "./dossierDemandes/write.ts";
-
 export async function getDossierWorkspace(
   dossierId: DossierId,
   userId: UserId,

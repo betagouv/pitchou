@@ -5,12 +5,13 @@ const constraint = "évènement_phase_dossier_dossier_phase_horodatage_unique";
 
 // Onagre phases often have no reliable date, so "timestamp" becomes nullable.
 // recorded_at keeps a stable order for those undated events: the order in which they were written.
+// clock_timestamp(), unlike now(), differs between rows written in the same transaction.
 export async function up(knex: Knex) {
   await knex.schema.alterTable("evenement_phase_dossier", (table) => {
     table
       .timestamp("recorded_at", { useTz: true })
       .notNullable()
-      .defaultTo(knex.fn.now())
+      .defaultTo(knex.raw("clock_timestamp()"))
       .comment(
         "When the event was recorded. Orders phases whose date is unknown, since timestamp can be null.",
       );

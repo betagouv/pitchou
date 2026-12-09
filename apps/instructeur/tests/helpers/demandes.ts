@@ -1,9 +1,11 @@
+// Test fixtures: group dossiers into projects the way the Onagre import does.
+// The application itself offers no way to create or link demandes yet.
 import type { Knex } from "knex";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
-import { dossiersAccessibleToUser } from "../dossier/access.ts";
-import { changeDossierAccess, recalculateAssignments } from "../../dossierRouting.ts";
-import { shareDirectAccess } from "./access.ts";
+import { dossiersAccessibleToUser } from "@pitchou/server/database/dossier/access.ts";
+import { changeDossierAccess, recalculateAssignments } from "@pitchou/server/dossierRouting.ts";
+import { shareDirectAccess } from "@pitchou/server/database/dossierDemandes/access.ts";
 
 async function requireWrite(ids: DossierId[], userId: UserId, trx: Knex.Transaction) {
   const access = await dossiersAccessibleToUser(ids, userId, trx);

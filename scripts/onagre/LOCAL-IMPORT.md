@@ -2,8 +2,6 @@
 
 ## Current project and demande model
 
-The migration branch now includes the unfinished `feat/dossier-demandes-captures` feature. This is a development dependency, not acceptance of the UI or authorization to merge or deploy it. Further generic feature improvements should stay on that feature branch and be merged into this branch as needed.
-
 The owner-approved target is one Pitchou dossier per Onagre project, containing independently editable demandes. Access is shared across the dossier. Historical Onagre demandes are separate demandes, not reconstructed revisions of one demande.
 
 The local importer accepts version 2 project files: `identity` identifies the Onagre `projet`, `proposal.name` is its shared title, and `demandes` contains the independently prepared demandes. Each demande retains its version 1 identity, source rows, evidence, mapping decisions, issues and related records, plus a `label` for the selector. Its `proposal.dossier` no longer contains `name`: the importer derives that from the project title. Selector labels use the original Onagre code followed by the prepared location. `omittedDemandes` lists known siblings outside the prepared sample set; it does not authorize their import or deletion.

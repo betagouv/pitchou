@@ -192,7 +192,7 @@ sync-ds lastModified="":
     {{ worker }} sync-demarche-numerique.ts --IdSchemaDS derogation-especes-protegees {{ if lastModified == "" { "" } else { "--lastModified " + lastModified } }}
 
 # Run all tests (unit + component + notifications + integration + e2e)
-test: test-unit test-component test-email-notifications test-integration test-e2e
+test: test-unit test-onagre test-component test-email-notifications test-integration test-e2e
 
 # Run Svelte component tests (vitest browser mode)
 test-component:
@@ -213,6 +213,10 @@ test-integration:
 # Run unit tests with vitest (every app)
 test-unit:
     {{ all }} vitest run --config tests/vitest.config.ts --project=unit
+
+# Run the Onagre import script tests (node:test); those needing the local database skip themselves
+test-onagre:
+    {{ tsx }} --test 'scripts/onagre/**/*.test.mjs'
 
 # Run unit tests in watch mode
 test-unit-watch:

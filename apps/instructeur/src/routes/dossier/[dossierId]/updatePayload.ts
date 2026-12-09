@@ -48,10 +48,8 @@ function parsePhaseEvent(value: unknown, dossierId: DossierId): EvenementPhaseDo
   if (typeof event.phase !== "string" || !phases.has(event.phase as DossierPhase)) {
     error(400, `La propriété 'phase' de l'évènement n'est pas valide.`);
   }
-  if (
-    event.timestamp !== null &&
-    (typeof event.timestamp !== "string" || Number.isNaN(Date.parse(event.timestamp)))
-  ) {
+  // Only the Onagre import records undated phases; instructors always date a phase change.
+  if (typeof event.timestamp !== "string" || Number.isNaN(Date.parse(event.timestamp))) {
     error(400, `La propriété 'timestamp' de l'évènement doit être une date valide.`);
   }
   for (const property of [
@@ -67,7 +65,7 @@ function parsePhaseEvent(value: unknown, dossierId: DossierId): EvenementPhaseDo
   return {
     dossier: dossierId,
     phase: event.phase as DossierPhase,
-    timestamp: event.timestamp === null ? null : new Date(event.timestamp as string),
+    timestamp: new Date(event.timestamp),
     caused_by_personne: null,
     demarche_numerique_agent_email: null,
     demarche_numerique_motivation: null,
