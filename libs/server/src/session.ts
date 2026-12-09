@@ -38,7 +38,7 @@ export function sessionCookieDomain(): string | undefined {
   return process.env.SESSION_COOKIE_DOMAIN?.trim().replace(/^\./u, "") || undefined;
 }
 
-function hashToken(token: string): string {
+export function sessionReference(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -69,7 +69,7 @@ export async function createSessionIfActive(
 
     const token = randomBytes(32).toString("base64url");
     await trx("session").insert({
-      id: hashToken(token),
+      id: sessionReference(token),
       user_id: userId,
       email,
       name,
@@ -84,7 +84,7 @@ export async function readSession(
   token: string,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<Session | null> {
-  const id = hashToken(token);
+  const id = sessionReference(token);
   const account = await getSessionUserBySessionId(id, databaseConnection);
   if (!account) return null;
 
@@ -113,7 +113,7 @@ export async function deleteSession(
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<string | null> {
   const [row] = await databaseConnection<{ id: string; id_token: string | null }>("session")
-    .where({ id: hashToken(token) })
+    .where({ id: sessionReference(token) })
     .del()
     .returning("id_token");
   return row?.id_token ?? null;

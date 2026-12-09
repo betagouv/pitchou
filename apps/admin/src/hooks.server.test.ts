@@ -3,7 +3,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserId } from "@pitchou/types/permissions.ts";
-import { readSession } from "@pitchou/server/session.ts";
+import { readSession, sessionReference } from "@pitchou/server/session.ts";
 import { readSessionToken, setSessionCookie } from "#lib/server/session.ts";
 import { handle } from "./hooks.server.ts";
 
@@ -15,7 +15,10 @@ vi.mock("@sentry/sveltekit", () => ({
   sentryHandle: vi.fn(),
   handleErrorWithSentry: vi.fn(),
 }));
-vi.mock("@pitchou/server/session.ts", () => ({ readSession: vi.fn() }));
+vi.mock(import("@pitchou/server/session.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readSession: vi.fn(),
+}));
 vi.mock("#lib/server/session.ts", () => ({
   readSessionToken: vi.fn(),
   setSessionCookie: vi.fn(),
@@ -110,6 +113,7 @@ describe("authentication responses", () => {
       expect(response.headers.get("location")).toBe("/auth/acces-refuse");
       expect(input.resolve).not.toHaveBeenCalled();
       expect(setSessionCookie).toHaveBeenCalledWith(input.event.cookies, "session-token");
+      expect(input.event.locals.sessionReference).toBe(sessionReference("session-token"));
     },
   );
 

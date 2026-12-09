@@ -1,4 +1,5 @@
 import { lockDossierAccess, recalculateAssignments } from "@pitchou/server/dossierRouting.ts";
+import { sessionReference } from "@pitchou/server/session.ts";
 import { getSessionUser } from "@pitchou/server/users.ts";
 import { afterEach, expect, test, vi } from "vitest";
 import { POST } from "../../../admin/src/routes/api/dossiers/[dossierId]/simuler-synchronisation/+server.ts";
@@ -16,6 +17,10 @@ test.each([
   vi.stubEnv("PUBLIC_PITCHOU_ENV", "staging");
   const actor = await admin();
   const user = await getSessionUser(actor.id);
+  const locals: App.Locals = Object.assign(
+    { user },
+    { sessionReference: sessionReference(actor.token) },
+  );
   const revocation = await db.transaction();
   await lockDossierAccess(revocation);
   let response: Promise<unknown> | undefined;
@@ -26,7 +31,7 @@ test.each([
     await revocation("auth_permission_bundle").where({ user_id: actor.id }).delete();
     response = Promise.resolve(
       POST({
-        locals: { user },
+        locals,
         params: { dossierId: "1" },
         request: new Request("http://localhost/api/dossiers/1/simuler-synchronisation", {
           method: "POST",
