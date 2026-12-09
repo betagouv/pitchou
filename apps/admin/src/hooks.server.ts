@@ -4,7 +4,7 @@ import * as Sentry from "@sentry/sveltekit";
 
 import { withSentryResponseStatus } from "@pitchou/common/sentryResponse.ts";
 import { withPrivateCacheControl } from "@pitchou/server/privateResponse.ts";
-import { readSession } from "@pitchou/server/session.ts";
+import { readSession, sessionReference } from "@pitchou/server/session.ts";
 import { hasExpectedOrigin } from "@pitchou/server/requestOrigin.ts";
 
 import { readSessionToken, setSessionCookie } from "#lib/server/session.ts";
@@ -24,7 +24,10 @@ const authenticate: Handle = async ({ event, resolve }) => {
   const session = token ? await readSession(token) : null;
   event.locals.user = session ? (({ idToken, ...user }) => user)(session) : null;
   // Re-set the cookie so its lifetime slides along with the session row.
-  if (token && session) setSessionCookie(event.cookies, token);
+  if (token && session) {
+    event.locals.sessionReference = sessionReference(token);
+    setSessionCookie(event.cookies, token);
+  }
 
   // The login flow itself stays reachable without a session.
   if (routeId?.startsWith("/auth/")) {

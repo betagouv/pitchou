@@ -4,6 +4,7 @@ declare global {
   namespace App {
     interface Locals {
       user: SessionUser | null;
+      sessionReference?: string;
     }
     interface PageData {
       user?: Pick<SessionUser, "email" | "permissions"> | null;

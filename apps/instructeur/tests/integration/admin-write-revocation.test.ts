@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { saveUser } from "@pitchou/server/administration/users.ts";
+import { createSession, sessionReference } from "@pitchou/server/session.ts";
 import { getSessionUser } from "@pitchou/server/users.ts";
 import { db } from "../setup/db.ts";
 import { admin } from "../helpers/administration.ts";
@@ -14,6 +15,14 @@ test.each(["deactivation", "permission revocation"])(
       .returning("*");
     await db("auth_permission_bundle").insert({ user_id: target.id, bundle: "administrateur" });
     const user = await getSessionUser(target.id);
+    const token = await createSession(
+      { userId: target.id, email: target.email, name: "Test", idToken: null },
+      db,
+    );
+    const locals: App.Locals = Object.assign(
+      { user },
+      { sessionReference: sessionReference(token) },
+    );
     const groupe = await db("activite_groupe").first();
     const reading = Promise.withResolvers<void>();
     let stream!: ReadableStreamDefaultController<Uint8Array>;
@@ -31,9 +40,7 @@ test.each(["deactivation", "permission revocation"])(
       reading.resolve();
       return readBody();
     });
-    const response = Promise.resolve(
-      POST({ request, locals: { user } } as Parameters<typeof POST>[0]),
-    ).then(
+    const response = Promise.resolve(POST({ request, locals } as Parameters<typeof POST>[0])).then(
       (result) => result.status,
       (error: unknown) => {
         if (error && typeof error === "object" && "status" in error) return error.status;
