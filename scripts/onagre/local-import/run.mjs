@@ -9,51 +9,27 @@ import { writeProject, writeMembership } from "./grouping.mjs";
 import { getReviewer, grantLocalReview, finalizeRouting } from "./routing.mjs";
 import { lockDossierAccess } from "../../../libs/server/src/dossierRouting.ts";
 import { assertNoUnreviewedDuplicates } from "./reconciliation.mjs";
-import { readReconciledLinks } from "./linked.mjs";
 import { prepareReviewedLocation } from "./locations.mjs";
 import { writeAttachments } from "./attachments.mjs";
-import { enrichLinkedDemande } from "./enrich.mjs";
 import { derivedDepotDate } from "./depot.mjs";
 import { creatorRecords, moveImportedComment, relatedRecordTarget } from "./notes.mjs";
 
 export async function importSamples(client, projects, reviewerEmail, options = {}) {
   validateProjects(projects);
   await lockDossierAccess(client.trx);
-  const { excluded, blockedSiblings } = await assertNoUnreviewedDuplicates(client, projects);
+  await assertNoUnreviewedDuplicates(client, projects);
   const reviewer =
     reviewerEmail === undefined ? undefined : await getReviewer(client, reviewerEmail);
   const report = [];
   for (const project of projects) {
-    const links = await readReconciledLinks(client, project);
-    const byDemande = new Map(links.map((link) => [link.source_key, link]));
-    const unlinked = project.demandes.filter((demande) => !byDemande.has(demande.identity.key));
-    if (links.length > 0) {
-      report.push(...(await enrichLinkedDemandes(client, project, byDemande, options)));
-      if (unlinked.length === 0) continue;
-      if (blockedSiblings.has(project.identity.sourceId)) {
-        for (const demande of unlinked)
-          report.push({
-            sourceKey: demande.identity.key,
-            projectKey: project.identity.key,
-            projectId: links[0].project_id,
-            reconciliation: "scope_review_required",
-            outcomes: [],
-            retainedRemovedRecords: [],
-            issues: demande.issues,
-          });
-        continue;
-      }
-    }
-    const samples = unlinked.map(prepareReviewedLocation);
-    const group =
-      links.length > 0 ? { targetId: links[0].project_id } : await writeProject(client, project);
+    const samples = project.demandes.map(prepareReviewedLocation);
+    const group = await writeProject(client, project);
     const demandes = await importDemandes(
       client,
       samples,
       reviewer,
       options,
       project.proposal.name,
-      excluded.get(project.identity.sourceId),
     );
     for (let index = 0; index < demandes.length; index++) {
       const demande = demandes[index];
@@ -76,9 +52,7 @@ export async function importSamples(client, projects, reviewerEmail, options = {
   const samples = new Map(
     projects.flatMap((project) => project.demandes.map((d) => [d.identity.key, d])),
   );
-  const imported = report.filter(
-    (item) => item.dossierId && item.reconciliation !== "linked_existing",
-  );
+  const imported = report.filter((item) => item.dossierId);
   const groupOutcomes = await finalizeRouting(
     client,
     imported.map((item) => ({ dossierId: item.dossierId, sample: samples.get(item.sourceKey) })),
@@ -92,28 +66,7 @@ export async function importSamples(client, projects, reviewerEmail, options = {
   return report;
 }
 
-async function enrichLinkedDemandes(client, project, links, options) {
-  const report = [];
-  for (const demande of project.demandes) {
-    const link = links.get(demande.identity.key);
-    if (!link) continue;
-    const enrichment = await enrichLinkedDemande(client, demande, link.dossier_id, options);
-    report.push({
-      sourceKey: demande.identity.key,
-      dossierId: link.dossier_id,
-      projectId: link.project_id,
-      projectKey: project.identity.key,
-      reconciliation: "linked_existing",
-      outcomes: enrichment.outcomes,
-      enrichment,
-      retainedRemovedRecords: [],
-      issues: demande.issues,
-    });
-  }
-  return report;
-}
-
-async function importDemandes(client, samples, reviewer, options, projectName, excluded) {
+async function importDemandes(client, samples, reviewer, options, projectName) {
   const keys = new Set();
   for (const sample of samples) {
     validateSample(sample);
@@ -123,7 +76,7 @@ async function importDemandes(client, samples, reviewer, options, projectName, e
   const report = [];
   for (const sample of samples) {
     const key = sample.identity.key;
-    const fields = await prepareDossier(client, sample, projectName, excluded);
+    const fields = await prepareDossier(client, sample, projectName);
     if (sample.proposal.speciesImpacts?.length)
       await validateSpeciesReferences(client, sample.proposal.speciesImpacts);
     const dossier = await writeRecord(client, key, key, "dossier", fields, {});
@@ -223,7 +176,7 @@ async function writeRelatedRecord(client, key, record, parent) {
   return moved && result.status === "unchanged" ? { ...result, status: "moved" } : result;
 }
 
-async function prepareDossier(client, sample, projectName, excluded) {
+async function prepareDossier(client, sample, projectName) {
   const key = sample.identity.key,
     fields = {
       ...sample.proposal.dossier,
@@ -265,12 +218,7 @@ async function prepareDossier(client, sample, projectName, excluded) {
       ).rows
     : [];
   // Source IDs identify demandes; Onagre display codes are not unique in the dump.
-  // Only exact, hash-checked negative reviews from the locked preflight can bypass a code clash.
-  if (
-    matches.some(
-      (row) => String(row.id) !== owned?.target_id && !row.imported_onagre && !excluded.has(row.id),
-    )
-  )
+  if (matches.some((row) => String(row.id) !== owned?.target_id && !row.imported_onagre))
     throw new Error(`Existing unowned dossier for ${key}; automatic adoption is disabled.`);
   // Earlier imports attached a generated species workbook. Keep managing the field, now null,
   // so replay detaches it; a pointer edited locally since raises a conflict to reconcile.

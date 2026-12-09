@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { connect, localTargetPort } from "./local-import/connection.mjs";
 import { assertIgnoredFile } from "./local-import/files.mjs";
 import { validateProjects } from "./local-import/projects.mjs";
-import { readReconciledLinks } from "./local-import/linked.mjs";
 import {
   reconciliationSource,
   reconciliationTargets,
@@ -21,7 +20,6 @@ assertIgnoredFile(output + ".csv");
 const sources = [],
   emptyProjects = [];
 const ids = new Set();
-const projectPaths = new Map();
 let demandes = 0;
 for (const filename of (await readdir(directory)).filter((name) => name.endsWith(".json")).sort()) {
   const path = join(directory, filename);
@@ -36,7 +34,6 @@ for (const filename of (await readdir(directory)).filter((name) => name.endsWith
   const source = reconciliationSource(project);
   if (ids.has(source.projectId)) throw new Error(`Duplicate source project: ${source.projectId}`);
   ids.add(source.projectId);
-  projectPaths.set(source.projectId, path);
   sources.push(source);
   demandes += project.demandes.length;
 }
@@ -47,47 +44,12 @@ try {
   await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
   const targets = await reconciliationTargets(client);
   const projects = reconcileProjects(sources, targets).filter((p) => p.candidates.length);
-  const hasLedger = (
-    await client.query(
-      "SELECT to_regclass('onagre_import.reconciled_demande') IS NOT NULL AS present",
-    )
-  ).rows[0].present;
-  const linkedProjects = new Set(
-    hasLedger
-      ? (
-          await client.query("SELECT DISTINCT project_key FROM onagre_import.reconciled_demande")
-        ).rows.map((r) => r.project_key)
-      : [],
-  );
-  for (const item of projects) {
-    item.requiresReview = true;
-    if (!linkedProjects.has(`onagre-national:projet:${item.projectId}`)) continue;
-    const project = JSON.parse(await readFile(projectPaths.get(item.projectId), "utf8"));
-    try {
-      const links = await readReconciledLinks(client, project);
-      item.reviewedLinks = links.map((r) => ({
-        demandeKey: r.source_key,
-        dossierId: r.dossier_id,
-      }));
-      item.unlinkedDemandeKeys = project.demandes
-        .filter((d) => !links.some((r) => r.source_key === d.identity.key))
-        .map((d) => d.identity.key);
-      item.requiresReview =
-        item.unlinkedDemandeKeys.length > 0 ||
-        item.candidates.some((c) => !links.some((r) => r.dossier_id === c.dossierId));
-    } catch (error) {
-      item.linkReviewError = error.message;
-    }
-  }
   const summary = {
     preparedProjects: sources.length,
     preparedDemandes: demandes,
     emptyProjectsSkipped: emptyProjects.length,
     existingUnownedRecords: targets.length,
     projectsWithDetectedMatch: projects.length,
-    projectsRequiringReview: projects.filter((p) => p.requiresReview).length,
-    projectsFullyReconciled: projects.filter((p) => !p.requiresReview).length,
-    reviewedLinks: projects.reduce((count, p) => count + (p.reviewedLinks?.length ?? 0), 0),
     existingRecordsInCandidates: new Set(
       projects.flatMap((p) => p.candidates.map((c) => c.dossierId)),
     ).size,
@@ -129,7 +91,6 @@ try {
       "reference_pitchou",
       "indices",
       "demandes_onagre",
-      "revue_requise",
     ],
   ];
   for (const p of projects)
@@ -142,7 +103,6 @@ try {
         c.reference,
         c.reasons.join(" | "),
         c.demandeIds.join(" | "),
-        p.requiresReview ? "oui" : "non — lien vérifié",
       ]);
   await writeFile(output + ".csv", rows.map((row) => row.map(cell).join(",")).join("\n") + "\n", {
     mode: 0o600,

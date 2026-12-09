@@ -1,11 +1,4 @@
-import {
-  createOnagreMatcher,
-  normalizeOnagreReference,
-  onagreReferences,
-} from "../../../libs/server/src/onagre/reconciliation.ts";
-import { readReconciledLinks } from "./linked.mjs";
-import { readExcludedCandidates } from "./exclusions.mjs";
-import { reviewedRelatedCandidates } from "./related.mjs";
+import { createOnagreMatcher } from "../../../libs/server/src/onagre/reconciliation.ts";
 
 export function reconciliationSource(project) {
   const rows = project.demandes.flatMap((d) => d.source?.rows?.projet ?? []);
@@ -59,39 +52,12 @@ export async function assertNoUnreviewedDuplicates(client, projects) {
   await client.query("LOCK TABLE public.dossier IN SHARE ROW EXCLUSIVE MODE");
   const targets = await reconciliationTargets(client);
   const match = createOnagreMatcher(targets);
-  const reconciled = new Map();
-  const excluded = new Map();
-  const blockedSiblings = new Set();
   const conflicts = [];
   for (const project of projects) {
     const source = reconciliationSource(project);
-    const exclusions = await readExcludedCandidates(client, project);
-    excluded.set(source.projectId, exclusions);
-    const links = await readReconciledLinks(client, project);
-    const related = await reviewedRelatedCandidates(
-      client,
-      links.map((link) => link.decision),
-    );
-    reconciled.set(
-      source.projectId,
-      new Set([...links.map((link) => link.dossier_id), ...related]),
-    );
-    const candidates = match(source).filter(
-      (candidate) =>
-        !reconciled.get(source.projectId).has(candidate.dossierId) &&
-        !exclusions.has(candidate.dossierId),
-    );
-    const unlinked = project.demandes.filter(
-      (demande) => !links.some((link) => link.source_key === demande.identity.key),
-    );
-    if (candidates.length > 0 && (links.length === 0 || unlinked.length === 0))
+    const candidates = match(source);
+    if (candidates.length > 0)
       conflicts.push({ projectId: source.projectId, projectName: source.name, candidates });
-    if (
-      links.length > 0 &&
-      unlinked.length > 0 &&
-      (candidates.length > 0 || !confirmedSingleDemandeScope(project, source, links))
-    )
-      blockedSiblings.add(source.projectId);
   }
   if (conflicts.length > 0) {
     const error = new Error(
@@ -100,16 +66,4 @@ export async function assertNoUnreviewedDuplicates(client, projects) {
     error.reconciliation = conflicts;
     throw error;
   }
-  return { excluded, blockedSiblings };
-}
-
-function confirmedSingleDemandeScope(project, source, links) {
-  if (links.length !== 1 || project.omittedDemandes?.length) return false;
-  const [link] = links;
-  const demande = project.demandes.find((entry) => entry.identity.key === link.source_key);
-  const targetReferences = onagreReferences(link.current.onagre_demande_identifier);
-  const explicit = source.demandes.filter(
-    ({ code }) => code && targetReferences.has(normalizeOnagreReference(code)),
-  );
-  return explicit.length === 1 && explicit[0].id === demande?.identity.sourceId;
 }

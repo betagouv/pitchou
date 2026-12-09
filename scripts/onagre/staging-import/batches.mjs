@@ -36,7 +36,7 @@ export function batches({
             ),
         ))
           await client.query(
-            "INSERT INTO onagre_import.staging_progress(bundle_sha256,project_key) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+            "INSERT INTO onagre_import.import_progress(bundle_sha256,project_key) VALUES ($1,$2) ON CONFLICT DO NOTHING",
             [progressSha256, entry.project.identity.key],
           );
         await client.finish(true);
@@ -75,9 +75,7 @@ export function batches({
 function tallyResults(report, results) {
   report.demandes += results.length;
   for (const result of results) {
-    if (result.reconciliation === "scope_review_required")
-      report.heldDemandes.push({ projectKey: result.projectKey, sourceKey: result.sourceKey });
-    if (result.reconciliation === "linked_existing")
+    if (result.enrichment)
       report.enrichment.push({
         dossierId: result.dossierId,
         sourceKey: result.sourceKey,

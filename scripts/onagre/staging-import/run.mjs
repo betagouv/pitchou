@@ -28,7 +28,6 @@ export async function run({
     created: 0,
     updated: 0,
     enrichment: [],
-    heldDemandes: [],
     preservedEdits: 0,
     failures: [],
     batches: 0,
@@ -88,13 +87,16 @@ function progressHash(sha256, attachments) {
 }
 
 async function loadProgress(client, progressSha256) {
-  await client.query(`CREATE TABLE IF NOT EXISTS onagre_import.staging_progress (
+  await client.query(`CREATE TABLE IF NOT EXISTS onagre_import.import_progress (
     bundle_sha256 text NOT NULL, project_key text NOT NULL, completed_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (bundle_sha256, project_key)
   )`);
+  await client.query(
+    "COMMENT ON TABLE onagre_import.import_progress IS 'Import progress, to resume where it stopped.'",
+  );
   const rows = (
     await client.query(
-      "SELECT project_key FROM onagre_import.staging_progress WHERE bundle_sha256=$1",
+      "SELECT project_key FROM onagre_import.import_progress WHERE bundle_sha256=$1",
       [progressSha256],
     )
   ).rows;
