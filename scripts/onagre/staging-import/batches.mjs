@@ -27,14 +27,7 @@ export function batches({
       if (apply) {
         // A failed DB commit can only leave immutable, unreferenced attachment objects.
         await objects.upload(files);
-        for (const entry of items.filter(
-          ({ project }) =>
-            !results.some(
-              (result) =>
-                result.projectKey === project.identity.key &&
-                result.reconciliation === "scope_review_required",
-            ),
-        ))
+        for (const entry of items)
           await client.query(
             "INSERT INTO onagre_import.import_progress(bundle_sha256,project_key) VALUES ($1,$2) ON CONFLICT DO NOTHING",
             [progressSha256, entry.project.identity.key],

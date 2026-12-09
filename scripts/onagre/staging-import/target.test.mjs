@@ -16,7 +16,6 @@ test("accepts only the pinned staging target with email protection", () => {
     { PITCHOU_APP: "admin" },
     { STAGING_EMAIL_ALLOWLIST: "" },
     { STAGING_RESET_DATA: "true" },
-    { ONAGRE_DEPLOYMENT_ROLE: "workspace" },
     { S3_BUCKET: "pitchou-production" },
     { AWS_ENDPOINT_URL_S3: "https://example.org" },
     {

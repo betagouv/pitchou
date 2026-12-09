@@ -14,7 +14,6 @@ export function assertStagingTarget(env) {
   if (
     env.PUBLIC_PITCHOU_ENV !== "staging" ||
     env.PITCHOU_APP !== "instructeur" ||
-    env.ONAGRE_DEPLOYMENT_ROLE ||
     env.STAGING_RESET_DATA === "true" ||
     !env.STAGING_EMAIL_ALLOWLIST?.trim() ||
     url.hostname !== target.host ||

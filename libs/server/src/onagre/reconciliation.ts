@@ -27,7 +27,7 @@ export type ReconciliationCandidate = {
   name: string | null;
 };
 
-export function normalizeOnagreReference(value: string | null | undefined): string {
+function normalizeOnagreReference(value: string | null | undefined): string {
   return (value ?? "")
     .normalize("NFKC")
     .replaceAll(/[‐‑‒–—−]/gu, "-")
@@ -37,7 +37,7 @@ export function normalizeOnagreReference(value: string | null | undefined): stri
 }
 
 /** Extract complete codes without accepting numeric prefixes of longer references. */
-export function onagreReferences(value: string | null | undefined): Set<string> {
+function onagreReferences(value: string | null | undefined): Set<string> {
   const normalized = normalizeOnagreReference(value);
   return new Set([
     ...(normalized ? [normalized] : []),
