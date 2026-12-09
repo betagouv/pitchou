@@ -82,6 +82,34 @@ test("group routing writes and previews require group management even for dossie
   expect(await db("dossier_group_override")).toHaveLength(0);
 });
 
+test("the group form saves a previewed group with a current admin session", async () => {
+  const actor = await admin();
+  const name = "Groupe créé par formulaire";
+  const rules = [{ departments: ["75"], communes: [], activites: [] }];
+  const preview = await post(actor.token, "/api/groupes-instructeurs/apercu", {
+    name,
+    rules,
+    active: true,
+    members: [],
+  });
+  expect(preview.status).toBe(200);
+  const { token } = await preview.json();
+
+  const response = await fetchAuthenticated(actor.token, `${ADMIN_BASE_URL}/groupes-instructeurs`, {
+    method: "POST",
+    headers: { accept: "text/html" },
+    body: new URLSearchParams({
+      name,
+      rules: JSON.stringify(rules),
+      active: "on",
+      previewToken: token,
+    }),
+  });
+
+  expect(response.status).toBe(200);
+  expect(await db("groupe_instructeurs").where({ name }).first("active")).toEqual({ active: true });
+});
+
 test.each([
   [{ departments: [], communes: [], activites: [] }],
   [{ departments: ["XX"], communes: [], activites: [] }],
