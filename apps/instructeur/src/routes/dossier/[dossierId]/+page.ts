@@ -1,5 +1,6 @@
-import { error, redirect } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
+import { RequestError } from "#lib/shared/http.ts";
 import { getDossierFull } from "#lib/dossier/dossier.ts";
 import {
   loadNotificationByDossierForCurrentInstructeur,
@@ -24,10 +25,12 @@ export const load: PageLoad = async ({ params, parent, url }) => {
   // mode changes — and the mode decides which payload the server sends.
   const readOnly = url.searchParams.get("lecture") === "1";
 
-  const [dossier] = await Promise.all([getDossierFull(id, { readOnly }), loadRelationSuivi()]);
-
-  if (!dossier) {
-    redirect(307, "/");
+  try {
+    await Promise.all([getDossierFull(id, { readOnly }), loadRelationSuivi()]);
+  } catch (failure) {
+    if (failure instanceof RequestError && [401, 403, 404].includes(failure.status))
+      error(failure.status, "Ce dossier n’est pas accessible.");
+    throw failure;
   }
 
   return { dossierId: id, readOnly, fullWidth: true };

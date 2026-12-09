@@ -80,7 +80,10 @@ function wrapGetDossierFull(
     // the server is the one that decides what it contains.
     if (readOnly) dossierURL.searchParams.set("lecture", "1");
 
-    const ret: DossierFull | undefined = await json(dossierURL.toString(), commonRequestInit);
+    const ret: DossierFull | undefined = await json(dossierURL.toString(), {
+      ...commonRequestInit,
+      cache: "no-store",
+    });
 
     if (!ret) {
       throw new TypeError(`Aucun dossier trouvé avec id '${dossierId}'`);

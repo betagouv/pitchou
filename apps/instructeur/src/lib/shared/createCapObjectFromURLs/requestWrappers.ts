@@ -1,15 +1,8 @@
-import { json, text } from "#lib/shared/http.ts";
+import { json, RequestError, text } from "#lib/shared/http.ts";
+
+export { RequestError };
 
 const commonRequestInit = { headers: { Accept: "application/json" } };
-
-export class RequestError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 export function wrapGETUrl(url: string | undefined): any {
   return url ? () => json(url, commonRequestInit) : undefined;

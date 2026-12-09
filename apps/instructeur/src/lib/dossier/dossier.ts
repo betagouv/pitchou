@@ -1,4 +1,5 @@
 import { SvelteMap } from "svelte/reactivity";
+import { RequestError } from "#lib/shared/http.ts";
 import { store, setDossierFull } from "#lib/state/store.svelte.ts";
 import { enqueueNotificationRequest, formatNotification } from "./notification.ts";
 import { registerReviewSnapshot } from "./notification/snapshot.ts";
@@ -93,33 +94,8 @@ export function updateDossierNextDueDate(
   });
 }
 
-/**
- * Preview and editable payloads are cached separately. Only dossiers whose
- * access is actually "lecture" may use the read-only cache without preview mode;
- * an owner's stripped preview must never become editable.
- */
-export async function getDossierFull(
-  id: DossierFull["id"],
-  { readOnly = false }: { readOnly?: boolean } = {},
-): Promise<DossierFull> {
-  const readOnlyDossier = store.readOnlyDossiers.get(id);
-  const dossierFullInStore = readOnly
-    ? readOnlyDossier
-    : (store.fullDossiers.get(id) ??
-      (readOnlyDossier?.access === "lecture" ? readOnlyDossier : undefined));
-
-  if (dossierFullInStore) {
-    // stale-while-revalidate: return the cached dossier for instant navigation,
-    // and refresh it in the background so the store catches up with changes
-    // made elsewhere (e.g. a synchronization with DN)
-    refreshDossierFull(id, { readOnly }).catch((err) => {
-      console.error(`Échec du rafraîchissement du dossier ${id}`, err);
-    });
-    return dossierFullInStore;
-  }
-
-  return refreshDossierFull(id, { readOnly });
-}
+// Reopening waits for the server's current access decision.
+export { refreshDossierFull as getDossierFull };
 
 export async function refreshDossierFull(
   id: DossierFull["id"],
@@ -143,7 +119,21 @@ export async function fetchDossierFullSnapshot(
   if (!capabilities.recupérerDossierComplet)
     throw new TypeError(`Capability recupérerDossierComplet manquante`);
 
-  const dossierFull = await capabilities.recupérerDossierComplet(id, readOnly);
+  const dossierFull = await capabilities
+    .recupérerDossierComplet(id, readOnly)
+    .catch((failure: unknown) => {
+      if (
+        capabilities === store.capabilities &&
+        failure instanceof RequestError &&
+        [401, 403, 404].includes(failure.status)
+      ) {
+        store.fullDossiers.delete(id);
+        store.readOnlyDossiers.delete(id);
+        store.dossierSummaries.delete(id);
+        store.notificationByDossier.delete(id);
+      }
+      throw failure;
+    });
   if (capabilities !== store.capabilities)
     throw new Error("La session a changé pendant le chargement du dossier.");
 
@@ -151,7 +141,7 @@ export async function fetchDossierFullSnapshot(
     // Preserve cached local edits. An empty preview cache has no edits to protect
     // and must receive the restricted payload for the page to finish loading.
     const kept = (readOnly ? store.readOnlyDossiers : store.fullDossiers).get(id);
-    if (kept) return kept;
+    if (kept && kept.access === dossierFull.access) return kept;
   }
 
   // The server strips the dossier as soon as the cap only has read access, even
@@ -162,6 +152,7 @@ export async function fetchDossierFullSnapshot(
     store.readOnlyDossiers.set(id, dossierFull);
     if (dossierFull.access === "lecture") {
       store.fullDossiers.delete(id);
+      if (store.dossierSummaries.get(id)?.access !== "lecture") store.dossierSummaries.delete(id);
       if (!dossierFull.notificationSnapshot) store.notificationByDossier.delete(id);
     }
   } else {
