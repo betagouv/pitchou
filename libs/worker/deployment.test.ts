@@ -36,7 +36,6 @@ async function runStart(app: string, migrationStatus: number, staging = false) {
         PITCHOU_APP: app,
         PUBLIC_PITCHOU_ENV: staging ? "staging" : "",
         STAGING_RESET_DATA: "false",
-        ONAGRE_DEPLOYMENT_ROLE: "",
         START_TEST_LOG: log,
       },
       encoding: "utf8",

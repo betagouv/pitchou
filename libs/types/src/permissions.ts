@@ -1,7 +1,6 @@
 export const PERMISSIONS = {
   "dossier:read": "Consulter les dossiers",
   "dossier:instruct": "Instruire les dossiers autorisés",
-  "admin:onagre:manage": "Préparer la migration Onagre",
   "admin:access": "Accéder à l'administration",
   "admin:dossiers:create": "Créer des dossiers",
   "admin:dossiers:update": "Modifier les dossiers",
@@ -47,7 +46,7 @@ export const PERMISSION_GROUPS = [
   },
   {
     label: "Administration : synchronisation",
-    permissions: ["admin:sync:run", "admin:sync:simulate", "admin:onagre:manage"],
+    permissions: ["admin:sync:run", "admin:sync:simulate"],
   },
 ] satisfies { label: string; permissions: Permission[] }[];
 export const BUNDLES = {
