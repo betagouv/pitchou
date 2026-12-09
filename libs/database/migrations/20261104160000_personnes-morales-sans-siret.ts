@@ -17,7 +17,12 @@ export async function up(knex: Knex) {
     );
   });
   await knex.schema.alterTable("porteur_de_projet", (table) => {
-    table.integer("personne_morale_sans_siret").index();
+    table
+      .integer("personne_morale_sans_siret")
+      .index()
+      .comment(
+        "Porteur that is a personne morale without a known SIRET, alongside personne physique and personne morale.",
+      );
     table
       .foreign("personne_morale_sans_siret")
       .references("id")

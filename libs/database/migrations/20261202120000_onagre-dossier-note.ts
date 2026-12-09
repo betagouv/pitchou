@@ -3,6 +3,9 @@ import type { Knex } from "knex";
 // Onagre information kept for administrators only; never shown in instructor comments.
 export async function up(db: Knex): Promise<void> {
   await db.schema.createTable("onagre_dossier_note", (table) => {
+    table.comment(
+      "Onagre notes visible to administrators only. Used to check dossiers during the Onagre import (end of 2026).",
+    );
     table.uuid("id").primary().defaultTo(db.raw("gen_random_uuid()"));
     table
       .integer("dossier")
