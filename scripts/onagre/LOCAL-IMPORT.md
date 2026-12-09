@@ -99,12 +99,8 @@ and `mediaType`. The default importer run previews additions and conflicts in
 its report. An applied run verifies every supplied checksum before recording and
 uploading a file. Unavailable originals are reported separately.
 
-Imported consultations retain Onagre's service saisines, regulatory opinions
-and optional opinions. A dated regulatory response links to a compatible
-saisine on the same demande when each has a unique counterpart within four
-calendar months. If several saisines are compatible, an exact transmission
-date and a filename explicitly identifying the saisine and its council can
-establish a unique link. Source entries that cannot be paired are still displayed.
+Only the prepared `avis_expert` records are imported. Onagre's service saisines
+and optional opinions are not kept.
 
 Prepared demandes leave `proposal.dossier.depot_date` null: the importer derives it from the immutable source rows as the earliest of `projet.datereceptionprojet` and the demande's `ddep_depot_date` (its `demandes.datereception`), stored at midnight UTC. It stays null only when both dates are missing.
 
@@ -112,7 +108,7 @@ Within each demande, `proposal.dossier` contains prepared business fields and `p
 
 `main_activite` accepts an existing Pitchou activity code or reviewed label. The importer resolves it against the target database's activity referentiel and stores its canonical label, as Pitchou expects. Unknown or ambiguous activities stop the import; it never creates a new activity.
 
-Supported prepared records include `decision_administrative`, `prescription`, `avis_expert`, `commentaire` and `evenement_phase_dossier`. Optional `proposal.speciesImpacts` entries populate the existing species impact table and its required source spreadsheet. Prepared porteurs and contacts use the dedicated structures below. The original-file manifest supplies attachment bytes, and the prepared source supplies the Onagre consultation entries. Draft proposals are accepted for local review. Approval statuses do not authorize production writes.
+Supported prepared records include `decision_administrative`, `prescription`, `avis_expert`, `commentaire` and `evenement_phase_dossier`. Optional `proposal.speciesImpacts` entries populate the existing species impact table and its required source spreadsheet. Prepared porteurs and contacts use the dedicated structures below. The original-file manifest supplies attachment bytes. Draft proposals are accepted for local review. Approval statuses do not authorize production writes.
 
 Migration constraint: adding a database field, UI field or other extension to Pitchou requires the owner's explicit prior consent. A missing destination for an Onagre value does not authorize extending Pitchou. First consider existing fields, comments or retaining the value only in the private source archive.
 
