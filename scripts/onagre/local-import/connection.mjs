@@ -94,7 +94,9 @@ export async function initialize(client, environment = "development") {
     END IF;
   END $$`);
   await client.query("CREATE SCHEMA IF NOT EXISTS onagre_import");
-  await client.query(`COMMENT ON SCHEMA onagre_import IS 'Bookkeeping for the Onagre → Pitchou migration scripts (scripts/onagre). Tracks the identity of every imported record, reviewed links between Onagre demandes and existing dossiers, rejected look-alike candidates, and staging import progress. The application reads it to recognise dossiers imported from Onagre. Do not edit by hand.'`);
+  await client.query(
+    `COMMENT ON SCHEMA onagre_import IS 'Bookkeeping for the Onagre → Pitchou migration scripts (scripts/onagre). Tracks the identity of every imported record, reviewed links between Onagre demandes and existing dossiers, rejected look-alike candidates, and staging import progress. The application reads it to recognise dossiers imported from Onagre. Do not edit by hand.'`,
+  );
   await client.query(`CREATE TABLE IF NOT EXISTS onagre_import.identity (
     dossier_key text NOT NULL, source_key text NOT NULL, table_name text NOT NULL,
     target_id text NOT NULL, last_fields jsonb NOT NULL,

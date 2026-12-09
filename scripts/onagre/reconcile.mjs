@@ -55,9 +55,7 @@ try {
   const linkedProjects = new Set(
     hasLedger
       ? (
-          await client.query(
-            "SELECT DISTINCT project_key FROM onagre_import.reconciled_demande",
-          )
+          await client.query("SELECT DISTINCT project_key FROM onagre_import.reconciled_demande")
         ).rows.map((r) => r.project_key)
       : [],
   );
