@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx";
 import { randomUUID } from "node:crypto";
 import { db } from "../setup/db.ts";
-import { createDossier } from "../factories/index.ts";
+import { createDossier, createGroupeInstructeurs } from "../factories/index.ts";
 import { putPendingUpload } from "./fileStorage.ts";
 import { validCreation } from "../../../admin/src/lib/server/dossierValidation/creationFixture.ts";
 
@@ -17,6 +17,8 @@ const changelog = {
 
 export async function adminWriteFixture() {
   const dossier = await createDossier(db, { source: "pitchou" });
+  const dossierGroup = await createGroupeInstructeurs(db);
+  const [user] = await db("auth_user").insert({ email: "reader@example.test" }).returning("id");
   const groupe = await db("activite_groupe").first();
   const activite = await db("activite").first();
   const label = await db("activite_label").first();
@@ -32,6 +34,8 @@ export async function adminWriteFixture() {
   const attachment = await putPendingUpload("Contenu", "piece.pdf");
   return {
     dossier: dossier.id,
+    dossierGroup: dossierGroup.id,
+    user: user.id,
     groupe,
     activite,
     label,
@@ -42,7 +46,8 @@ export async function adminWriteFixture() {
 }
 
 export function adminWriteCases(fixture: Awaited<ReturnType<typeof adminWriteFixture>>) {
-  const { dossier, groupe, activite, label, entry, species, attachment } = fixture;
+  const { dossier, dossierGroup, user, groupe, activite, label, entry, species, attachment } =
+    fixture;
   return [
     {
       method: "POST",
@@ -104,6 +109,16 @@ export function adminWriteCases(fixture: Awaited<ReturnType<typeof adminWriteFix
     { method: "DELETE", path: `/dossiers/${dossier}/pieces-jointes/${randomUUID()}` },
     { method: "POST", path: `/dossiers/${dossier}/especes-impactees`, body: { file: species } },
     { method: "DELETE", path: `/dossiers/${dossier}/especes-impactees` },
+    {
+      method: "POST",
+      path: `/dossiers/${dossier}/affectations`,
+      body: { groupId: dossierGroup, mode: "include", accessLevel: "read" },
+    },
+    {
+      method: "POST",
+      path: `/dossiers/${dossier}/acces-utilisateurs`,
+      body: { userId: user, accessLevel: "read" },
+    },
   ];
 }
 
@@ -115,6 +130,8 @@ export async function adminWriteSnapshot() {
     "espece_protegee_modification",
     "changelog",
     "dossier",
+    "dossier_group_override",
+    "dossier_user_access",
     "file",
     "evenement_phase_dossier",
     "edge_dossier__fichier_pieces_jointes_petitionnaire",

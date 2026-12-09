@@ -62,10 +62,11 @@ export async function saveDossierAssignment(
   groupId: string,
   mode: AssignmentMode,
   accessLevel: AccessLevel = "instruct",
+  database: Knex = db,
 ) {
   if (!["auto", "include", "exclude"].includes(mode)) throw new TypeError("Affectation invalide");
   parseAccessLevel(accessLevel);
-  return db.transaction(async (trx) => {
+  return database.transaction(async (trx) => {
     await trx.raw("select pg_advisory_xact_lock(2105102026)");
     await requireGroupManager(trx, actor);
     if (!(await trx("dossier").where({ id: dossierId }).first()))

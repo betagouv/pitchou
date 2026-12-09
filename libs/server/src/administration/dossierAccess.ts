@@ -34,10 +34,11 @@ export async function saveDossierUserAccess(
   dossierId: number,
   userId: number,
   accessLevel: AccessLevel | null,
+  database: Knex = db,
 ) {
   if (!Number.isSafeInteger(userId) || userId < 1) throw new TypeError("Utilisateur invalide");
   if (accessLevel !== null) parseAccessLevel(accessLevel);
-  return db.transaction(async (trx) => {
+  return database.transaction(async (trx) => {
     await trx.raw("select pg_advisory_xact_lock(2105102026)");
     await requireGroupManager(trx, actor);
     if (!(await trx("dossier").where({ id: dossierId }).first()))
