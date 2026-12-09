@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
 
+// Name Knex generated when the table was still called évènement_phase_dossier.
 const constraint = "évènement_phase_dossier_dossier_phase_horodatage_unique";
 
 // Onagre phases often have no reliable date, so "timestamp" becomes nullable.

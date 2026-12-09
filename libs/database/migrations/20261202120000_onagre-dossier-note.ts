@@ -1,7 +1,9 @@
 import type { Knex } from "knex";
 
-// Onagre information kept for administrators only; never shown in instructor comments.
-export async function up(db: Knex): Promise<void> {
+// Some Onagre information has no place in Pitchou but helps administrators check imported dossiers:
+// species and impact details the mapping could not keep, and the Onagre account that created the
+// demande, which is not a Pitchou user. It is kept apart from instructor comments.
+export async function up(db: Knex) {
   await db.schema.createTable("onagre_dossier_note", (table) => {
     table.comment(
       "Onagre notes visible to administrators only. Used to check dossiers during the Onagre import (end of 2026).",
@@ -19,10 +21,13 @@ export async function up(db: Knex): Promise<void> {
     table.text("content").notNullable();
     table.timestamp("created_at", { useTz: true }).notNullable().defaultTo(db.fn.now());
     table.timestamp("updated_at", { useTz: true });
+    table.check(
+      "kind IN ('species_precision', 'demande_creator')",
+      [],
+      "onagre_dossier_note_kind_check",
+    );
   });
   await db.raw(`
-    ALTER TABLE onagre_dossier_note
-      ADD CONSTRAINT onagre_dossier_note_kind_check CHECK (kind IN ('species_precision'));
     CREATE FUNCTION onagre_dossier_note_touch() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
       NEW.updated_at = now();
@@ -33,7 +38,7 @@ export async function up(db: Knex): Promise<void> {
   `);
 }
 
-export async function down(db: Knex): Promise<void> {
+export async function down(db: Knex) {
   await db.schema.dropTable("onagre_dossier_note");
   await db.raw("DROP FUNCTION IF EXISTS onagre_dossier_note_touch()");
 }

@@ -1,11 +1,14 @@
 import type { Knex } from "knex";
 
+// Many Onagre porteurs are organisations whose SIRET cannot be verified.
+// They become a third kind of porteur, kept per dossier; integer ids follow personne_physique and personne_morale.
+
 export async function up(knex: Knex) {
   await knex.schema.createTable("personne_morale_sans_siret", (table) => {
     table.comment(
       "Per-dossier personne morale whose SIRET is unknown. Never merged by name or SIREN.",
     );
-    table.increments("id").primary();
+    table.increments("id");
     table.text("name").notNullable();
     table.text("address");
     table.string("siren", 9);
