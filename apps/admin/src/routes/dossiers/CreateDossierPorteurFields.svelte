@@ -1,11 +1,6 @@
 <script lang="ts">
   import PersonneMoraleSansSiretFields from "./PersonneMoraleSansSiretFields.svelte";
-  import {
-    porteurFieldIds,
-    porteurFormErrors,
-    type PorteurField,
-    type PorteurForm,
-  } from "./createDossierPorteur.ts";
+  import { porteurFieldIds, porteurFormErrors, type PorteurForm } from "./createDossierPorteur.ts";
 
   let {
     form = $bindable(),
@@ -13,7 +8,7 @@
     disabled,
   }: { form: PorteurForm; showErrors: boolean; disabled: boolean } = $props();
   const errors = $derived(showErrors ? porteurFormErrors(form) : {});
-  const errorId = (field: PorteurField) => `${porteurFieldIds[field]}-error`;
+  const errorId = (field: keyof typeof porteurFieldIds) => `${porteurFieldIds[field]}-error`;
 </script>
 
 {#snippet textInput(field: "lastName" | "firstNames" | "siret", label: string, hint?: string)}

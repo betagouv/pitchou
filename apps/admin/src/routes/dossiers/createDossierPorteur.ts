@@ -25,12 +25,11 @@ export const emptyPorteurForm = (): PorteurForm => ({
 });
 
 /** Id of the input that receives the focus for each field. */
-export const porteurFieldIds: Record<PorteurField, string> = {
+export const porteurFieldIds: Record<Exclude<PorteurField, "personneMoraleSansSiret">, string> = {
   type: "new-porteur-physique",
   lastName: "new-porteur-last-name",
   firstNames: "new-porteur-first-names",
   siret: "new-porteur-siret",
-  personneMoraleSansSiret: "personne-morale-sans-siret-name",
 };
 
 /** Errors of the porteur de projet, in display order; empty when it can be created. */
@@ -50,6 +49,14 @@ export function porteurFormErrors(form: PorteurForm): Partial<Record<PorteurFiel
     ...(form.lastName.trim() ? {} : { lastName: "Renseignez le nom." }),
     ...(form.firstNames.trim() ? {} : { firstNames: "Renseignez le prénom." }),
   };
+}
+
+/** Id of the first invalid input, which receives the focus; undefined when the form is valid. */
+export function firstInvalidPorteurFieldId(form: PorteurForm): string | undefined {
+  const [field] = Object.keys(porteurFormErrors(form)) as PorteurField[];
+  if (field !== "personneMoraleSansSiret") return field && porteurFieldIds[field];
+  const [subField] = Object.keys(personneMoraleSansSiretErrors(form.personneMoraleSansSiret));
+  return `personne-morale-sans-siret-${subField}`;
 }
 
 export function porteurPayload(

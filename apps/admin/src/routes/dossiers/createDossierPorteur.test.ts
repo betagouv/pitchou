@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { emptyPorteurForm, porteurFormErrors, porteurPayload } from "./createDossierPorteur.ts";
+import {
+  emptyPorteurForm,
+  firstInvalidPorteurFieldId,
+  porteurFormErrors,
+  porteurPayload,
+} from "./createDossierPorteur.ts";
 
 describe("porteurFormErrors", () => {
   test("requires a porteur type", () => {
@@ -21,6 +26,18 @@ describe("porteurFormErrors", () => {
     );
     expect(porteurFormErrors({ ...form, siret: "432 296 234 00029" })).toEqual({});
   });
+});
+
+test("the focus goes to the first invalid input, inside the personne morale sans SIRET too", () => {
+  expect(firstInvalidPorteurFieldId(emptyPorteurForm())).toBe("new-porteur-physique");
+  const form = { ...emptyPorteurForm(), type: "personne_morale_sans_siret" as const };
+  expect(firstInvalidPorteurFieldId(form)).toBe("personne-morale-sans-siret-name");
+  const named = { name: "Association", address: "", siren: "123" };
+  expect(firstInvalidPorteurFieldId({ ...form, personneMoraleSansSiret: named })).toBe(
+    "personne-morale-sans-siret-siren",
+  );
+  const valid = { ...named, siren: "123 456 789" };
+  expect(firstInvalidPorteurFieldId({ ...form, personneMoraleSansSiret: valid })).toBeUndefined();
 });
 
 test("the payload only carries the fields of the chosen type", () => {

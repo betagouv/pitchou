@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { personneMoraleSansSiretErrors } from "./personneMoraleSansSiret.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { onMount, tick } from "svelte";
   import { goto } from "$app/navigation";
@@ -11,10 +10,8 @@
   import CreateDossierPorteurFields from "./CreateDossierPorteurFields.svelte";
   import {
     emptyPorteurForm,
-    porteurFieldIds,
-    porteurFormErrors,
+    firstInvalidPorteurFieldId,
     porteurPayload,
-    type PorteurField,
   } from "./createDossierPorteur.ts";
 
   let { onClose }: { onClose: () => void } = $props();
@@ -32,16 +29,12 @@
 
   async function create(event: SubmitEvent) {
     event.preventDefault();
-    const [invalidField] = Object.keys(porteurFormErrors(porteur)) as PorteurField[];
-    if (invalidField) {
+    const invalidFieldId = firstInvalidPorteurFieldId(porteur);
+    if (invalidFieldId) {
       // Shown under each invalid field, with the focus on the first one.
       showPorteurErrors = true;
       await tick();
-      const fieldId =
-        invalidField === "personneMoraleSansSiret"
-          ? `personne-morale-sans-siret-${Object.keys(personneMoraleSansSiretErrors(porteur.personneMoraleSansSiret))[0]}`
-          : porteurFieldIds[invalidField];
-      document.querySelector<HTMLElement>(`#${CSS.escape(fieldId)}`)?.focus();
+      document.querySelector<HTMLElement>(`#${CSS.escape(invalidFieldId)}`)?.focus();
       return;
     }
     saving = true;
