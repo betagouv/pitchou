@@ -34,7 +34,7 @@ own. The bundle gives every occurrence of a SIRET the company metadata of its fi
 in project order, in every part, so the import order does not change company metadata.
 
 ```sh
-node --import tsx scripts/onagre/staging-bundle.mjs backups/onagre/migration/full/projects backups/onagre/staging-bundle-YYYYMMDD/bundle.json.gz reviewed-cutoff-name 2
+node --import tsx scripts/onagre/write-bundle.mjs staging backups/onagre/migration/full/projects backups/onagre/staging-bundle-YYYYMMDD/bundle.json.gz reviewed-cutoff-name 2
 ```
 
 The header carries no species reference rows: staging already holds the local reference tables,
@@ -45,8 +45,10 @@ Run in a foreground Scalingo one-off container on `pitchou-staging` in
 the Scalingo CLI reads `--import` as its own flag. The deployed image drops the root development
 dependencies, so run through `@pitchou/database`, which ships `tsx`, as `scripts/start.sh` does,
 with absolute paths. The entry point
-pins the database, bucket and staging email protection. No production target is
-accepted. Example commands, run from the operator machine:
+pins the database, bucket and staging email protection, and accepts only a bundle
+whose header names staging (`write-bundle.mjs staging`). Production has its own
+entry point and runbook: [PRODUCTION.md](PRODUCTION.md). Example commands, run
+from the operator machine:
 
 ```sh
 scalingo --region osc-secnum-fr1 --app pitchou-staging run --file bundle-part-1-of-2.json.gz "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/staging-import.mjs /tmp/uploads/bundle-part-1-of-2.json.gz SHA256 20"
