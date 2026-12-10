@@ -11,6 +11,7 @@ import {
 } from "@pitchou/server/database/prescription.ts";
 import { getDossierIdFromDecisionAdministrative } from "@pitchou/server/database/decision_administrative.ts";
 import { logDossierActions } from "@pitchou/server/database/action_dossier.ts";
+import type { ActionDossierInitializer } from "@pitchou/types/database/public/ActionDossier.ts";
 import type Prescription from "@pitchou/types/database/public/Prescription.ts";
 
 const prescriptionProperties = new Set([
@@ -88,14 +89,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const transaction = await createTransaction();
   try {
     await lockDossierAccess(transaction);
-    let dossierId;
-    if (prescriptionData.id) {
-      dossierId = await requireDossierAccess(
-        await getDossierIdFromPrescription(prescriptionData.id, transaction),
-        userId,
-        transaction,
-      );
-    }
+    const sourceDossierId = prescriptionData.id
+      ? await requireDossierAccess(
+          await getDossierIdFromPrescription(prescriptionData.id, transaction),
+          userId,
+          transaction,
+        )
+      : undefined;
+    let dossierId = sourceDossierId;
     if (prescriptionData.decision_administrative) {
       dossierId = await requireDossierAccess(
         await getDossierIdFromDecisionAdministrative(
@@ -113,20 +114,26 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const prescriptionId = modification
       ? await updatePrescription(prescriptionData, transaction)
       : await addPrescription(prescriptionData, transaction);
-    await logDossierActions(
-      [
-        {
-          dossier: authorizedDossierId,
-          type: modification ? "prescription_modifiee" : "prescription_ajoutee",
-          data: {
-            article_number: prescriptionData.article_number ?? null,
-            email_notification: hasChangedValues(current, prescriptionData),
-          },
-          author_personne: userId,
-        },
-      ],
-      transaction,
-    );
+    const transferred = sourceDossierId !== undefined && sourceDossierId !== authorizedDossierId;
+    const actions: ActionDossierInitializer[] = [];
+    if (transferred) {
+      actions.push({
+        dossier: sourceDossierId,
+        type: "prescription_transferee",
+        author_personne: userId,
+      });
+    }
+    actions.push({
+      dossier: authorizedDossierId,
+      type: modification ? "prescription_modifiee" : "prescription_ajoutee",
+      data: {
+        ...(transferred && { transferred: true }),
+        article_number: prescriptionData.article_number ?? null,
+        email_notification: hasChangedValues(current, prescriptionData),
+      },
+      author_personne: userId,
+    });
+    await logDossierActions(actions, transaction);
     await transaction.commit();
     return json(prescriptionId);
   } catch (err) {

@@ -151,10 +151,16 @@ const displayByType: Record<string, (data: ActionData) => ActionDisplay> = {
   }),
   prescription_modifiee: (d) => ({
     icon: "fr-icon-list-unordered",
-    label: "Prescription modifiée" + (str(d, "article_number") ? " — article" : ""),
+    label:
+      (d.transferred === true ? "Prescription reçue d’un autre dossier" : "Prescription modifiée") +
+      (str(d, "article_number") ? " — article" : ""),
     value: str(d, "article_number") ?? undefined,
   }),
   prescription_supprimee: () => ({ icon: "fr-icon-delete-line", label: "Prescription supprimée" }),
+  prescription_transferee: () => ({
+    icon: "fr-icon-list-unordered",
+    label: "Prescription transférée vers un autre dossier",
+  }),
   controle_ajoute: (d) => ({
     icon: "fr-icon-check-line",
     label: "Contrôle ajouté" + (str(d, "result") ? " :" : ""),
@@ -162,10 +168,16 @@ const displayByType: Record<string, (data: ActionData) => ActionDisplay> = {
   }),
   controle_modifie: (d) => ({
     icon: "fr-icon-check-line",
-    label: "Contrôle modifié" + (str(d, "result") ? " :" : ""),
+    label:
+      (d.transferred === true ? "Contrôle reçu d’un autre dossier" : "Contrôle modifié") +
+      (str(d, "result") ? " :" : ""),
     value: str(d, "result") ?? undefined,
   }),
   controle_supprime: () => ({ icon: "fr-icon-delete-line", label: "Contrôle supprimé" }),
+  controle_transfere: () => ({
+    icon: "fr-icon-check-line",
+    label: "Contrôle transféré vers un autre dossier",
+  }),
   controle_retour_conformite: () => ({
     icon: "fr-icon-success-line",
     label: "Retour à la conformité d'une prescription",

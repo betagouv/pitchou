@@ -2,7 +2,11 @@ import { fetchAuthenticated } from "../helpers/auth.ts";
 import { expect, test } from "vitest";
 
 import { db } from "../setup/db.ts";
-import { createInstructeurWithDossier } from "../factories/index.ts";
+import {
+  attachDossierToGroupe,
+  createDossier,
+  createInstructeurWithDossier,
+} from "../factories/index.ts";
 import { INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
 
 // Everything an instructeur does in the Contrôle tab has to appear in the dossier
@@ -121,4 +125,46 @@ test("supprimer une décision administrative est tracé", async () => {
   expect(deleted.status).toBe(204);
 
   await expect(actionTypes(dossier.id)).resolves.toContain("decision_supprimee");
+});
+
+test("records departures and arrivals in the history of both dossiers", async () => {
+  const source = await setup("instructeur@example.test");
+  const destination = await createDossier(db);
+  await attachDossierToGroupe(db, destination.id, source.groupeId);
+  const [destinationDecision] = await db("decision_administrative")
+    .insert({ dossier: destination.id, type: "Arrêté dérogation" })
+    .returning("id");
+  const [sourcePrescription, destinationPrescription] = await db("prescription")
+    .insert([
+      { decision_administrative: source.decision.id },
+      { decision_administrative: destinationDecision.id },
+    ])
+    .returning("id");
+  const [controle] = await db("controle")
+    .insert({ prescription: sourcePrescription.id })
+    .returning("id");
+
+  const movedControle = await post("controle", source.cap, {
+    id: controle.id,
+    prescription: destinationPrescription.id,
+  });
+  expect(movedControle.status).toBe(200);
+  const movedPrescription = await post("prescription", source.cap, {
+    id: sourcePrescription.id,
+    decision_administrative: destinationDecision.id,
+  });
+  expect(movedPrescription.status).toBe(200);
+
+  const departures = await db("action_dossier")
+    .where({ dossier: source.dossier.id })
+    .orderBy("type");
+  expect(departures.map(({ type, data }) => ({ type, data }))).toEqual([
+    { type: "controle_transfere", data: {} },
+    { type: "prescription_transferee", data: {} },
+  ]);
+  const arrivals = await db("action_dossier").where({ dossier: destination.id }).orderBy("type");
+  expect(arrivals).toMatchObject([
+    { type: "controle_modifie", data: { transferred: true } },
+    { type: "prescription_modifiee", data: { transferred: true } },
+  ]);
 });
