@@ -1,7 +1,7 @@
 <script lang="ts">
   import MultiSelectFilter from "@pitchou/ui/MultiSelectFilter.svelte";
   import { departements } from "@pitchou/common/departements.ts";
-  import { listAssignedDepartements } from "./filterOptions.ts";
+  import { listDepartementOptions } from "./filterOptions.ts";
   import { changeLocalisation, LOCALISATION_LABEL, type Localisation } from "./localisation.ts";
   import type { DossiersQuery } from "./query.ts";
 
@@ -24,7 +24,7 @@
       : [...departements.map(({ code }) => code), ...unofficialDepartmentCodes],
   );
   const departementOptions = $derived(
-    listAssignedDepartements(new Set(departementCodes)).map(({ code, name }) => ({
+    listDepartementOptions(new Set(departementCodes)).map(({ code, name }) => ({
       value: code,
       label: `${code} — ${name}`,
     })),

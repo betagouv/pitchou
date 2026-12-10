@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import {
-  listAssignedDepartements,
+  listDepartementOptions,
   defaultDossiersQuery,
   readDossiersQuery,
   buildDossiersSearchParams,
@@ -15,8 +15,8 @@ import { navigateDossiers } from "./navigation.ts";
 const assigned = defaultDossiersQuery();
 const france = changeLocalisation(assigned, "france");
 
-test("assigned options list the given territories, sorted, with their names", () => {
-  expect(listAssignedDepartements(new Set(["49", "unknown", "33"]))).toEqual([
+test("département options list the given codes, sorted, with their names", () => {
+  expect(listDepartementOptions(new Set(["49", "unknown", "33"]))).toEqual([
     { code: "33", name: "Gironde" },
     { code: "49", name: "Maine-et-Loire" },
     { code: "unknown", name: "unknown" },

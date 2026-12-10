@@ -40,7 +40,7 @@ export function activiteFilterEntries(
   return [...grouped, ...loose];
 }
 
-export function listAssignedDepartements(codes: ReadonlySet<string>): DepartementOption[] {
+export function listDepartementOptions(codes: ReadonlySet<string>): DepartementOption[] {
   return [...codes]
     .map((code) => ({ code, name: departementNameByCode.get(code) ?? code }))
     .sort((a, b) => a.code.localeCompare(b.code, "fr", { numeric: true }));
