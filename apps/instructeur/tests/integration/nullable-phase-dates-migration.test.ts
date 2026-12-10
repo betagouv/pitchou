@@ -16,7 +16,12 @@ test("undated phases keep one event per phase, follow write order and block the 
       phase: "Instruction",
       timestamp: new Date("2025-01-01"),
     });
+    const storage = () =>
+      db("pg_class").where({ relname: "evenement_phase_dossier" }).first("relfilenode");
+    const before = await storage();
     await db.transaction(up);
+    // Existing events keep their storage: no table rewrite locks the phase history.
+    expect(await storage()).toEqual(before);
 
     // The importer writes one event per statement, all in the same transaction.
     await db.transaction(async (trx) => {
