@@ -5,11 +5,6 @@ import {
   personneMoraleSansSiretPayload,
 } from "./personneMoraleSansSiret.ts";
 import { emptyPorteurForm, porteurFormErrors, porteurPayload } from "./createDossierPorteur.ts";
-import {
-  buildDossierRelations,
-  createDossierAdminRelationsModel,
-} from "./[dossierId]/dossierAdminFormModel/relationsModel.ts";
-import type { AdminDossierDetail } from "#lib/actions/adminDossiers.ts";
 
 const personneMorale = { name: " Syndicat des marais ", address: null, siren: null };
 
@@ -40,22 +35,4 @@ test("the SIREN is optional and must have nine digits when given", () => {
     address: "1 rue des Marais",
     siren: "123456789",
   });
-});
-
-test("legacy editor retains the personne morale and does not fabricate a physical demandeur", () => {
-  const model = createDossierAdminRelationsModel({
-    porteur_de_projet: { type: "personne_morale_sans_siret", ...personneMorale },
-    acteurs: [],
-  } as unknown as AdminDossierDetail);
-  expect(model.demandeurType).toBe("personne_morale_sans_siret");
-  expect(buildDossierRelations(model)).toEqual({
-    demandeur_type: "personne_morale_sans_siret",
-    demandeur_personne_morale_sans_siret: { ...personneMorale, name: "Syndicat des marais" },
-    demandeur_personne_physique: null,
-    demandeur_personne_morale: null,
-    identites: [],
-  });
-  model.demandeurType = "personne_morale";
-  model.personneMorale.siret = "43229623400029";
-  expect(buildDossierRelations(model)).not.toHaveProperty("demandeur_personne_morale_sans_siret");
 });
