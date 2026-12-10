@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import type { DossiersQuery } from "./listModel.ts";
   import type { DossiersListOptions } from "@pitchou/types/dossierList.ts";
   import { clearFilters } from "./listModel.ts";
@@ -31,6 +32,14 @@
   const resultsLabel = $derived(`Voir ${numberResults} résultat${numberResults > 1 ? "s" : ""}`);
 
   let dialogElement: HTMLDialogElement | undefined = $state();
+
+  // The drawer is unmounted as it closes, which skips the native return of the focus to the
+  // control that opened it, so it is done here.
+  const opener = document.activeElement;
+  onDestroy(() => {
+    if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected)
+      opener.focus();
+  });
 
   let panel = $state<"filtres" | "especes">("filtres");
   $effect(() => {

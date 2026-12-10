@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import { userEvent } from "vitest/browser";
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", async () => {
@@ -39,7 +40,10 @@ afterEach(() => {
 async function openDrawer() {
   render(TousPage);
   await screen.findByTestId("card-dossier");
-  await fireEvent.click(screen.getByRole("button", { name: "Filtres" }));
+  const opener = screen.getByRole("button", { name: "Filtres" });
+  opener.focus();
+  await fireEvent.click(opener);
+  return opener;
 }
 
 test("the drawer opened on a later page stays open while it reflects each ticked filter", async () => {
@@ -75,4 +79,20 @@ test("a filter ticked while the previous one navigates keeps the drawer open", a
     .poll(() => state.url.searchParams.getAll("phase"))
     .toEqual(["Instruction", "Contrôle"]);
   expect(drawer()).not.toBeNull();
+});
+
+test.each([
+  [
+    "« Voir N résultats »",
+    () => fireEvent.click(screen.getByRole("button", { name: /^Voir 40/u })),
+  ],
+  ["« Fermer »", () => fireEvent.click(screen.getByRole("button", { name: "Fermer" }))],
+  ["the backdrop", () => fireEvent.click(drawer()!)],
+  ["Escape", () => userEvent.keyboard("{Escape}")],
+])("closing the drawer with %s puts the focus back on « Filtres »", async (_, close) => {
+  const opener = await openDrawer();
+  expect(drawer()).not.toBeNull();
+  await close();
+  await expect.poll(drawer).toBeNull();
+  expect(opener).toHaveFocus();
 });
