@@ -114,6 +114,17 @@ test("publishes page badges and reloads membership/options after unfollowing wit
   expect(legacy).not.toHaveBeenCalled();
 });
 
+test("unfollowing a dossier that leaves the list moves the focus to the results", async () => {
+  render(MesPage);
+  await screen.findByText("Followed project");
+  const star = screen.getByRole("button", { name: "Ne plus suivre" });
+  star.focus();
+  await fireEvent.click(star);
+  await screen.findByText(/Vous ne suivez aucun dossier/u);
+  const results = screen.getByRole("region", { name: "Liste des dossiers" });
+  await expect.poll(() => document.activeElement).toBe(results);
+});
+
 test("assignment save invalidates the server page and filter choices without full notifications", async () => {
   render(MesPage);
   await screen.findByText("Followed project");

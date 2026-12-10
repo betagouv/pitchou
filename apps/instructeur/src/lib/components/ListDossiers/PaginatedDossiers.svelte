@@ -63,6 +63,14 @@
     results?.focus();
   }
 
+  // A follow change resolves once the list shows it, which may have removed the focused card.
+  const keepingFocus =
+    (change: (id: Dossier["id"]) => Promise<void>) => async (id: Dossier["id"]) => {
+      await change(id);
+      await tick();
+      if (document.activeElement === document.body) focusResults();
+    };
+
   function focusActionsTrigger(id: DossierSummary["id"] | undefined) {
     const trigger = document.querySelector<HTMLButtonElement>(
       `button[aria-controls="dossier-actions-menu-${id}"]`,
@@ -160,8 +168,8 @@
     {followedIds}
     {notificationViewed}
     {notificationUpdatedAt}
-    {follow}
-    {leave}
+    follow={keepingFocus(follow)}
+    leave={keepingFocus(leave)}
     {emptyListMessage}
   />
 </div>
