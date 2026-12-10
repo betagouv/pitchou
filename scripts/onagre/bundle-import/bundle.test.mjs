@@ -49,20 +49,50 @@ test("validates the complete streamed bundle before exposing any projects", asyn
   }
   try {
     const digest = await write([header, entry]);
-    const valid = await readBundle(path, digest);
+    const valid = await readBundle(path, digest, "staging");
     const results = [];
     for await (const item of valid.projects()) results.push(item.project);
     assert.deepEqual(results, [project]);
-    await assert.rejects(readBundle(path, "b".repeat(64)), /SHA256/u);
-    await assert.rejects(readBundle(path, await write([header])), /Incomplete/u);
+    await assert.rejects(readBundle(path, "b".repeat(64), "staging"), /SHA256/u);
+    await assert.rejects(readBundle(path, await write([header]), "staging"), /Incomplete/u);
     await assert.rejects(
-      readBundle(path, await write([header, { ...entry, sha256: "c".repeat(64) }])),
+      readBundle(path, await write([header, { ...entry, sha256: "c".repeat(64) }]), "staging"),
       /checksum/u,
     );
     await assert.rejects(
-      readBundle(path, await write([{ ...header, projectCount: 2 }, entry, entry])),
+      readBundle(path, await write([{ ...header, projectCount: 2 }, entry, entry]), "staging"),
       /Duplicate/u,
     );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a bundle is imported only into the environment its header names", async () => {
+  const dir = await fs.mkdtemp(join(tmpdir(), "pitchou-bundle-target-"));
+  const path = join(dir, "bundle.gz");
+  async function write(target) {
+    const rows = [{ ...header, target }, entry];
+    const bytes = gzipSync(rows.map((row) => JSON.stringify(row)).join("\n"));
+    await fs.writeFile(path, bytes);
+    return hash(bytes);
+  }
+  try {
+    const staging = await write("pitchou-staging");
+    await assert.rejects(
+      readBundle(path, staging, "production"),
+      /written for staging, not production/u,
+    );
+    const production = await write("pitchou-production");
+    assert.equal((await readBundle(path, production, "production")).target, "pitchou-production");
+    await assert.rejects(
+      readBundle(path, production, "staging"),
+      /written for production, not staging/u,
+    );
+    const other = await write(undefined);
+    for (const environment of ["staging", "production"])
+      await assert.rejects(readBundle(path, other, environment), /an unknown target/u);
+    await assert.rejects(readBundle(path, production, "development"), /Unsupported/u);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

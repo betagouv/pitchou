@@ -36,7 +36,7 @@ export async function connect(env) {
     { db: "especes_pro_3731", username: "dev" },
   );
 }
-export async function connectDatabase(connection, expected) {
+export async function connectDatabase(connection, expected, environment) {
   const db = knex({
     client: "pg",
     connection,
@@ -49,12 +49,16 @@ export async function connectDatabase(connection, expected) {
     await db.destroy();
     throw new Error("Unexpected database identity.");
   }
-  return databaseClient(db);
+  return databaseClient(db, () => db.destroy(), environment);
 }
-/** One import transaction at a time over a Knex instance; `close` releases the database. */
-export function databaseClient(db, close = () => db.destroy()) {
+/**
+ * One import transaction at a time over a Knex instance; `close` releases the database. Only a
+ * client opened for production, after the production guard, can initialize a production import.
+ */
+export function databaseClient(db, close = () => db.destroy(), environment = undefined) {
   let trx;
   return {
+    environment,
     get trx() {
       if (!trx || trx.isCompleted()) throw new Error("An active import transaction is required");
       return trx;
@@ -86,7 +90,10 @@ export function databaseClient(db, close = () => db.destroy()) {
   };
 }
 export async function initialize(client, environment = "development") {
-  if (!["development", "staging"].includes(environment))
+  if (
+    (client.environment === "production") !== (environment === "production") ||
+    !["development", "staging", "production"].includes(environment)
+  )
     throw new Error("Unsupported import environment");
   await client.query("SET LOCAL statement_timeout = '20s'");
   await client.query("SET LOCAL lock_timeout = '3s'");

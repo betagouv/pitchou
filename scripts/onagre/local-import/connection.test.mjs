@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { databaseTestClient, databaseTestsSkipped } from "./disposable.mjs";
+import { databaseClient, initialize } from "./connection.mjs";
 
 test(
   "commit failures are reported and a later transaction can still commit",
@@ -29,3 +30,34 @@ test(
     }
   },
 );
+
+test("only a client opened for production initializes a production import", async () => {
+  const opened = (environment) => {
+    const queries = [];
+    const client = databaseClient({ destroy: async () => {} }, undefined, environment);
+    return {
+      queries,
+      environment: client.environment,
+      query: async (sql) => {
+        queries.push(sql);
+        return { rows: [] };
+      },
+    };
+  };
+  for (const [clientEnvironment, environment] of [
+    [undefined, "production"],
+    ["staging", "production"],
+    ["production", "staging"],
+    ["production", "development"],
+    [undefined, "preview"],
+  ]) {
+    const client = opened(clientEnvironment);
+    await assert.rejects(initialize(client, environment), /Unsupported import environment/u);
+    assert.deepEqual(client.queries, []);
+  }
+  const production = opened("production");
+  await initialize(production, "production");
+  assert(production.queries.some((sql) => sql.includes("pitchou.environment")));
+  const staging = opened(undefined);
+  await initialize(staging, "staging");
+});

@@ -53,23 +53,30 @@ test("the written bundle reads back through the staging reader", async () => {
       ["2.json", "12.json"],
     );
     const [written] = await writeBundle({
+      environment: "staging",
       projectsDirectory: projects,
       output,
       reviewedThrough: "cutoff",
     });
     assert.equal(written.projects, 2);
-    const bundle = await readBundle(output, written.sha256);
+    const bundle = await readBundle(output, written.sha256, "staging");
     assert.equal(bundle.part, undefined);
     assert.equal(bundle.reviewedThrough, "cutoff");
     const read = [];
     for await (const entry of bundle.projects()) read.push(entry.project);
     assert.deepEqual(read, [project("2", "First"), second]);
     await assert.rejects(
-      writeBundle({ projectsDirectory: projects, output, reviewedThrough: "cutoff" }),
+      writeBundle({
+        environment: "staging",
+        projectsDirectory: projects,
+        output,
+        reviewedThrough: "cutoff",
+      }),
       /EEXIST/u,
     );
     await assert.rejects(
       writeBundle({
+        environment: "staging",
         projectsDirectory: projects,
         output: join(dir, "other.gz"),
         reviewedThrough: " ",
@@ -82,11 +89,48 @@ test("the written bundle reads back through the staging reader", async () => {
     );
     const failed = join(dir, "failed.gz");
     await assert.rejects(
-      writeBundle({ projectsDirectory: projects, output: failed, reviewedThrough: "cutoff" }),
+      writeBundle({
+        environment: "staging",
+        projectsDirectory: projects,
+        output: failed,
+        reviewedThrough: "cutoff",
+      }),
       /^Error: 30\.json: /u,
     );
     await assert.rejects(fs.access(failed), /ENOENT/u);
     await fs.access(output);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the header names the target environment of the bundle", async () => {
+  const dir = await fs.mkdtemp(join(tmpdir(), "pitchou-bundle-environment-"));
+  const projects = join(dir, "projects");
+  await fs.mkdir(projects);
+  await fs.writeFile(join(projects, "1.json"), JSON.stringify(project("1", "Project")));
+  try {
+    const [production] = await writeBundle({
+      environment: "production",
+      projectsDirectory: projects,
+      output: join(dir, "production.json.gz"),
+      reviewedThrough: "cutoff",
+    });
+    assert.equal(
+      (await readBundle(production.path, production.sha256, "production")).target,
+      "pitchou-production",
+    );
+    await assert.rejects(readBundle(production.path, production.sha256, "staging"), /not staging/u);
+    for (const environment of [undefined, "development"])
+      await assert.rejects(
+        writeBundle({
+          environment,
+          projectsDirectory: projects,
+          output: join(dir, "other.json.gz"),
+          reviewedThrough: "cutoff",
+        }),
+        /target environment/u,
+      );
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
@@ -115,6 +159,7 @@ test("the first occurrence of a SIRET gives its company metadata to every part",
   await fs.writeFile(join(projects, "3.json"), JSON.stringify(withCompany("3", "Third name")));
   try {
     const parts = await writeBundle({
+      environment: "staging",
       projectsDirectory: projects,
       output: join(dir, "bundle.json.gz"),
       reviewedThrough: "cutoff",
@@ -122,7 +167,7 @@ test("the first occurrence of a SIRET gives its company metadata to every part",
     });
     const names = [];
     for (const part of parts) {
-      const bundle = await readBundle(part.path, part.sha256);
+      const bundle = await readBundle(part.path, part.sha256, "staging");
       for await (const entry of bundle.projects())
         names.push(entry.project.demandes[0].proposal.porteur.values.legal_name);
     }
@@ -151,6 +196,7 @@ test("parts split projects in order and keep each part under the upload limit", 
   const output = join(dir, "bundle.json.gz");
   try {
     const parts = await writeBundle({
+      environment: "staging",
       projectsDirectory: projects,
       output,
       reviewedThrough: "cutoff",
@@ -165,18 +211,25 @@ test("parts split projects in order and keep each part under the upload limit", 
     );
     const ids = [];
     for (const [index, part] of parts.entries()) {
-      const bundle = await readBundle(part.path, part.sha256);
+      const bundle = await readBundle(part.path, part.sha256, "staging");
       assert.equal(bundle.part, `${index + 1}/2`);
       for await (const entry of bundle.projects()) ids.push(entry.project.identity.sourceId);
     }
     assert.deepEqual(ids, ["1", "2", "3"]);
     await assert.rejects(
-      writeBundle({ projectsDirectory: projects, output, reviewedThrough: "cutoff", parts: 2 }),
+      writeBundle({
+        environment: "staging",
+        projectsDirectory: projects,
+        output,
+        reviewedThrough: "cutoff",
+        parts: 2,
+      }),
       /EEXIST/u,
     );
     const small = join(dir, "small.json.gz");
     await assert.rejects(
       writeBundle({
+        environment: "staging",
         projectsDirectory: projects,
         output: small,
         reviewedThrough: "cutoff",
@@ -191,6 +244,7 @@ test("parts split projects in order and keep each part under the upload limit", 
     );
     await assert.rejects(
       writeBundle({
+        environment: "staging",
         projectsDirectory: projects,
         output: small,
         reviewedThrough: "cutoff",

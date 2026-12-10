@@ -6,9 +6,12 @@ import { progressHash } from "./progress.mjs";
 import { reportKey } from "./report.mjs";
 import { run } from "./run.mjs";
 
-if (process.argv[2] !== "--disposable")
-  throw new Error("Usage: verify-run.mjs --disposable (the staging runner commits its batches)");
-const client = await disposableClient();
+const [mode, target, ...extra] = process.argv.slice(2);
+if (mode !== "--disposable" || ![undefined, "--production"].includes(target) || extra.length > 0)
+  throw new Error("Usage: verify-run.mjs --disposable [--production] (the runner commits batches)");
+const environment = target ? "production" : "staging";
+// In production mode the client is marked as the guarded production connection would mark it.
+const client = await disposableClient(target ? "production" : undefined);
 try {
   const sourceId = Date.now();
   const project = (offset) => {
@@ -20,7 +23,7 @@ try {
       proposal: {
         dossier: {
           source: "onagre",
-          name: `Synthetic staging project ${offset}`,
+          name: `Synthetic bundle project ${offset}`,
           onagre_demande_identifier: `2099-run-${id}-001`,
           depot_date: null,
           departments: ["75"],
@@ -60,8 +63,17 @@ try {
     assert.throws(() => client.trx, /active import transaction/u);
     between.push(JSON.parse(line));
   };
-  const runBundle = (bundle, sha256, apply) =>
-    run({ client, objects, bundle, sha256, apply, attachments: new Map(), log });
+  const runBundle = (bundle, sha256, apply, runEnvironment = environment) =>
+    run({
+      client,
+      objects,
+      bundle,
+      sha256,
+      apply,
+      attachments: new Map(),
+      log,
+      environment: runEnvironment,
+    });
   const sql = async (text, values) => {
     await client.begin();
     try {
@@ -83,11 +95,21 @@ try {
   const first = "a".repeat(64);
   const projectCount = async () =>
     Number((await sql("SELECT count(*) FROM dossier_projet"))[0].count);
+  const queuedEmails = async () =>
+    Number((await sql("SELECT count(*) FROM email_notification_outbox"))[0].count);
+  const emailsBefore = await queuedEmails();
+
+  // The client of one environment never runs an import for another.
+  await assert.rejects(
+    runBundle(bundleOf(a), first, false, target ? "staging" : "production"),
+    /Unsupported import environment/u,
+  );
 
   // The dry run checks every project, keeps going after a failure and commits nothing.
   await assert.rejects(runBundle(bundleOf(a, b, c), first, false), /1 projects require/u);
   const dryRun = [...reports.values()].at(-1);
   assert.equal(dryRun.mode, "dry-run");
+  assert.equal(dryRun.environment, environment);
   assert.equal(dryRun.projects, 2);
   assert.deepEqual(
     dryRun.failures.map((failure) => [
@@ -112,6 +134,15 @@ try {
     )[0].count,
     2,
   );
+  // Imported dossiers are not arrivals: no notification, and no email queued.
+  assert.deepEqual(
+    await sql(
+      `SELECT dossier FROM notification_arrival WHERE dossier::text IN (
+        SELECT target_id FROM onagre_import.identity WHERE table_name='dossier')`,
+    ),
+    [],
+  );
+  assert.equal(await queuedEmails(), emailsBefore);
 
   // A later bundle reports local edits and deletions per demande, in a new report.
   const [{ dossier: dossierA }] = await sql(
@@ -142,7 +173,7 @@ try {
   // Resuming skips the committed projects; every run kept its own report.
   await assert.rejects(runBundle(bundleOf(a, b, c), first, true), /1 projects require/u);
   assert.equal([...reports.values()].at(-1).resumed, 2);
-  assert.equal(reports.size, 4);
+  assert.equal(reports.size, 5);
 
   // A project recorded as done whose dossier_projet disappeared stops the resume.
   await sql(
@@ -154,7 +185,7 @@ try {
     /1 project\(s\) recorded as imported by this bundle no longer have their dossier_projet \(first: onagre-national:projet:0\)/u,
   );
   console.log(
-    "Passed staging runner checks: dry run without lasting transaction or commit, failures with look-alike candidates, renamed progress column, per-demande local edits and deletions, one report per run, resume, refusal of lost projects. The disposable database is dropped.",
+    `Passed ${environment} runner checks: dry run without lasting transaction or commit, failures with look-alike candidates, renamed progress column, no notification or email, per-demande local edits and deletions, one report per run, resume, refusal of lost projects. The disposable database is dropped.`,
   );
 } finally {
   await client.end();

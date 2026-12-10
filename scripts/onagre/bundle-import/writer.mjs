@@ -3,7 +3,7 @@ import path from "node:path";
 import { createGzip } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
-import { harmoniseCompanies, hash } from "./bundle.mjs";
+import { bundleTargets, harmoniseCompanies, hash } from "./bundle.mjs";
 import { validateProjects } from "../local-import/projects.mjs";
 
 // The reader splits lines on these separators too; some prepared projects contain them.
@@ -48,11 +48,11 @@ export function splitFiles(files, parts) {
   return bounds.slice(0, -1).map((start, index) => files.slice(start, bounds[index + 1]));
 }
 
-async function writePart({ files, output, reviewedThrough, part, companies }) {
+async function writePart({ files, output, environment, reviewedThrough, part, companies }) {
   async function* rows() {
     yield bundleLine({
       formatVersion: 1,
-      target: "pitchou-staging",
+      target: bundleTargets[environment],
       reviewedThrough,
       ...(part ? { part } : {}),
       projectCount: files.length,
@@ -86,18 +86,21 @@ async function writePart({ files, output, reviewedThrough, part, companies }) {
 }
 
 /**
- * Writes the reviewed staging bundle in one or more parts: each part has a header, then one
- * checksummed project per line, gzipped, and is imported on its own with its own SHA256.
- * Species reference rows are not included: staging already holds the local reference tables, and
- * a project that needs a missing row fails individually in the import report.
+ * Writes the reviewed bundle of one target environment in one or more parts: each part has a
+ * header naming the target, then one checksummed project per line, gzipped, and is imported on its
+ * own with its own SHA256. Species reference rows are not included: the target already holds the
+ * reference tables, and a project that needs a missing row fails individually in the import report.
  */
 export async function writeBundle({
+  environment,
   projectsDirectory,
   output,
   reviewedThrough,
   parts = 1,
   maxBytes = uploadLimitBytes,
 }) {
+  if (!Object.hasOwn(bundleTargets, environment))
+    throw new Error("Name the target environment of this bundle: staging or production");
   if (typeof reviewedThrough !== "string" || !reviewedThrough.trim())
     throw new Error("Name the reviewed cutoff of this bundle");
   const files = projectFiles(projectsDirectory);
@@ -120,6 +123,7 @@ export async function writeBundle({
       const result = await writePart({
         files: chunk,
         output: outputs[index],
+        environment,
         reviewedThrough,
         part: chunks.length > 1 ? `${index + 1}/${chunks.length}` : undefined,
         companies,

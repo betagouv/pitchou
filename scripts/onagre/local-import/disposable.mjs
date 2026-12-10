@@ -2,9 +2,10 @@ import { disposableAccessDatabase } from "../../../apps/instructeur/tests/helper
 import { connect, databaseClient, initialize } from "./connection.mjs";
 
 // Verification only. The public importer still accepts only the declared local development target.
-export async function disposableClient() {
+/** A random test database; `environment` marks the client as the production importer's would be. */
+export async function disposableClient(environment) {
   const fixture = await disposableAccessDatabase();
-  return databaseClient(fixture.db, fixture.close);
+  return databaseClient(fixture.db, fixture.close, environment);
 }
 
 /**

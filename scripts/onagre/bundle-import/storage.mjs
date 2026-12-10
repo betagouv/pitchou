@@ -1,19 +1,19 @@
 import { createRequire } from "node:module";
-import { assertStagingTarget, target } from "./target.mjs";
+import { storageTarget } from "./target.mjs";
 import { reportKey } from "./report.mjs";
 const { S3Client, PutObjectCommand } = createRequire(
   new URL("../../../libs/server/package.json", import.meta.url),
 )("@aws-sdk/client-s3");
 
-export function storage(env) {
-  assertStagingTarget(env);
+export function storage(env, environment) {
+  const { bucket, endpoint } = storageTarget(env, environment);
   const client = new S3Client({
-    endpoint: target.endpoint,
+    endpoint,
     forcePathStyle: true,
     maxAttempts: 3,
   });
   async function put(Key, Body, ContentType) {
-    await client.send(new PutObjectCommand({ Bucket: target.bucket, Key, Body, ContentType }), {
+    await client.send(new PutObjectCommand({ Bucket: bucket, Key, Body, ContentType }), {
       abortSignal: AbortSignal.timeout(30000),
     });
   }

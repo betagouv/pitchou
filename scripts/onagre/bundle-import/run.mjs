@@ -16,9 +16,11 @@ export async function run({
   apply,
   limit,
   attachments,
-  environment = "staging",
+  environment,
   log = console.log,
 }) {
+  if (!["staging", "production"].includes(environment))
+    throw new Error(`Unsupported bundle environment: ${environment}`);
   const progressSha256 = progressHash(sha256, attachments);
   const report = createReport({
     apply,

@@ -5,6 +5,13 @@ import { createHash } from "node:crypto";
 import { validateProjects } from "../local-import/projects.mjs";
 export const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
+/** The header `target` of a bundle reviewed for each environment; no other bundle is imported. */
+export const bundleTargets = { staging: "pitchou-staging", production: "pitchou-production" };
+
+function environmentOf(target) {
+  return Object.keys(bundleTargets).find((environment) => bundleTargets[environment] === target);
+}
+
 async function* lines(path) {
   const input = fs.createReadStream(path).pipe(createGunzip());
   const reader = createInterface({ input, crlfDelay: Infinity });
@@ -49,7 +56,9 @@ async function* projects(path) {
   }
 }
 
-export async function readBundle(path, expectedHash) {
+export async function readBundle(path, expectedHash, environment) {
+  if (!Object.hasOwn(bundleTargets, environment))
+    throw new Error(`Unsupported bundle environment: ${environment}`);
   const digest = createHash("sha256");
   for await (const chunk of fs.createReadStream(path)) digest.update(chunk);
   if (!/^[a-f0-9]{64}$/u.test(expectedHash) || digest.digest("hex") !== expectedHash)
@@ -59,8 +68,12 @@ export async function readBundle(path, expectedHash) {
     header = row;
     break;
   }
-  if (header?.formatVersion !== 1 || header.target !== "pitchou-staging" || !header.reviewedThrough)
-    throw new Error("Expected an explicitly reviewed staging bundle");
+  if (header?.formatVersion !== 1 || !header.reviewedThrough)
+    throw new Error(`Expected an explicitly reviewed ${environment} bundle`);
+  if (header.target !== bundleTargets[environment])
+    throw new Error(
+      `This bundle was written for ${environmentOf(header.target) ?? "an unknown target"}, not ${environment}: write a ${environment} bundle`,
+    );
   // Validate every project before opening a database transaction; keep the large corpus streamed.
   const keys = new Set();
   let count = 0;
