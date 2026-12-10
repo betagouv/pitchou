@@ -3,11 +3,10 @@ import type { DossierSource } from "../dossierSource.ts";
 import type { DossierDemarcheNumerique88444 } from "../demarche-numerique/Demarche88444.ts";
 import type { DossierAccess, FrontEndDecisionAdministrative } from "./dossierDetails.ts";
 import type { PorteurDeProjet, PorteurDeProjetSummary } from "../porteurDeProjet.ts";
-import type { DossierActeur } from "../dossierActeur.ts";
+import type { DossierActeur, DossierSummaryActeur } from "../dossierActeur.ts";
 
 export type DossierPersonnesImpliquees = {
   porteur_de_projet: PorteurDeProjet | null;
-  /** Every acteur in DossierFull; only the déposants and mandataires in DossierSummary. */
   acteurs: DossierActeur[];
 };
 
@@ -71,8 +70,8 @@ export type DossierSummary = Pick<
   | "next_action_expected_from"
   | "next_due_date"
   | "onagre_demande_identifier"
-> & { phase: DossierPhase; phase_start_date: Date | null } & DossierCommonData &
-  Pick<DossierPersonnesImpliquees, "acteurs"> & {
+> & { phase: DossierPhase; phase_start_date: Date | null } & DossierCommonData & {
+    acteurs: DossierSummaryActeur[];
     porteur_de_projet: PorteurDeProjetSummary | null;
     access: DossierAccess;
     decisionsAdministratives: FrontEndDecisionAdministrative[] | undefined;

@@ -20,10 +20,6 @@ const beneficiaire = {
   involvements: ["beneficiaire" as const],
   first_names: "Jeanne",
   last_name: "Martin",
-  email: null,
-  address: null,
-  phone: null,
-  role: null,
 };
 
 test("cards without a porteur de projet name the bénéficiaire instead", () => {
