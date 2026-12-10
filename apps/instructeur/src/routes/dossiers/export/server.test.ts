@@ -67,6 +67,12 @@ test.each([
   expect(mocks.dossiers).not.toHaveBeenCalled();
 });
 
+test("names an ambiguous selection in French typography", async () => {
+  await expect(download({ query: "", dossierIds: [] })).rejects.toMatchObject({
+    body: { message: "Sélection d’export invalide." },
+  });
+});
+
 test("answers 400 to an export query that cannot be read", async () => {
   mocks.ids.mockRejectedValue(new InvalidListParamsError("Date invalide."));
   await expect(download({ query: "from=2025-02-30" })).rejects.toMatchObject({ status: 400 });

@@ -324,7 +324,7 @@ Pour la liste {liste_espèces_par_impact}, chaque élément de la liste contient
                         <tr>
                             <th scope="row"> <code>{impact}</code></th>
                             <td> texte</td>
-                            <td> Libellé du type d'impact choisi lors de la saisie des espèces (ex : <em>Destruction/mutilation de spécimens</em>, <em>Capture/relâcher immédiat</em>). Vaut <em>Type d'impact non-renseignée</em> pour les espèces saisies sans type d'impact. La liste complète est consultable dans le <a href="../referentiel-type-impact">référentiel des types d'impact</a>.</td>
+                            <td> Libellé du type d'impact choisi lors de la saisie des espèces (ex : <em>Destruction/mutilation de spécimens</em>, <em>Capture/relâcher immédiat</em>). Vaut <em>Type d’impact non renseigné</em> pour les espèces saisies sans type d'impact. La liste complète est consultable dans le <a href="../referentiel-type-impact">référentiel des types d'impact</a>.</td>
                         </tr>
                         <tr>
                             <th scope="row"> <code>{liste_espèces}</code></th>

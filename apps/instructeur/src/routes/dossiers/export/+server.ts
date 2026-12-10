@@ -21,7 +21,7 @@ export const POST: RequestHandler = async ({ url, request, locals }) => {
   let selectedIds: DossierId[];
   if (Object.hasOwn(bodyParameters, "query")) {
     if (typeof bodyParameters.query !== "string" || Object.hasOwn(bodyParameters, "dossierIds")) {
-      error(400, "Sélection d'export invalide.");
+      error(400, "Sélection d’export invalide.");
     }
     const params = new URLSearchParams(bodyParameters.query);
     // The export scope remains authoritative, even if a supplied query disagrees.
