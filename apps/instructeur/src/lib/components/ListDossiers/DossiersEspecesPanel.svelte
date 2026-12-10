@@ -31,9 +31,7 @@
 
   const especeByCD_REF = $derived(store.espèceByCD_REF);
   const allEspeces = $derived(especeByCD_REF ? [...especeByCD_REF.values()] : []);
-
   const activeFilterCount = $derived(countEspecesFilters(filters));
-
   const selectedEspeces = $derived(
     draft.espece.map((cdRef) => especeByCD_REF?.get(cdRef)).filter((e) => e !== undefined),
   );
