@@ -57,6 +57,8 @@ The prepared importer blocks unresolved candidates before inserting records. The
 
 Only the relevant importer's stable identity registry permits replay; `source = 'onagre'` alone never grants ownership. Importer-owned sibling demandes remain independent. No existing Démarche Numérique record is adopted, overwritten or automatically merged. Review must distinguish the same demande, a different demande belonging to the same project, and unrelated projects. Linking an Onagre demande to an existing record is not supported here: a project with any candidate is not imported.
 
+A refused project and its candidates are kept in three places: the reports (`failures[].reconciliation` of each staging or production run report, `projects` of a local report), the archived bundles and project files, which hold the project's full source, and the outputs of `reconcile.mjs`. Importing such a project once its candidates are reviewed as unrelated, or completing the matching Démarche Numérique dossier with its Onagre data, is a development for after the production import, as for the Onagre files: no reviewed dismissal list exists today (the former `excluded_candidate` list and `link-existing` were removed in 6c0b5712). Do not get round the check by editing the prepared names.
+
 To supply original files, set `ONAGRE_ATTACHMENT_MANIFEST` to an ignored JSON
 file with entries containing `sourceId` (the Onagre piece ID), `path`, `sha256`
 and `mediaType`. The default importer run previews additions and conflicts in
@@ -134,15 +136,16 @@ A private `onagre_import.identity` table records project, demande, membership, l
 - A missing managed field is rejected. Use an explicit null to clear it.
 - Related records removed from the JSON are retained and listed in the report. No implicit deletions occur.
 - A demande omitted from a later project file keeps its data and membership. Changed or deleted memberships require explicit reconciliation.
-- An imported record deleted in Pitchou is a local edit: a decision (with its prescriptions, including ones the source adds later), a prescription, an expert opinion, a comment, an admin note, a contact, an attachment, a species impact or a phase event stays deleted, even when the source changes. Replay reports it with the status `deleted` and keeps its identity, so it is never recreated. A phase event whose date was changed in Pitchou counts as deleted. Reassigned records, and deleted dossiers, projects, people or enterprises, still require explicit resolution.
+- An imported record deleted in Pitchou is a local edit: a decision (with its prescriptions, including ones the source adds later), a prescription, an expert opinion, a comment, an admin note, a contact, an attachment, a species impact or a phase event stays deleted, even when the source changes. Replay reports it with the status `deleted` and keeps its identity, so it is never recreated. A phase event whose date was changed in Pitchou counts as deleted. Reassigned records, and deleted dossiers, projects, people or enterprises, still require explicit resolution (see [Resolving a conflict](#resolving-a-conflict)).
 - Existing unowned dossiers with the same Onagre code are not automatically adopted. A look-alike dossier created after the import never blocks the replay of an imported demande; a project that would create a new demande is still checked against it.
 
 ### Reading the import report
 
-The local report (`ONAGRE_LOCAL_REPORT`) has one entry per demande in `dossiers`, with its Pitchou `dossierId`, its `sourceKey` (`onagre-national:demandes:<id>`) and one outcome per record: `sourceKey`, `table`, `targetId`, `status` and `preserved`. The bundle report of a staging or production run (see [STAGING.md](STAGING.md#reports)) groups the same information by demande.
+The local report (`ONAGRE_LOCAL_REPORT`) has one entry per demande in `dossiers`, with its Pitchou `dossierId`, its `sourceKey` (`onagre-national:demandes:<id>`) and one outcome per record: `sourceKey`, `table`, `targetId`, `status`, `preserved` and `updated`. The bundle report of a staging or production run (see [STAGING.md](STAGING.md#reports)) groups the same information by demande.
 
 - **Duplicates and duplicate candidates.** A project with look-alike Pitchou dossiers is not imported. The local report then holds `status: "reconciliation_required"` and `projects`; a bundle report has one `failures` entry per project, with `reconciliation`. Each entry gives the Onagre `projectId` and `projectName`, and `candidates`: the Pitchou `dossierId`, its `reference` and `name`, the matched Onagre `demandeIds`, and the `reasons` (`demande_reference`, `project_reference`, `same_name_and_department`, `similar_name_and_department`). `reconcile.mjs` lists the candidates of every project before an import.
-- **Preserved fields.** A field edited in Pitchou and left unchanged by the source is kept and listed in the outcome's `preserved`; a bundle report lists it as `<sourceKey>.<field>` in the demande's `preserved`. The project's own fields appear once, under the project key.
+- **Updated fields.** A field the source changed and Pitchou did not is written and listed in the outcome's `updated`; a bundle report lists it as `<sourceKey>.<field>` in the demande's `updated`. The import adds no entry to the dossier's history, so this list is the record of what a correction changed.
+- **Preserved fields.** A field edited in Pitchou and left unchanged by the source is kept and listed in the outcome's `preserved`; a bundle report lists it as `<sourceKey>.<field>` in the demande's `preserved`. The project's own fields, updated or preserved, appear once, under the project key.
 - **Deletions.** A record deleted in Pitchou has the status `deleted`; a bundle report lists its source key in the demande's `deleted`. Records removed from the source but kept in Pitchou are listed in `retainedRemovedRecords`.
 - **Unmapped services.** `serviceGroup` describes a demande left without its own instructor group: `without_group` with its `reason` (`unmapped_service`, `override_removed`, `existing_override`…) or `inherited`.
 - **Attachments.** `enrichment.unavailableAttachments` lists the Onagre pieces (`sourceId`, `name`) with no original file; `enrichment.conflicts` lists pieces not linked because the dossier already has a file of that name.
@@ -189,28 +192,180 @@ A new manifest changes the progress key of a bundle, so the replay goes through 
 
 ### Resolving a conflict
 
-A replay stops with `Conflict for <sourceKey>: <fields>` when both the source and Pitchou changed a field since the last import, and with `Species impacts were edited locally` or `Unowned species impacts exist` for species. `onagre_import.identity.last_fields` holds the values the import last wrote. Decide with the owner which value wins, then change only that entry, in a reviewed transaction on the target database. This is the only manual change the registry accepts.
+A replay stops on a project when Pitchou and the source both changed the same data since the last import; its batch writes nothing. `onagre_import.identity.last_fields` holds what the import last wrote. Decide with the owner which side wins, run the matching recipe below in one reviewed transaction on the target database, then replay. These recipes are the only manual changes the registry accepts. `local-import/conflicts.test.mjs` runs each SQL block of this section as written: it reproduces the error on a disposable database, applies the SQL and replays.
 
-To let the source win, realign `last_fields` with the current Pitchou value; the next replay writes the source value. Replace the table, the field and the keys (`dossier_demande` rows are keyed by `t.dossier`, `entreprise` rows by `t.siret`):
+| Error                                                                  | Recipe                                                                                |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `Conflict for <sourceKey>: <fields>`                                   | [A field changed on both sides](#a-field-changed-on-both-sides)                       |
+| `Species impacts were edited locally`, `Unowned species impacts exist` | [Species impacts changed in Pitchou](#species-impacts-changed-in-pitchou)             |
+| `Species impact removal requires explicit reconciliation`              | [A species impact removed from the source](#a-species-impact-removed-from-the-source) |
+| `Porteur edited locally; reconcile before importing`                   | [A porteur changed on both sides](#a-porteur-changed-on-both-sides)                   |
+| `Imported contact was reassigned; reconcile before importing`          | [A reassigned contact](#a-reassigned-contact)                                         |
+| `Imported record was deleted: onagre-national:demandes:<id>. …`        | [A deleted dossier](#a-deleted-dossier)                                               |
+
+The recipes use `psql` variables (in production, open the console as [PRODUCTION.md](PRODUCTION.md#sql-console) explains). First set the key of the demande:
 
 ```sql
+\set demande 'onagre-national:demandes:123'
+```
+
+A report failure gives the `projectKey` and the `message`. Record keys in a message start with their demande's key. When the message names no record, the project file lists the project's demandes (`demandes[].identity.key`): [the query above](#listing-what-changed-in-pitchou-since-the-import) on `dossier_acteur` finds a reassigned contact, and this one the demandes whose porteur was replaced since the import:
+
+<!-- recipe: porteur-changed -->
+
+```sql
+SELECT i.dossier_key, d.id AS dossier FROM onagre_import.identity i
+JOIN public.dossier d ON d.id::text = i.target_id
+WHERE i.table_name = 'dossier_porteur'
+  AND d.porteur_de_projet IS DISTINCT FROM (i.last_fields ->> 'porteurId')::integer;
+```
+
+#### A field changed on both sides
+
+To let the source win, realign `last_fields` with the current Pitchou value; the next replay writes the source value. Set the record's source key, and replace the table and the field (`dossier_demande` rows are keyed by `t.dossier`, `entreprise` rows by `t.siret`):
+
+<!-- recipe: field-source-wins -->
+
+```sql
+\set record 'onagre-national:demandes:123:prescription'
 BEGIN;
 UPDATE onagre_import.identity i
 SET last_fields = jsonb_set(i.last_fields, '{description}', to_jsonb(t) -> 'description')
 FROM public.prescription t
 WHERE i.table_name = 'prescription' AND t.id::text = i.target_id
-  AND i.dossier_key = 'onagre-national:demandes:123'
-  AND i.source_key = 'onagre-national:demandes:123:prescription';
+  AND i.dossier_key = :'demande' AND i.source_key = :'record';
 COMMIT;
 ```
 
-To keep the Pitchou value, set the field of `last_fields` to the new source value instead, for example `jsonb_set(i.last_fields, '{description}', '"Source text"')`: the next replay reports it as preserved. For an edited species impact, realign every field of its `impact_espece` entry. For unowned impacts next to imported ones, delete the rows of the list that loses: the unowned ones (the source wins), or the imported ones, after which the local list wins:
+To keep the Pitchou value, set the field of `last_fields` to the new source value instead, for example `jsonb_set(i.last_fields, '{description}', '"Source text"')`: the next replay reports it as preserved.
+
+#### Species impacts changed in Pitchou
+
+For an edited species impact, realign every field of its `impact_espece` entry, as above. For unowned impacts next to imported ones, delete the rows of the list that loses: the unowned ones (the source wins), or the imported ones, after which the local list wins and replays report the source impacts as `deleted`:
+
+<!-- recipe: species-local-list -->
 
 ```sql
-DELETE FROM impact_espece WHERE id::text IN (
+BEGIN;
+DELETE FROM public.impact_espece WHERE id::text IN (
   SELECT target_id FROM onagre_import.identity
-  WHERE dossier_key = 'onagre-national:demandes:123' AND table_name = 'impact_espece');
+  WHERE dossier_key = :'demande' AND table_name = 'impact_espece');
+COMMIT;
 ```
+
+#### A species impact removed from the source
+
+The source no longer lists an impact that an earlier import wrote: a description now linked to its activity (`…:activites:unspecified` becomes `…:activites:<id>`), or a wrongly matched taxon removed. Deleting the `impact_espece` row is not enough: its identity stays, and the error comes back. Delete both in one transaction; the next replay creates the impacts the source now lists. A local edit of the removed impact is lost: check it first with [the query above](#listing-what-changed-in-pitchou-since-the-import).
+
+<!-- recipe: species-removal -->
+
+```sql
+\set impact 'onagre-national:descriptionsespeces:456:activites:unspecified'
+BEGIN;
+DELETE FROM public.impact_espece t USING onagre_import.identity i
+WHERE i.table_name = 'impact_espece' AND t.id::text = i.target_id
+  AND i.dossier_key = :'demande' AND i.source_key = :'impact';
+DELETE FROM onagre_import.identity
+WHERE table_name = 'impact_espece' AND dossier_key = :'demande' AND source_key = :'impact';
+COMMIT;
+```
+
+#### A porteur changed on both sides
+
+The porteur was replaced in Pitchou, for example by a SIRET from the admin ([ADR 0005](../../documentation/adr/0005-personnes-morales-sans-siret.md)), and the source porteur changed too. The `last_fields` of the demande's `…:porteur` identity is nested: `proposal` is the porteur last imported, and `porteurId`, `personId`, `siret` and `personneMoraleSansSiretId` describe the `porteur_de_projet` it set.
+
+To keep the Pitchou porteur, record the new source porteur as already imported: replays then report `porteur_de_projet` as preserved, until the source porteur changes again. Print that porteur from the bundle part about to be imported (a bundle harmonises company metadata), or locally from the project file:
+
+```sh
+node --import tsx scripts/onagre/porteur-proposal.mjs production bundle-part-1-of-2.json.gz SHA256 onagre-national:demandes:123
+node --import tsx scripts/onagre/porteur-proposal.mjs backups/onagre/migration/full/projects/456.json onagre-national:demandes:123
+```
+
+and paste its single output line between the `$json$` markers:
+
+<!-- recipe: porteur-pitchou-wins -->
+
+```sql
+BEGIN;
+UPDATE onagre_import.identity
+SET last_fields = jsonb_set(last_fields, '{proposal}', $json$<printed porteur>$json$::jsonb)
+WHERE table_name = 'dossier_porteur' AND dossier_key = :'demande'
+  AND source_key = :'demande' || ':porteur';
+COMMIT;
+```
+
+To let the source win, point the registry at the porteur Pitchou has now, and adopt its personne morale sans SIRET, if any (the replacement deleted the imported one); the next replay replaces that porteur with the source's:
+
+<!-- recipe: porteur-source-wins -->
+
+```sql
+BEGIN;
+UPDATE onagre_import.identity i
+SET last_fields = i.last_fields || jsonb_build_object('porteurId', p.id,
+  'personId', p.personne_physique, 'siret', p.personne_morale,
+  'personneMoraleSansSiretId', p.personne_morale_sans_siret)
+FROM public.dossier d LEFT JOIN public.porteur_de_projet p ON p.id = d.porteur_de_projet
+WHERE i.table_name = 'dossier_porteur' AND d.id::text = i.target_id
+  AND i.dossier_key = :'demande' AND i.source_key = :'demande' || ':porteur';
+DELETE FROM onagre_import.identity
+WHERE dossier_key = :'demande' AND source_key = :'demande' || ':porteur:personne_morale_sans_siret';
+INSERT INTO onagre_import.identity (dossier_key, source_key, table_name, target_id, last_fields)
+SELECT i.dossier_key, i.source_key || ':personne_morale_sans_siret', 'personne_morale_sans_siret',
+  s.id::text, jsonb_build_object('name', s.name, 'address', s.address, 'siren', s.siren)
+FROM onagre_import.identity i
+JOIN public.dossier d ON d.id::text = i.target_id
+JOIN public.porteur_de_projet p ON p.id = d.porteur_de_projet
+JOIN public.personne_morale_sans_siret s ON s.id = p.personne_morale_sans_siret
+WHERE i.table_name = 'dossier_porteur' AND i.dossier_key = :'demande'
+  AND i.source_key = :'demande' || ':porteur';
+COMMIT;
+```
+
+#### A reassigned contact
+
+The `dossier_acteur` row of an imported contact now links another person, dossier or involvement. Pitchou's own forms delete and recreate these rows, which replays treat as a deletion, so this follows a manual change. Set the contact's source key, which prefixes its `…:person` and `…:contact` identities (`onagre-national:projet:<id>:beneficiaire` or `…:coordinateur` for the people derived from the pétitionnaire):
+
+```sql
+\set contact 'onagre-national:demandes:123:applicant'
+```
+
+To keep the link as Pitchou has it, recreate it as a new row: replays then treat the imported link as deleted in Pitchou and never recreate it.
+
+<!-- recipe: contact-pitchou-wins -->
+
+```sql
+BEGIN;
+WITH released AS (
+  DELETE FROM public.dossier_acteur t USING onagre_import.identity i
+  WHERE i.table_name = 'dossier_acteur' AND t.id::text = i.target_id
+    AND i.dossier_key = :'demande' AND i.source_key = :'contact' || ':contact'
+  RETURNING t.dossier, t.personne_physique, t.involvement)
+INSERT INTO public.dossier_acteur (dossier, personne_physique, involvement)
+SELECT dossier, personne_physique, involvement FROM released;
+COMMIT;
+```
+
+To let the source win, restore the imported link. Its involvement is `beneficiaire` for a `…:beneficiaire` contact, `personne_contact` otherwise:
+
+<!-- recipe: contact-source-wins -->
+
+```sql
+\set involvement 'personne_contact'
+BEGIN;
+UPDATE public.dossier_acteur t
+SET dossier = d.target_id::integer, personne_physique = p.target_id::integer,
+  involvement = :'involvement'
+FROM onagre_import.identity a, onagre_import.identity p, onagre_import.identity d
+WHERE a.table_name = 'dossier_acteur' AND t.id::text = a.target_id
+  AND a.dossier_key = :'demande' AND a.source_key = :'contact' || ':contact'
+  AND p.dossier_key = :'demande' AND p.source_key = :'contact' || ':person'
+  AND d.table_name = 'dossier' AND d.dossier_key = :'demande' AND d.source_key = :'demande';
+COMMIT;
+```
+
+#### A deleted dossier
+
+An imported dossier was deleted in Pitchou. A replay never recreates a dossier, and no SQL is needed: remove the demande from the `demandes` of its project file, keep the former file in the archive, and write a new bundle. When it was the project's only demande, leave the whole project file out of the new bundle, since a project needs at least one demande; its `dossier_projet` stays, without demande. The other demandes of the project replay as before. Keep the registry entries of the deleted dossier: they record what the import wrote.
 
 Imports establish notification baselines without queuing arrival emails. No mail delivery or synchronization workers are started. Source phase events remain business data, not fabricated past revisions.
 
