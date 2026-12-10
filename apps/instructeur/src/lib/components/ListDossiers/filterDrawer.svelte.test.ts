@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import { userEvent } from "vitest/browser";
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
@@ -134,4 +134,19 @@ test("« Voir N résultats » without any change keeps the page shown", async ()
   await expect.poll(drawer).toBeNull();
   expect(goto).not.toHaveBeenCalled();
   expect(state.url.searchParams.get("page")).toBe("3");
+});
+
+test("the results button no longer shows a count once the draft's results failed", async () => {
+  const fetcher = stubListRequests(() => ({ items: [makeDossier()], total: 40, scopeTotal: 40 }));
+  const answer = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (url) =>
+    url.includes("phase=") ? new Response("Error", { status: 503 }) : answer(url),
+  );
+  await openDrawer();
+  await fireEvent.click(screen.getByRole("checkbox", { name: /^Instruction$/u }));
+  await debounce();
+  await within(drawer()!).findByRole("button", { name: "Résultats indisponibles" });
+  expect(within(drawer()!).getByRole("alert").textContent?.trim()).toBe(
+    "Le chargement des résultats a échoué.",
+  );
 });

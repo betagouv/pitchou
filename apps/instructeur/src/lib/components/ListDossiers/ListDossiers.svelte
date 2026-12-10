@@ -106,6 +106,7 @@
     options={server.options}
     numberResults={controls.numberFiltered}
     resultsPending={controls.resultsPending}
+    resultsUnavailable={!!loadError}
     onApply={controls.applyFilters}
     onClose={controls.closeFilters}
   />

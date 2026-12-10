@@ -16,6 +16,8 @@
     numberResults: number;
     /** The draft's results are still loading, so `numberResults` is not theirs yet */
     resultsPending?: boolean;
+    /** The list failed to load, so `numberResults` may not be the draft's */
+    resultsUnavailable?: boolean;
     onApply: () => void;
     onClose: () => void;
   };
@@ -28,6 +30,7 @@
     showLocalisationScope = true,
     numberResults,
     resultsPending = false,
+    resultsUnavailable = false,
     onApply,
     onClose,
   }: Props = $props();
@@ -35,7 +38,9 @@
   const resultsLabel = $derived(
     resultsPending
       ? "Calcul des résultats…"
-      : `Voir ${numberResults} résultat${numberResults > 1 ? "s" : ""}`,
+      : resultsUnavailable
+        ? "Résultats indisponibles"
+        : `Voir ${numberResults} résultat${numberResults > 1 ? "s" : ""}`,
   );
 
   let dialogElement: HTMLDialogElement | undefined = $state();
@@ -118,19 +123,25 @@
       {/if}
     </div>
 
-    <footer
-      class="flex justify-between gap-4 fr-py-2w fr-px-3w border-t border-[color:var(--border-default-grey)]"
-    >
-      {#if panel === "especes"}
-        <button type="button" class="fr-btn ml-auto" onclick={() => (panel = "filtres")}>
-          Valider les résultats
-        </button>
-      {:else}
-        <button type="button" class="fr-btn fr-btn--secondary" onclick={clearAll}>
-          Tout effacer
-        </button>
-        <button type="button" class="fr-btn" onclick={onApply}>{resultsLabel}</button>
+    <footer class="fr-py-2w fr-px-3w border-t border-[color:var(--border-default-grey)]">
+      <!-- The list behind the modal drawer is inert, so its own alert may not be heard. -->
+      {#if resultsUnavailable && !resultsPending && panel === "filtres"}
+        <p class="fr-error-text fr-mt-0 fr-mb-2w" role="alert">
+          Le chargement des résultats a échoué.
+        </p>
       {/if}
+      <div class="flex justify-between gap-4">
+        {#if panel === "especes"}
+          <button type="button" class="fr-btn ml-auto" onclick={() => (panel = "filtres")}>
+            Valider les résultats
+          </button>
+        {:else}
+          <button type="button" class="fr-btn fr-btn--secondary" onclick={clearAll}>
+            Tout effacer
+          </button>
+          <button type="button" class="fr-btn" onclick={onApply}>{resultsLabel}</button>
+        {/if}
+      </div>
     </footer>
   </div>
 </dialog>
