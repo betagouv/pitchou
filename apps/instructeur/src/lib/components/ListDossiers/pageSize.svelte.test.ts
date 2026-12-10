@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { page } from "vitest/browser";
 import { tick } from "svelte";
 import "@gouvfr/dsfr/dist/dsfr.css";
@@ -125,4 +125,37 @@ test("page-size selector remains available for an empty list on mobile", async (
   expect(selectedSize.scrollWidth).toBeLessThanOrEqual(selectedSize.clientWidth);
   expect(selector.getBoundingClientRect().right).toBeLessThanOrEqual(390);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+});
+
+test("a page change moves the focus to the results once the page arrived", async () => {
+  stubPages();
+  const serve = vi.mocked(fetch);
+  const held = Promise.withResolvers<void>();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("page=2")) await held.promise;
+      return serve(url);
+    }),
+  );
+  routeState.url = new URL("http://localhost/tous-les-dossiers");
+  render(TousPage);
+  await screen.findByText("Projet 01");
+  const results = screen.getByRole("region", { name: "Liste des dossiers" });
+  const current = screen.getByRole("button", { name: "1" });
+  current.focus();
+  await fireEvent.click(current);
+  await tick();
+  expect(goto).not.toHaveBeenCalled();
+  expect(results).not.toBe(document.activeElement);
+
+  await page.getByRole("button", { name: "Page suivante" }).click();
+  await followNavigation();
+  await expect.poll(() => results.getAttribute("aria-busy")).toBe("true");
+  await tick();
+  expect(results).not.toBe(document.activeElement);
+  expect(screen.getByText("Projet 01")).toBeTruthy();
+  held.resolve();
+  await screen.findByText("Projet 11");
+  await expect.poll(() => document.activeElement).toBe(results);
 });

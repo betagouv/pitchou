@@ -93,13 +93,35 @@
       if (active === document.body || active === results) focusActionsTrigger(id);
     });
   });
+  // Focus moves to the results once the chosen page arrived, so they are read, not the old ones.
+  let focusAfterPage:
+    | { before: DossierSummary[]; trigger: Element | null; loading: boolean }
+    | undefined;
+  $effect(() => {
+    const shown = dossiers;
+    if (busy) {
+      if (focusAfterPage) focusAfterPage.loading = true;
+      return;
+    }
+    if (!focusAfterPage?.loading) return;
+    const { before, trigger } = focusAfterPage;
+    focusAfterPage = undefined;
+    // A failed page keeps the focus where it was; so does a user who moved it meanwhile.
+    if (shown === before) return;
+    void tick().then(() => {
+      const active = document.activeElement;
+      if (active === trigger || active === document.body) results?.focus();
+    });
+  });
+
   const selectors = $derived.by<undefined | [undefined, ...(() => void)[]]>(() => {
     if (total <= pageSize) return;
     return [
       undefined,
       ...Array.from({ length: pageCount }, (_, i) => () => {
+        if (i + 1 === currentPage) return;
+        focusAfterPage = { before: dossiers, trigger: document.activeElement, loading: false };
         navigatePage(i + 1);
-        tick().then(() => results?.focus());
       }),
     ];
   });
