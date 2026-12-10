@@ -15,12 +15,14 @@ import { page as route } from "$app/state";
 import { goto } from "$app/navigation";
 import { store } from "#lib/state/store.svelte.ts";
 import { sendDossierSearchEvent } from "#lib/shared/aarri.ts";
-import ListDossiers from "./ListDossiers.svelte";
-import { dossierId, makeDossier } from "./testHelpers.ts";
+import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
+import { dossierId, makeDossier, stubListRequests } from "./testHelpers.ts";
 
 afterEach(() => {
   cleanup();
+  store.dossierSummaries.clear();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 test("only the latest search announces its own result count when navigations overlap", async () => {
@@ -37,19 +39,22 @@ test("only the latest search announces its own result count when navigations ove
       routeState.url = new URL(String(url), "http://localhost/tous-les-dossiers");
       return second.promise;
     });
-  render(ListDossiers, {
-    title: "Tous les dossiers",
-    dossiers: [
-      makeDossier({ id: dossierId(1), name: "Marais" }),
-      makeDossier({ id: dossierId(2), name: "Prairie" }),
-    ],
-    notificationByDossier: store.notificationByDossier,
+  const dossiers = [
+    makeDossier({ id: dossierId(1), name: "Marais" }),
+    makeDossier({ id: dossierId(2), name: "Prairie" }),
+  ];
+  stubListRequests((params) => {
+    const items = dossiers.filter(({ name }) => name!.includes(params.get("q") ?? ""));
+    return { items, total: items.length, scopeTotal: dossiers.length };
   });
+  render(TousPage);
+  await screen.findByText("Prairie");
   const input = screen.getByRole("searchbox");
   await fireEvent.input(input, { target: { value: "Marais" } });
+  await expect.poll(() => vi.mocked(goto).mock.calls.length).toBe(1);
   await fireEvent.input(input, { target: { value: "Prairie" } });
+  await expect.poll(() => vi.mocked(goto).mock.calls.length).toBe(2);
   second.resolve();
-  await tick();
   await expect.poll(() => vi.mocked(sendDossierSearchEvent).mock.calls.length).toBe(1);
   expect(sendDossierSearchEvent).toHaveBeenLastCalledWith(
     expect.objectContaining({

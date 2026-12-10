@@ -18,8 +18,9 @@ vi.mock("#lib/shared/aarri.ts", () => ({
 import { goto } from "$app/navigation";
 import { page as route } from "$app/state";
 import { store } from "#lib/state/store.svelte.ts";
-import ListDossiers from "./ListDossiers.svelte";
-import { dossierId, makeDossier } from "./testHelpers.ts";
+import MesPage from "../../../routes/mes-dossiers/+page.svelte";
+import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
+import { dossierId, makeDossier, stubListRequests } from "./testHelpers.ts";
 
 const routeState: Pick<typeof route, "url"> = route;
 const dossiers = Array.from({ length: 60 }, (_, i) =>
@@ -31,10 +32,21 @@ const dossiers = Array.from({ length: 60 }, (_, i) =>
   }),
 );
 
+/** Serves the requested page of the 60 dossiers, as the server paginates them. */
+function stubPages() {
+  stubListRequests((params) => {
+    const page = Number(params.get("page") ?? 1);
+    const pageSize = Number(params.get("pageSize") ?? 10);
+    const items = dossiers.slice(pageSize * (page - 1), pageSize * page);
+    return { items, total: dossiers.length, scopeTotal: dossiers.length };
+  });
+}
+
 afterEach(async () => {
   cleanup();
   store.dossierSummaries.clear();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
   await page.viewport(1280, 720);
 });
 
@@ -44,14 +56,18 @@ async function followNavigation() {
   return routeState.url.searchParams;
 }
 
-test.each(["mes-dossiers", "tous-les-dossiers"])(
+test.each([
+  ["mes-dossiers", MesPage],
+  ["tous-les-dossiers", TousPage],
+] as const)(
   "%s changes page size, resets the page and preserves search/sort",
-  async (path) => {
-    for (const dossier of dossiers) store.dossierSummaries.set(dossier.id, dossier);
+  async (path, Page) => {
+    stubPages();
     routeState.url = new URL(
       `http://localhost/${path}?q=Projet&sort=nextDueDate&order=asc&pageSize=25&page=3`,
     );
-    render(ListDossiers, { title: "Dossiers", dossiers, notificationByDossier: new Map() });
+    render(Page);
+    await screen.findByText("Projet 51");
     expect(screen.getAllByTestId("card-dossier")).toHaveLength(10);
     expect(screen.queryByText(/Page \d+ sur \d+/u)).toBeNull();
     await page.getByRole("combobox", { name: "Dossiers par page" }).click();
@@ -68,20 +84,20 @@ test.each(["mes-dossiers", "tous-les-dossiers"])(
     expect(params.get("q")).toBe("Projet");
     expect(params.get("sort")).toBe("nextDueDate");
     expect(params.get("order")).toBe("asc");
-    expect(screen.getAllByTestId("card-dossier")).toHaveLength(50);
+    await expect.poll(() => screen.getAllByTestId("card-dossier")).toHaveLength(50);
     expect(screen.queryByText(/Page \d+ sur \d+/u)).toBeNull();
     await page.getByRole("button", { name: "Page suivante" }).click();
     const nextPageParams = await followNavigation();
     expect(nextPageParams.get("pageSize")).toBe("50");
     expect(nextPageParams.get("page")).toBe("2");
-    expect(screen.getAllByTestId("card-dossier")).toHaveLength(10);
+    await expect.poll(() => screen.getAllByTestId("card-dossier")).toHaveLength(10);
     expect(screen.getByRole("region", { name: "Résultats de recherche pour «Projet»" })).toBe(
       document.activeElement,
     );
     await page.getByRole("combobox", { name: "Dossiers par page" }).click();
     await page.getByRole("option", { name: "100", exact: true }).click();
     await followNavigation();
-    expect(screen.getAllByTestId("card-dossier")).toHaveLength(60);
+    await expect.poll(() => screen.getAllByTestId("card-dossier")).toHaveLength(60);
     const selectedSize = screen
       .getByRole("combobox", { name: "Dossiers par page" })
       .querySelector<HTMLElement>(".truncate")!;
@@ -94,7 +110,9 @@ test.each(["mes-dossiers", "tous-les-dossiers"])(
 test("page-size selector remains available for an empty list on mobile", async () => {
   await page.viewport(390, 844);
   routeState.url = new URL("http://localhost/mes-dossiers?pageSize=100&page=99");
-  render(ListDossiers, { title: "Dossiers", dossiers: [], notificationByDossier: new Map() });
+  stubListRequests(() => ({ page: 1 }));
+  render(MesPage);
+  await screen.findByText(/Vous ne suivez aucun dossier/u);
   expect(screen.queryByText(/Page \d+ sur \d+/u)).toBeNull();
   const selector = screen.getByRole("combobox", { name: "Dossiers par page" });
   expect(selector.textContent).toContain("100");

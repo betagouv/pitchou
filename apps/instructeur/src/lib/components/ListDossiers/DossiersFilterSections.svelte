@@ -25,15 +25,12 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
   import type { DossiersListOptions } from "@pitchou/types/dossierList.ts";
-  import type { PitchouState } from "#lib/state/store.svelte.ts";
   import type { ActiviteReferentielLite, DossiersQuery } from "./listModel.ts";
   import {
     WITHOUT_INSTRUCTEUR,
     PROCHAINE_ACTION_OPTIONS,
     activiteFilterEntries,
-    listAvailableInstructeurs,
   } from "./listModel.ts";
   import { phases as allPhases } from "#lib/dossier/displayDossier.ts";
   import {
@@ -46,9 +43,7 @@
 
   type Props = {
     draft: DossiersQuery;
-    dossiers: DossierSummary[];
     options?: DossiersListOptions;
-    followRelations?: PitchouState["followRelations"];
     showFilterInstructeurice: boolean;
     showLocalisationScope?: boolean;
     onOpenEspecesDrawer: () => void;
@@ -56,9 +51,7 @@
 
   let {
     draft = $bindable(),
-    dossiers,
     options,
-    followRelations,
     showFilterInstructeurice,
     showLocalisationScope = true,
     onOpenEspecesDrawer,
@@ -72,10 +65,10 @@
   });
 
   const activiteOptions = $derived(
-    activiteFilterEntries(dossiers, activiteReferentiel, options?.activites),
+    activiteFilterEntries(activiteReferentiel, options?.activites ?? []),
   );
   const instructeurOptions = $derived(
-    (options?.instructeurs ?? listAvailableInstructeurs(followRelations)).map((email) => ({
+    (options?.instructeurs ?? []).map((email) => ({
       value: email,
       label: email,
     })),
@@ -177,7 +170,7 @@
 <DossiersLocalisationFilter
   bind:draft
   showScope={showLocalisationScope}
-  assignedDepartmentCodes={options?.assignedDepartments}
+  assignedDepartmentCodes={options?.assignedDepartments ?? []}
 />
 
 <!-- Entité en charge de la prochaine action -->

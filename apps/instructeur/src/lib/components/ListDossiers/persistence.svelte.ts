@@ -54,7 +54,7 @@ export function rememberDossiersQuery(
   getEmail: () => string,
   route: { url: { href: string } },
   goto: (url: string | URL, options: { replace: boolean; reset: boolean }) => unknown,
-): (next: DossiersQuery, replace?: boolean) => unknown {
+): (next: DossiersQuery) => unknown {
   $effect(() => {
     const email = getEmail();
     const url = new URL(route.url.href);
@@ -77,9 +77,9 @@ export function rememberDossiersQuery(
     }
   });
 
-  return (next, replace) => {
+  return (next) => {
     const url = new URL(route.url.href);
     saveDossiersQuery(getEmail(), url.pathname, next);
-    return navigateDossiers(goto, url.pathname, next, replace);
+    return navigateDossiers(goto, url.pathname, next);
   };
 }

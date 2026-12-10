@@ -1,7 +1,6 @@
 import { formatDateAbsolute } from "@pitchou/common/formatDate.ts";
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import type { SortKey } from "./query.ts";
-import { depositDate } from "./depositDate.ts";
 
 export type DossierSection = {
   /** Stable key for the `{#each}` block; a month may open several sections */
@@ -38,6 +37,16 @@ const WORDING: Record<
 /** Screen-reader prefix for the date shown on the vertical timeline, e.g. « Créé le » */
 export function timelineDateLabel(sortKey: SortKey): string {
   return WORDING[sortKey].timelineLabel;
+}
+
+/**
+ * Deposit date the list sorts and groups on: the DDEP deposit date for Onagre dossiers, the
+ * deposit date otherwise. Mirrors DEPOSIT_DATE_SQL on the server.
+ */
+function depositDate(
+  dossier: Pick<DossierSummary, "source" | "depot_date" | "ddep_depot_date">,
+): Date | null {
+  return (dossier.source === "onagre" ? dossier.ddep_depot_date : dossier.depot_date) ?? null;
 }
 
 function toDate(value: Date | string | null | undefined): Date | undefined {

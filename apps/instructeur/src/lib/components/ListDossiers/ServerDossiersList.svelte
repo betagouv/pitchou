@@ -17,7 +17,7 @@
   let {
     scope,
     ...props
-  }: Omit<ListDossiersProps, "dossiers" | "notificationByDossier" | "followRelations"> & {
+  }: Omit<ListDossiersProps, "server" | "notificationByDossier" | "followRelations"> & {
     scope: DossiersListScope;
   } = $props();
   const list = createServerDossiers();
@@ -93,7 +93,6 @@
   {...props}
   email={store.identité?.email}
   recentSearches={store.recentSearches ?? []}
-  dossiers={list.result?.items ?? []}
   {followRelations}
   {notificationByDossier}
   loading={!list.result && list.busy}

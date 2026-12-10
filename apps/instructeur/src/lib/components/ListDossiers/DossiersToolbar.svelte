@@ -28,7 +28,6 @@
     numberFiltered,
     localisation = "assigned",
     followedOnly = false,
-    exportDossierIds,
     chips,
     sortKey,
     sortOrder,
@@ -49,7 +48,6 @@
     <DossiersExportButton
       {followedOnly}
       {localisation}
-      dossierIds={exportDossierIds}
       query={exportQuery}
       total={exportCount}
       disabled={loading || busy || !!loadError}

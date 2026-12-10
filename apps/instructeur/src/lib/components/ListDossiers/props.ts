@@ -18,12 +18,9 @@ export type ListDossiersProps = {
   loading?: boolean;
   loadError?: string;
   onRetry?: () => void;
-  server?: ServerListState;
+  server: ServerListState;
   email?: string;
-  dossiers: DossierSummary[];
   followRelations?: PitchouState["followRelations"];
-  /** Names of the instructeur's services (groupes instructeurs) */
-  services?: string[];
   followedOnly?: boolean;
   recentSearches?: string[];
   /** Show the instructeur filter (quick button + modal section), irrelevant on « mes dossiers » */
@@ -43,7 +40,7 @@ export type DossiersToolbarProps = {
   loadError?: string;
   busy?: boolean;
   searchDebounce?: number;
-  exportQuery?: string;
+  exportQuery: string;
   exportCount?: number;
   searchText: string;
   /** Recent searches offered as suggestions when the search bar is focused */
@@ -60,7 +57,6 @@ export type DossiersToolbarProps = {
   numberFiltered: number;
   localisation?: Localisation;
   followedOnly?: boolean;
-  exportDossierIds?: DossierSummary["id"][];
   /** Active filters shown as removable tags */
   chips: FilterChip[];
   sortKey: SortKey;

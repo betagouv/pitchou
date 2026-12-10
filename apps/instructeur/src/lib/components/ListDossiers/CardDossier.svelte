@@ -7,11 +7,10 @@
   import DossierActionsMenu from "#lib/components/DossierFollowerAssignment/DossierActionsMenu.svelte";
   import DossierNotificationBadges from "#lib/components/DossierNotificationBadges.svelte";
   import { store } from "#lib/state/store.svelte.ts";
-  import { dossierIsFollowed } from "./filtering.ts";
   import DossierPorteurSummary from "./DossierPorteurSummary.svelte";
   import PhaseProgress from "./PhaseProgress.svelte";
   import { PROJECT_GRID, TILE_GRID } from "./rowLayout.ts";
-  import { demandeTitle } from "./presentation.ts";
+  import { demandeTitle, dossierIsFollowed } from "./presentation.ts";
   import { twoLineTitle } from "./twoLineTitle.ts";
 
   type Props = {

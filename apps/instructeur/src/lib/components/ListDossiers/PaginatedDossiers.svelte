@@ -11,7 +11,7 @@
 
   type Props = {
     dossiers: DossierSummary[];
-    serverTotal?: number;
+    total: number;
     busy?: boolean;
     onRefresh?: () => void;
     readOnly?: boolean;
@@ -31,7 +31,7 @@
   };
   let {
     dossiers,
-    serverTotal,
+    total,
     busy = false,
     onRefresh,
     readOnly = false,
@@ -49,14 +49,8 @@
     navigatePage,
     emptyListMessage,
   }: Props = $props();
-  const total = $derived(serverTotal ?? dossiers.length);
   const pageCount = $derived(Math.max(1, Math.ceil(total / pageSize)));
   const currentPage = $derived(Math.min(Math.max(1, requestedPage), pageCount));
-  const displayed = $derived(
-    serverTotal === undefined
-      ? dossiers.slice(pageSize * (currentPage - 1), pageSize * currentPage)
-      : dossiers,
-  );
   let results: HTMLDivElement | undefined = $state();
   // A save can move the card to another month or page before the server responds.
   let editingDueDate: Pick<DossierSummary, "id" | "name"> | undefined = $state();
@@ -109,7 +103,7 @@
     {onRefresh}
     onEditDueDate={(dossier) => (editingDueDate = dossier)}
     {readOnly}
-    dossiers={displayed}
+    {dossiers}
     {sortKey}
     {wholeListEmpty}
     {followedIds}

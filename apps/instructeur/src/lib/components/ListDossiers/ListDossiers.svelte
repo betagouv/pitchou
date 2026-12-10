@@ -7,10 +7,6 @@
     countActiveFilters,
     toggleQuickFilter,
   } from "./listModel.ts";
-  import {
-    instructeurFollowsDossier,
-    instructeurLeavesDossier,
-  } from "#lib/dossier/suiviDossier.ts";
   import { createListControls } from "./controls.svelte.ts";
   import PaginatedDossiers from "./PaginatedDossiers.svelte";
   import DossiersToolbar from "./DossiersToolbar.svelte";
@@ -24,7 +20,6 @@
     loadError = "",
     onRetry,
     email = "",
-    dossiers,
     followRelations,
     followedOnly = false,
     recentSearches = [],
@@ -56,13 +51,12 @@
     unreadActive={controls.query.nouveaute === "oui"}
     activeFilterCount={countActiveFilters(controls.query)}
     numberFiltered={controls.numberFiltered}
-    busy={server?.busy}
-    searchDebounce={server ? 300 : 0}
+    busy={server.busy}
+    searchDebounce={300}
     localisation={controls.query.localisation}
     {followedOnly}
-    exportDossierIds={server ? undefined : controls.collection.sortedDossiers.map(({ id }) => id)}
-    exportQuery={server ? buildDossiersSearchParams(controls.query).toString() : undefined}
-    exportCount={server?.result?.total}
+    exportQuery={buildDossiersSearchParams(controls.query).toString()}
+    exportCount={server.result?.total}
     chips={controls.chips}
     sortKey={controls.query.sort}
     sortOrder={controls.query.order}
@@ -89,17 +83,15 @@
     showLocalisationScope={!followedOnly}
     open={controls.modalOpen}
     bind:draft={controls.draft}
-    {dossiers}
-    {followRelations}
     {showFilterInstructeurice}
-    options={server?.options}
+    options={server.options}
     numberResults={controls.numberFiltered}
     onApply={controls.applyFilters}
     onClose={controls.closeFilters}
   />
 {/if}
 
-{#if loading || (loadError && !server?.result)}
+{#if loading || (loadError && !server.result)}
   <DossiersLoadState {loading} {loadError} {onRetry} />
 {:else}
   {#if loadError}
@@ -110,22 +102,22 @@
   {/if}
   <PaginatedDossiers
     readOnly={controls.query.localisation === "france"}
-    dossiers={controls.displayedDossiers}
-    serverTotal={server?.result?.total}
-    busy={server?.busy}
-    onRefresh={server?.refresh}
+    dossiers={server.result?.items ?? []}
+    total={server.result?.total ?? 0}
+    busy={server.busy}
+    onRefresh={server.refresh}
     sortKey={controls.query.sort}
-    requestedPage={server?.result?.page ?? controls.query.page}
+    requestedPage={server.result?.page ?? controls.query.page}
     pageSize={controls.query.pageSize}
     onPageSizeChange={(pageSize) =>
       controls.navigate({ ...copyDossiersQuery(controls.query), pageSize, page: 1 })}
     searchText={controls.query.text}
-    wholeListEmpty={server ? server.result?.scopeTotal === 0 : dossiers.length === 0}
+    wholeListEmpty={server.result?.scopeTotal === 0}
     followedIds={followRelations?.get(email) ?? new Set()}
     notificationViewed={(id) => notificationByDossier.get(id)?.viewed ?? true}
     notificationUpdatedAt={(id) => notificationByDossier.get(id)?.updated_at ?? null}
-    follow={server?.follow ?? ((id) => instructeurFollowsDossier(email, id))}
-    leave={server?.leave ?? ((id) => instructeurLeavesDossier(email, id))}
+    follow={server.follow}
+    leave={server.leave}
     navigatePage={(page) => controls.navigate({ ...copyDossiersQuery(controls.query), page })}
     {emptyListMessage}
   />

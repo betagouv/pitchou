@@ -1,6 +1,7 @@
-import { expect, test, beforeEach, afterEach } from "vitest";
+import { expect, test, beforeEach, afterEach, vi } from "vitest";
 import { page } from "vitest/browser";
-import { render, cleanup } from "@testing-library/svelte";
+import { render, cleanup, fireEvent, screen } from "@testing-library/svelte";
+import MultiSelectFilter from "@pitchou/ui/MultiSelectFilter.svelte";
 
 import type { EspeceProtegee } from "@pitchou/types/especes.d.ts";
 import { store } from "#lib/state/store.svelte.ts";
@@ -22,7 +23,6 @@ function renderModal() {
   render(DossiersFilterModal, {
     open: true,
     draft,
-    dossiers: [],
     showFilterInstructeurice: false,
     numberResults: 12,
     onApply: () => {},
@@ -84,7 +84,6 @@ test("« Valider les résultats » ramène aux filtres sans lancer la recherche"
   render(DossiersFilterModal, {
     open: true,
     draft,
-    dossiers: [],
     showFilterInstructeurice: false,
     numberResults: 12,
     onApply: () => (applied += 1),
@@ -114,4 +113,21 @@ test("les sources cochées alimentent le brouillon de filtres", async () => {
   await page.getByRole("checkbox", { name: "Démarche Numérique" }).click();
 
   expect(draft.source).toEqual(["demarche_numerique", "onagre"]);
+});
+
+test("generic multi-select retains its empty-array convention", async () => {
+  const onChange = vi.fn();
+  render(MultiSelectFilter, {
+    id: "generic",
+    label: "Generic",
+    allLabel: "Toutes les options",
+    selected: [],
+    options: [{ value: "a", label: "Option A" }],
+    onChange,
+  });
+  await fireEvent.click(screen.getByRole("button", { name: "Toutes les options" }));
+  expect(screen.getByRole("checkbox", { name: "Option A" })).not.toBeChecked();
+  await fireEvent.click(screen.getByRole("button", { name: "Aucun" }));
+  expect(onChange).toHaveBeenLastCalledWith([], "none");
+  expect(screen.getByRole("button", { name: "Toutes les options" })).toBeTruthy();
 });

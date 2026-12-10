@@ -5,7 +5,7 @@ import { cleanup, render } from "@testing-library/svelte";
 import { page } from "vitest/browser";
 import { store } from "#lib/state/store.svelte.ts";
 import DossiersExportButton from "./DossiersExportButton.svelte";
-import { dossierId, makeQuery } from "./testHelpers.ts";
+import { makeQuery } from "./testHelpers.ts";
 
 afterEach(() => {
   cleanup();
@@ -14,17 +14,17 @@ afterEach(() => {
 });
 
 test.each([false, true])(
-  "downloads the selected filtered dossiers and tracks the export click, followed=%s",
+  "downloads the filtered demandes and tracks the export click, followed=%s",
   async (followedOnly) => {
     const exporterDossiers = vi.fn().mockResolvedValue(new Blob(["export"]));
     const creerEvenementMetrique = vi.fn().mockResolvedValue(undefined);
     store.capabilities = { exporterDossiers, creerEvenementMetrique };
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const createUrl = vi.spyOn(URL, "createObjectURL");
-    const dossierIds = [dossierId(2), dossierId(5)];
     render(DossiersExportButton, {
       followedOnly,
-      dossierIds,
+      query: "phase=Instruction",
+      total: 2,
       chips: [{ key: "phase:Instruction", label: "Instruction", next: makeQuery() }],
     });
     await page.getByRole("button", { name: "Exporter les dossiers", exact: true }).click();
@@ -33,7 +33,7 @@ test.each([false, true])(
       details: { page: followedOnly ? "mes-dossiers" : "tous-les-dossiers" },
     });
     await expect.element(page.getByRole("dialog")).toBeVisible();
-    await expect.element(page.getByText("2 dossiers", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("2 demandes", { exact: true })).toBeVisible();
     await expect.element(page.getByText("Instruction", { exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Format du fichier" }).click();
     await page.getByRole("option", { name: "CSV, compatible avec Grist" }).click();
@@ -42,7 +42,8 @@ test.each([false, true])(
     expect(exporterDossiers).toHaveBeenCalledWith(
       followedOnly ? "followed" : "service",
       "csv",
-      dossierIds,
+      undefined,
+      "phase=Instruction",
     );
     expect(createUrl).toHaveBeenCalledOnce();
     expect(click).toHaveBeenCalledOnce();
@@ -69,7 +70,7 @@ test("prevents duplicate exports and allows retry after failure", async () => {
   store.capabilities = { exporterDossiers, creerEvenementMetrique };
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  render(DossiersExportButton, { dossierIds: [dossierId(1)] });
+  render(DossiersExportButton, { query: "", total: 1 });
   await page.getByRole("button", { name: "Exporter les dossiers", exact: true }).click();
   await page.getByRole("button", { name: "Télécharger l'export" }).click();
   await expect.element(page.getByRole("button", { name: "Export en cours…" })).toBeDisabled();
@@ -80,7 +81,7 @@ test("prevents duplicate exports and allows retry after failure", async () => {
   expect(creerEvenementMetrique).toHaveBeenCalledOnce();
   await page.getByRole("button", { name: "Télécharger l'export" }).click();
   expect(exporterDossiers).toHaveBeenCalledTimes(2);
-  expect(exporterDossiers).toHaveBeenLastCalledWith("service", "ods", [dossierId(1)]);
+  expect(exporterDossiers).toHaveBeenLastCalledWith("service", "ods", undefined, "");
   await expect.poll(() => creerEvenementMetrique.mock.calls.length).toBe(2);
   expect(creerEvenementMetrique).toHaveBeenLastCalledWith({
     type: "downloadDossiersExport",
@@ -90,9 +91,9 @@ test("prevents duplicate exports and allows retry after failure", async () => {
 
 test("shows an empty result count and disables downloading", async () => {
   store.capabilities = { exporterDossiers: vi.fn() };
-  render(DossiersExportButton, { dossierIds: [] });
+  render(DossiersExportButton, { query: "" });
   await page.getByRole("button", { name: "Exporter les dossiers", exact: true }).click();
-  await expect.element(page.getByText("0 dossier", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("0 demande", { exact: true })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Télécharger l'export" })).toBeDisabled();
 });
 

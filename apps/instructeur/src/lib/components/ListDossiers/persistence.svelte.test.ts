@@ -14,15 +14,28 @@ vi.mock("#lib/shared/aarri.ts", () => ({
 
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
-import MesDossiers from "../../../routes/mes-dossiers/MesDossiers.svelte";
-import TousLesDossiers from "../../../routes/tous-les-dossiers/TousLesDossiers.svelte";
+import { store } from "#lib/state/store.svelte.ts";
+import MesDossiers from "../../../routes/mes-dossiers/+page.svelte";
+import TousLesDossiers from "../../../routes/tous-les-dossiers/+page.svelte";
+import { makeDossier, stubListRequests } from "./testHelpers.ts";
 
 const route: Pick<typeof page, "url"> = page;
 const email = "remember-filters@example.fr";
-const props = { email, dossiers: [], notificationByDossier: new Map() };
+
+function signIn(address = email) {
+  store.identité = { email: address, groupesInstructeurs: [], estAdmin: false };
+}
+
+/** The toolbar stays disabled until the first page arrives. */
+async function renderLoaded(List: typeof MesDossiers) {
+  render(List);
+  await screen.findByText("Representative");
+}
 
 beforeEach(() => {
   localStorage.clear();
+  signIn();
+  stubListRequests(() => ({ items: [makeDossier({ name: "Representative" })], total: 1 }));
   vi.clearAllMocks();
   vi.mocked(goto).mockImplementation(async (url) => {
     route.url = new URL(url.toString(), route.url.href);
@@ -32,24 +45,27 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  store.identité = undefined;
+  store.dossierSummaries.clear();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 test("each list restores its own query after remounting and returning through a bare URL", async () => {
   route.url = new URL("http://localhost/mes-dossiers?nouveaute=oui&q=marais&pageSize=25&page=2");
-  render(MesDossiers, props);
+  render(MesDossiers);
   await tick();
   cleanup();
   route.url = new URL(
     "http://localhost/tous-les-dossiers?enjeu=1&localisation=france&departement=75",
   );
-  render(TousLesDossiers, props);
+  render(TousLesDossiers);
   await tick();
   cleanup();
 
   for (const path of ["mes-dossiers", "tous-les-dossiers"]) {
     route.url = new URL(`http://localhost/${path}?campaign=header#results`);
-    render(path === "mes-dossiers" ? MesDossiers : TousLesDossiers, props);
+    render(path === "mes-dossiers" ? MesDossiers : TousLesDossiers);
     await tick();
     expect(route.url.searchParams.get("campaign")).toBe("header");
     expect(route.url.hash).toBe("#results");
@@ -71,37 +87,37 @@ test("each list restores its own query after remounting and returning through a 
 
 test("a filtered link replaces saved preferences without mixing filters", async () => {
   route.url = new URL("http://localhost/mes-dossiers?nouveaute=oui&q=marais");
-  render(MesDossiers, props);
+  render(MesDossiers);
   await tick();
   route.url = new URL("http://localhost/mes-dossiers?actionInstructeur=1");
   await tick();
   cleanup();
   route.url = new URL("http://localhost/mes-dossiers");
-  render(MesDossiers, props);
+  render(MesDossiers);
   await tick();
   expect(route.url.search).toBe("?actionInstructeur=1");
 });
 
 test("clearing the last filter stays cleared on the next visit", async () => {
   route.url = new URL("http://localhost/mes-dossiers?nouveaute=oui");
-  render(MesDossiers, props);
-  await tick();
+  await renderLoaded(MesDossiers);
   await fireEvent.click(screen.getByRole("button", { name: /^Modifications non lues$/u }));
   await tick();
   expect(route.url.search).toBe("");
   cleanup();
-  render(MesDossiers, props);
+  render(MesDossiers);
   await tick();
   expect(route.url.search).toBe("");
 });
 
 test("accounts do not inherit each other's filters", async () => {
   route.url = new URL("http://localhost/mes-dossiers?nouveaute=oui");
-  render(MesDossiers, props);
+  render(MesDossiers);
   await tick();
   cleanup();
   route.url = new URL("http://localhost/mes-dossiers");
-  render(MesDossiers, { ...props, email: "another@example.fr" });
+  signIn("another@example.fr");
+  render(MesDossiers);
   await tick();
   expect(goto).not.toHaveBeenCalled();
 });
@@ -113,15 +129,14 @@ test("clearing a saved filter stays cleared when storage becomes read-only", asy
     throw new Error("Full");
   });
   route.url = new URL("http://localhost/mes-dossiers");
-  render(MesDossiers, props);
-  await tick();
+  await renderLoaded(MesDossiers);
   expect(route.url.search).toBe("?nouveaute=oui");
   await fireEvent.click(screen.getByRole("button", { name: /^Modifications non lues$/u }));
   await tick();
   expect(localStorage.getItem(key)).toBe("nouveaute=oui");
   expect(route.url.search).toBe("");
   cleanup();
-  render(MesDossiers, props);
+  render(MesDossiers);
   await tick();
   expect(route.url.search).toBe("");
 });
@@ -134,8 +149,7 @@ test("unavailable storage leaves filtering usable", async () => {
     throw new Error("Full");
   });
   route.url = new URL("http://localhost/mes-dossiers");
-  render(MesDossiers, props);
-  await tick();
+  await renderLoaded(MesDossiers);
   await fireEvent.click(screen.getByRole("button", { name: /^Modifications non lues$/u }));
   await tick();
   expect(route.url.searchParams.get("nouveaute")).toBe("oui");

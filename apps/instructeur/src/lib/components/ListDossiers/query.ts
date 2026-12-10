@@ -3,7 +3,6 @@ import type {
   DossierPhase,
   DossierNextActionExpectedFrom,
 } from "@pitchou/types/API_Pitchou.ts";
-import type { PitchouState } from "#lib/state/store.svelte.ts";
 import {
   readDossierSourceFilter,
   type FilterableDossierSource,
@@ -67,17 +66,6 @@ export const DATE_FIELD_LABEL: Record<DateField, string> = {
   phaseStart: "de début de phase",
   lastModified: "de dernière modification",
   nextDue: "de prochaine échéance",
-};
-
-/**
- * External data needed for filtering and sorting that is not carried by the URL:
- * notifications (seen / last update) and the instructeur → dossiers follow relation.
- */
-export type DossiersContext = {
-  notificationByDossier: PitchouState["notificationByDossier"];
-  followRelations?: PitchouState["followRelations"];
-  followedOnly?: boolean;
-  especeByCD_REF?: PitchouState["espèceByCD_REF"];
 };
 
 /**

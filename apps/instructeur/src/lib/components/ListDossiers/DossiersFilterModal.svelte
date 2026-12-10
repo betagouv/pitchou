@@ -1,6 +1,4 @@
 <script lang="ts">
-  import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
-  import type { PitchouState } from "#lib/state/store.svelte.ts";
   import type { DossiersQuery } from "./listModel.ts";
   import type { DossiersListOptions } from "@pitchou/types/dossierList.ts";
   import { clearFilters } from "./listModel.ts";
@@ -10,9 +8,7 @@
   type Props = {
     open: boolean;
     draft: DossiersQuery;
-    dossiers: DossierSummary[];
     options?: DossiersListOptions;
-    followRelations?: PitchouState["followRelations"];
     showFilterInstructeurice: boolean;
     showLocalisationScope?: boolean;
     /** Live count of dossiers matching the current draft, shown on the footer button */
@@ -24,9 +20,7 @@
   let {
     open,
     draft = $bindable(),
-    dossiers,
     options,
-    followRelations,
     showFilterInstructeurice,
     showLocalisationScope = true,
     numberResults,
@@ -100,9 +94,7 @@
       {:else}
         <DossiersFilterSections
           bind:draft
-          {dossiers}
           {options}
-          {followRelations}
           {showFilterInstructeurice}
           {showLocalisationScope}
           onOpenEspecesDrawer={() => (panel = "especes")}

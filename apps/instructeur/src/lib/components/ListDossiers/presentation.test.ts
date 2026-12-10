@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
-import { applicant, demandeTitle } from "./presentation.ts";
-import { dossierIsFollowed } from "./filtering.ts";
+import { applicant, demandeTitle, dossierIsFollowed } from "./presentation.ts";
 import { dossierId, makeDossier } from "./testHelpers.ts";
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import type { DossierSummaryActeur } from "@pitchou/types/dossierActeur.ts";

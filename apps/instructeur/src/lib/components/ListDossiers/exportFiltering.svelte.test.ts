@@ -16,17 +16,20 @@ vi.mock("#lib/shared/aarri.ts", () => ({
 
 import { page as route } from "$app/state";
 import { store } from "#lib/state/store.svelte.ts";
-import ListDossiers from "./ListDossiers.svelte";
-import { dossierId, makeDossier } from "./testHelpers.ts";
+import MesPage from "../../../routes/mes-dossiers/+page.svelte";
+import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
+import { dossierId, makeDossier, stubListRequests } from "./testHelpers.ts";
 
 afterEach(() => {
   cleanup();
   store.capabilities = {};
+  store.dossierSummaries.clear();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 test.each([false, true])(
-  "export count and selection include all filtered pages, followed=%s",
+  "export count and query include all filtered pages, followed=%s",
   async (followedOnly) => {
     const exporterDossiers = vi.fn().mockResolvedValue(new Blob(["export"]));
     store.capabilities = { exporterDossiers };
@@ -35,22 +38,15 @@ test.each([false, true])(
     routeState.url = new URL(
       `http://localhost/${followedOnly ? "mes-dossiers" : "tous-les-dossiers"}?enjeu=1&page=2&pageSize=10`,
     );
-    const dossiers = Array.from({ length: 25 }, (_, i) =>
-      makeDossier({ id: dossierId(i + 1), enjeu: i < 22 }),
+    const items = Array.from({ length: 10 }, (_, i) =>
+      makeDossier({ id: dossierId(i + 11), name: `Projet ${i + 11}`, enjeu: true }),
     );
-    const followedIds = new Set(dossiers.slice(0, 21).map(({ id }) => id));
-    render(ListDossiers, {
-      title: followedOnly ? "Mes dossiers" : "Tous les dossiers",
-      followedOnly,
-      email: "test@example.fr",
-      dossiers: followedOnly ? dossiers.filter(({ id }) => followedIds.has(id)) : dossiers,
-      followRelations: new Map([["test@example.fr", followedIds]]),
-      notificationByDossier: store.notificationByDossier,
-    });
+    stubListRequests(() => ({ items, total: 22, scopeTotal: 25 }));
+    render(followedOnly ? MesPage : TousPage);
+    await screen.findByText("Projet 11");
     expect(screen.getAllByTestId("card-dossier")).toHaveLength(10);
     await page.getByRole("button", { name: "Exporter les dossiers", exact: true }).click();
-    const count = followedOnly ? 21 : 22;
-    await expect.element(page.getByText(`${count} dossiers`, { exact: true })).toBeVisible();
+    await expect.element(page.getByText("22 demandes", { exact: true })).toBeVisible();
     await expect
       .element(page.getByRole("dialog").getByText("À enjeu", { exact: true }))
       .toBeVisible();
@@ -58,7 +54,8 @@ test.each([false, true])(
     expect(exporterDossiers).toHaveBeenCalledWith(
       followedOnly ? "followed" : "service",
       "ods",
-      dossiers.slice(0, count).map(({ id }) => id),
+      undefined,
+      "enjeu=1&page=2",
     );
   },
 );

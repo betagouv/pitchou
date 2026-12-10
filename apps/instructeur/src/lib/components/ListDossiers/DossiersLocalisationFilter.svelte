@@ -1,11 +1,7 @@
 <script lang="ts">
   import { store } from "#lib/state/store.svelte.ts";
   import MultiSelectFilter from "@pitchou/ui/MultiSelectFilter.svelte";
-  import {
-    assignedDepartments,
-    listAssignedDepartements,
-    listAvailableDepartements,
-  } from "./filterOptions.ts";
+  import { listAssignedDepartements, listAvailableDepartements } from "./filterOptions.ts";
   import { changeLocalisation, LOCALISATION_LABEL, type Localisation } from "./localisation.ts";
   import type { DossiersQuery } from "./query.ts";
 
@@ -13,15 +9,11 @@
     draft = $bindable(),
     showScope = true,
     assignedDepartmentCodes,
-  }: { draft: DossiersQuery; showScope?: boolean; assignedDepartmentCodes?: string[] } = $props();
+  }: { draft: DossiersQuery; showScope?: boolean; assignedDepartmentCodes: string[] } = $props();
   const scopes: Localisation[] = $derived(showScope ? ["assigned", "france"] : ["assigned"]);
   const departementOptions = $derived(
     (!showScope || draft.localisation === "assigned"
-      ? listAssignedDepartements(
-          assignedDepartmentCodes
-            ? new Set(assignedDepartmentCodes)
-            : assignedDepartments(store.dossierSummaries.values()),
-        )
+      ? listAssignedDepartements(new Set(assignedDepartmentCodes))
       : listAvailableDepartements([...store.dossierSummaries.values()])
     ).map(({ code, name }) => ({ value: code, label: `${code} — ${name}` })),
   );

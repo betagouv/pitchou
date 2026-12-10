@@ -1,4 +1,5 @@
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
+import type { PitchouState } from "#lib/state/store.svelte.ts";
 import { porteurDeProjetName } from "#lib/dossier/displayDossier.ts";
 import { onagreDemandeRank } from "@pitchou/common/onagre/demandeName.ts";
 
@@ -32,4 +33,16 @@ export function demandeTitle(dossier: DossierSummary): { name: string; number?: 
   return rank && name.endsWith(` ${rank}`)
     ? { name: name.slice(0, -rank.length - 1), number: rank }
     : { name };
+}
+
+/** True when the dossier is followed by at least one person */
+export function dossierIsFollowed(
+  dossierId: DossierSummary["id"],
+  followRelations: PitchouState["followRelations"],
+): boolean {
+  if (!followRelations) return false;
+  for (const followedDossiers of followRelations.values()) {
+    if (followedDossiers.has(dossierId)) return true;
+  }
+  return false;
 }

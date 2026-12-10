@@ -13,13 +13,13 @@ import { page } from "$app/state";
 import { goto } from "$app/navigation";
 import { untrack, onDestroy } from "svelte";
 import { rememberDossiersQuery } from "./persistence.svelte.ts";
-import { createListCollection } from "./collection.svelte.ts";
+import { especeLabelByCD_REF } from "./filterOptions.ts";
 import { loadFilterSpecies } from "./species.svelte.ts";
+import { store } from "#lib/state/store.svelte.ts";
 
 class DossiersControls {
   private getProps!: () => ListDossiersProps;
   private props = $derived(this.getProps());
-  private serverMode = $derived(!!this.props.server);
   query = $derived.by(() => {
     const query = readDossiersQuery(new URLSearchParams(page.url.searchParams.toString()));
     if (this.props.followedOnly) query.localisation = "assigned";
@@ -32,26 +32,12 @@ class DossiersControls {
   private searchVersion = 0;
   private statusTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingSearch = $state<DossiersQuery>();
-  collection = createListCollection(
-    () => this.props,
-    () => this.query,
-  );
-  numberFiltered = $derived(
-    this.props.server?.result?.total ?? this.collection.sortedDossiers.length,
-  );
-  displayedDossiers = $derived(
-    this.serverMode ? this.props.dossiers : this.collection.sortedDossiers,
-  );
+  numberFiltered = $derived(this.props.server.result?.total ?? 0);
   private activiteLabels = $derived(
-    this.props.server?.options
-      ? new Map(this.props.server.options.activites.map(({ code, label }) => [code, label]))
-      : this.collection.activiteLabelByCode,
+    new Map(this.props.server.options?.activites.map(({ code, label }) => [code, label])),
   );
-  chips = $derived(
-    this.serverMode
-      ? buildActiveFilterChips(this.query, this.activiteLabels, this.collection.especeLabelByCD_REF)
-      : this.collection.chips,
-  );
+  private especeLabels = $derived(especeLabelByCD_REF(store.espèceByCD_REF));
+  chips = $derived(buildActiveFilterChips(this.query, this.activiteLabels, this.especeLabels));
 
   private persistedNavigate: ReturnType<typeof rememberDossiersQuery>;
 
@@ -68,7 +54,7 @@ class DossiersControls {
     });
   }
 
-  navigate = (next: DossiersQuery) => this.persistedNavigate(next, !this.serverMode);
+  navigate = (next: DossiersQuery) => this.persistedNavigate(next);
   onSort = (sort: SortKey, order: SortOrder) =>
     this.navigate({ ...copyDossiersQuery(this.query), sort, order });
 
@@ -76,14 +62,7 @@ class DossiersControls {
     const version = ++this.searchVersion;
     await this.navigate(next);
     if (version !== this.searchVersion || this.props.loading || this.props.loadError) return;
-    if (this.serverMode) {
-      this.pendingSearch = next;
-      return;
-    }
-    sendDossierSearchEvent(
-      buildSearchEvent(next, this.numberFiltered, this.collection.analyticsContext),
-    );
-    this.announce(next);
+    this.pendingSearch = next;
   };
 
   private announce(query: DossiersQuery) {
@@ -132,10 +111,6 @@ class DossiersControls {
     $effect(() => {
       if (!this.modalOpen) return;
       const target = this.filterTarget();
-      if (!this.serverMode) {
-        untrack(() => this.navigate(target));
-        return;
-      }
       const timer = setTimeout(() => untrack(() => this.navigate(target)), 300);
       return () => clearTimeout(timer);
     });
@@ -144,8 +119,7 @@ class DossiersControls {
   private trackFeedback() {
     $effect(() => {
       const server = this.props.server;
-      if (!server || server.busy || this.props.loadError || !server.result || !this.pendingSearch)
-        return;
+      if (server.busy || this.props.loadError || !server.result || !this.pendingSearch) return;
       if (
         buildDossiersSearchParams(this.pendingSearch).toString() !==
         buildDossiersSearchParams(this.query).toString()
@@ -153,9 +127,10 @@ class DossiersControls {
         return;
       sendDossierSearchEvent(
         buildSearchEvent(this.query, this.numberFiltered, {
-          ...this.collection.analyticsContext,
           instructeurCount: server.options?.instructeurs.length ?? 0,
+          email: this.props.email ?? "",
           activiteLabelByCode: this.activiteLabels,
+          especeLabelByCD_REF: this.especeLabels,
         }),
       );
       this.announce(this.query);

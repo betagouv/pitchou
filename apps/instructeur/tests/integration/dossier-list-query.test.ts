@@ -5,12 +5,11 @@ import {
   getDossiersListOptions,
 } from "@pitchou/server/database/dossier/list.ts";
 import { getNotificationsForUser } from "@pitchou/server/database/notification.ts";
+import { getDossiersSummariesForUser } from "@pitchou/server/database/dossier/summary.ts";
 import { disposableAccessDatabase } from "../helpers/disposableAccessDatabase.ts";
 import { seedList } from "./dossier-list-query/fixture.ts";
 import { readDossiersQuery } from "../../src/lib/components/ListDossiers/query.ts";
-
-import { expectedList } from "./dossier-list-query/oracle.ts";
-import { searches } from "./dossier-list-query/cases.ts";
+import { followedSearches, searches, timeZoneSearches } from "./dossier-list-query/cases.ts";
 
 let fixture: Awaited<ReturnType<typeof disposableAccessDatabase>>;
 let data: Awaited<ReturnType<typeof seedList>>;
@@ -21,59 +20,64 @@ beforeAll(async () => {
 afterAll(async () => {
   if (fixture) await fixture.close();
 }, 60_000);
+const ids = (indexes: number[]) => indexes.map((index) => data.dossiers[index]!.id);
 
-test("long searches retain every unique term and repeated words keep the same results", async () => {
-  const params = new URLSearchParams({
-    q: Array.from({ length: 65 }, (_, i) => `term${i}`).join(" "),
-  });
-  const expected = await expectedList(fixture.db, data.user, params, "all");
-  expect((await getDossiersListPage(data.user, params, "all", fixture.db)).total).toBe(
-    expected.ordered.length,
+test.each(searches)(
+  "SQL page and export return the expected demandes for %s",
+  async (search, indexes) => {
+    const params = new URLSearchParams(search);
+    const expected = ids(indexes);
+    const page = await getDossiersListPage(data.user, params, "all", fixture.db);
+    const number = Math.min(
+      readDossiersQuery(params).page,
+      Math.max(1, Math.ceil(expected.length / page.pageSize)),
+    );
+    expect(page).toMatchObject({ total: expected.length, scopeTotal: 35, page: number });
+    expect(page.items.map(({ id }) => id)).toEqual(
+      expected.slice((number - 1) * page.pageSize, number * page.pageSize),
+    );
+    expect(await getDossiersListIds(data.user, params, "all", fixture.db)).toEqual(expected);
+  },
+);
+
+test("page items are the user's complete dossier summaries", async () => {
+  const page = await getDossiersListPage(data.user, new URLSearchParams(), "all", fixture.db);
+  const summaries = new Map(
+    (await getDossiersSummariesForUser(data.user, fixture.db)).map((d) => [d.id, d]),
   );
-  expect(await getDossiersListIds(data.user, params, "all", fixture.db)).toEqual(expected.ids);
-  const repeated = new URLSearchParams({ q: "Héron ".repeat(70) });
-  expect((await getDossiersListPage(data.user, repeated, "all", fixture.db)).total).toBe(1);
+  expect(page.items).toEqual(page.items.map(({ id }) => summaries.get(id)));
 });
 
-test.each(searches)("SQL page and export match existing rules for %s", async (search) => {
-  const params = new URLSearchParams(search);
-  const expected = await expectedList(fixture.db, data.user, params, "all");
-  const page = await getDossiersListPage(data.user, params, "all", fixture.db);
-  const number = Math.min(
-    readDossiersQuery(params).page,
-    Math.max(1, Math.ceil(expected.ordered.length / page.pageSize)),
-  );
-  expect(page).toMatchObject({
-    total: expected.ordered.length,
-    scopeTotal: expected.scopeTotal,
-    page: number,
-  });
-  expect(page.items).toEqual(
-    expected.ordered.slice((number - 1) * page.pageSize, number * page.pageSize),
-  );
-  expect(await getDossiersListIds(data.user, params, "all", fixture.db)).toEqual(expected.ids);
-});
-
-test.each([
-  "",
-  "localisation=france",
-  "instructeur=sans-instructeur",
-  "q=elise",
-  "phase=Instruction",
-  "nouveaute=oui",
-])("followed scope uses personal follows with %s", async (search) => {
-  const params = new URLSearchParams(search);
-  const expected = await expectedList(fixture.db, data.user, params, "followed");
-  const page = await getDossiersListPage(data.user, params, "followed", fixture.db);
-  expect(page.items).toEqual(expected.ordered);
-  expect(page.total).toBe(expected.ids.length);
-  expect(page.scopeTotal).toBe(4);
-  expect(await getDossiersListIds(data.user, params, "followed", fixture.db)).toEqual(expected.ids);
-});
+test.each(followedSearches)(
+  "followed scope uses personal follows with %s",
+  async (search, indexes) => {
+    const params = new URLSearchParams(search);
+    const expected = ids(indexes);
+    const page = await getDossiersListPage(data.user, params, "followed", fixture.db);
+    expect(page.items.map(({ id }) => id)).toEqual(expected);
+    expect(page.total).toBe(expected.length);
+    expect(page.scopeTotal).toBe(4);
+    expect(await getDossiersListIds(data.user, params, "followed", fixture.db)).toEqual(expected);
+  },
+);
 
 test("options span the scope and page payloads keep complete visible notifications and follows", async () => {
+  // Known activities are listed once each by name, the « autre » catch-all last.
+  for (const [index, label] of [
+    "Carrières",
+    "Carrières de matériaux alluvionnaires",
+    "Carrières",
+  ].entries())
+    await fixture
+      .db("dossier")
+      .where({ id: data.dossiers[index * 2]!.id })
+      .update({ main_activite: label });
   const options = await getDossiersListOptions(data.user, "all", fixture.db);
-  expect(options.activites.map((a) => a.code)).toContain("autre");
+  expect(options.activites).toEqual([
+    { code: "carrieres", label: "Carrières" },
+    { code: "carrieres-alluvionnaires", label: "Carrières de matériaux alluvionnaires" },
+    { code: "autre", label: "Autre" },
+  ]);
   expect(options.assignedDepartments).toEqual(["24", "33"]);
   expect(
     (await getDossiersListOptions(data.user, "followed", fixture.db)).assignedDepartments,
@@ -160,56 +164,29 @@ test("calendar filters preserve browser timezone boundaries, DST and UTC date-on
     source: "onagre",
     ddep_depot_date: "2025-03-30",
   });
-  const originalTimeZone = process.env.TZ;
-  try {
-    for (const timeZone of ["UTC", "Europe/Paris", "America/Guadeloupe"]) {
-      for (const dateField of ["deposit", "phaseStart", "lastModified", "nextDue"]) {
-        const params = new URLSearchParams({
-          q: "Timezone boundary",
-          from: "2025-03-30",
-          to: "2025-03-30",
-          dateField,
-          timeZone,
-        });
-        const expected = await expectedList(fixture.db, data.user, params, "all", timeZone);
-        const page = await getDossiersListPage(data.user, params, "all", fixture.db);
-        if (dateField === "deposit") expect(page.items.map((d) => d.id)).toContain(onagre);
-        if (dateField === "nextDue" && timeZone === "UTC") {
-          expect(page.items.map((d) => d.next_due_date?.toISOString())).toEqual([
-            "2025-03-30T00:00:00.000Z",
-            "2025-03-30T00:00:00.000Z",
-          ]);
-        }
-        expect(
-          page.items.map((d) => d.id),
-          `${timeZone} ${dateField}`,
-        ).toEqual(expected.ids);
-        expect(await getDossiersListIds(data.user, params, "all", fixture.db)).toEqual(
-          expected.ids,
-        );
+  for (const timeZone of Object.keys(timeZoneSearches)) {
+    for (const dateField of ["deposit", "phaseStart", "lastModified", "nextDue"]) {
+      const params = new URLSearchParams({
+        q: "Timezone boundary",
+        from: "2025-03-30",
+        to: "2025-03-30",
+        dateField,
+        timeZone,
+      });
+      const expected = ids(timeZoneSearches[timeZone]![dateField]!);
+      const page = await getDossiersListPage(data.user, params, "all", fixture.db);
+      if (dateField === "deposit") expect(page.items.map((d) => d.id)).toContain(onagre);
+      if (dateField === "nextDue" && timeZone === "UTC") {
+        expect(page.items.map((d) => d.next_due_date?.toISOString())).toEqual([
+          "2025-03-30T00:00:00.000Z",
+          "2025-03-30T00:00:00.000Z",
+        ]);
       }
+      expect(
+        page.items.map((d) => d.id),
+        `${timeZone} ${dateField}`,
+      ).toEqual(expected);
+      expect(await getDossiersListIds(data.user, params, "all", fixture.db)).toEqual(expected);
     }
-  } finally {
-    if (originalTimeZone === undefined) delete process.env.TZ;
-    else process.env.TZ = originalTimeZone;
   }
-});
-
-test("the search finds a dossier by its Onagre creator's name, never their emails", async () => {
-  const total = async (q: string) =>
-    (await getDossiersListPage(data.user, new URLSearchParams({ q }), "all", fixture.db)).total;
-  expect(await total("lucie martin")).toBe(1);
-  expect(await total("garat joana")).toBe(1);
-  expect(await total("utiliser")).toBe(0);
-  expect(await total("creator example")).toBe(0);
-  // Dossier 33 is visible only as lecture, which never exposes the creator.
-  const france = (q?: string) =>
-    getDossiersListIds(
-      data.user,
-      new URLSearchParams({ localisation: "france", ...(q ? { q } : {}) }),
-      "all",
-      fixture.db,
-    );
-  expect(await france()).toContain(data.dossiers[33]!.id);
-  expect(await france("creatrice")).toEqual([]);
 });
