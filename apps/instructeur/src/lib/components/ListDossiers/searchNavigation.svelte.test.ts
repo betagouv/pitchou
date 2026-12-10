@@ -101,3 +101,52 @@ test("a search arriving after more was typed keeps the typed text and searches i
   await tick();
   expect(input.value).toBe("mara");
 });
+
+function followGoto() {
+  const routeState: Pick<typeof route, "url"> = route;
+  routeState.url = new URL("http://localhost/tous-les-dossiers");
+  vi.mocked(goto).mockImplementation(async (url) => {
+    routeState.url = new URL(String(url), "http://localhost/tous-les-dossiers");
+  });
+  stubListRequests(() => ({ items: [makeDossier({ name: "Marais" })], total: 1, scopeTotal: 1 }));
+  return routeState;
+}
+
+test("a search keeps the space typed after it once it arrives, so the next word follows it", async () => {
+  const routeState = followGoto();
+  render(TousPage);
+  await screen.findByText("Marais");
+  const input = screen.getByRole<HTMLInputElement>("searchbox");
+  await fireEvent.input(input, { target: { value: "marais " } });
+  await expect.poll(() => routeState.url.searchParams.get("q")).toBe("marais");
+  await tick();
+  expect(input.value).toBe("marais ");
+  await fireEvent.input(input, { target: { value: "marais p" } });
+  await expect.poll(() => vi.mocked(goto).mock.lastCall?.[0]).toBe("?q=marais+p");
+  expect(input.value).toBe("marais p");
+});
+
+test("another navigation drops the text not searched yet, but keeps spaces around the search", async () => {
+  const routeState = followGoto();
+  render(TousPage);
+  await screen.findByText("Marais");
+  const input = screen.getByRole<HTMLInputElement>("searchbox");
+  const enjeu = screen.getByRole("button", { name: "Dossiers à enjeux" });
+  await fireEvent.input(input, { target: { value: "mar" } });
+  await fireEvent.click(enjeu);
+  await expect.poll(() => routeState.url.searchParams.get("enjeu")).toBe("1");
+  await tick();
+  expect(input.value).toBe("");
+  await new Promise((resolve) => {
+    setTimeout(resolve, 350);
+  });
+  expect(goto).toHaveBeenCalledOnce();
+  expect(routeState.url.searchParams.has("q")).toBe(false);
+
+  await fireEvent.input(input, { target: { value: "marais " } });
+  await expect.poll(() => routeState.url.searchParams.get("q")).toBe("marais");
+  await fireEvent.click(enjeu);
+  await expect.poll(() => routeState.url.searchParams.has("enjeu")).toBe(false);
+  await tick();
+  expect(input.value).toBe("marais ");
+});

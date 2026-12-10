@@ -13,7 +13,6 @@
   let { searchText, suggestions, onSearch, debounceMs = 0, navigationKey }: Props = $props();
 
   let text = $state(untrack(() => searchText));
-  let shownText = untrack(() => searchText);
   /** The text last sent, until its navigation arrives or ends */
   let sent: string | undefined;
   let timer: ReturnType<typeof setTimeout>;
@@ -21,15 +20,15 @@
     const next = searchText;
     void navigationKey;
     untrack(() => {
-      // The arrival of the text sent keeps what was typed since, and its pending search.
-      if (sent !== undefined && next === sent) {
-        sent = undefined;
-        shownText = next;
-        return;
-      }
+      // The arrival of the text sent, which the URL trims, keeps what was typed since, and its
+      // pending search.
+      const arrived = sent !== undefined && next === sent.trim();
       sent = undefined;
+      if (arrived) return;
+      // Any other navigation cancels the pending search, so the field shows the URL's text,
+      // keeping only spaces typed around it.
       clearTimeout(timer);
-      if (next !== shownText) text = shownText = next;
+      if (text.trim() !== next) text = next;
     });
   });
   onDestroy(() => clearTimeout(timer));
