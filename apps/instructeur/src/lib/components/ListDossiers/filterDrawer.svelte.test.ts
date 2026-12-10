@@ -126,3 +126,12 @@ test("the results button waits for the draft's results before showing their coun
   phaseResults.resolve();
   await screen.findByRole("button", { name: "Voir 7 résultats" });
 });
+
+test("« Voir N résultats » without any change keeps the page shown", async () => {
+  state.url = new URL(`${origin}?page=3`);
+  await openDrawer();
+  await fireEvent.click(screen.getByRole("button", { name: /^Voir 40/u }));
+  await expect.poll(drawer).toBeNull();
+  expect(goto).not.toHaveBeenCalled();
+  expect(state.url.searchParams.get("page")).toBe("3");
+});

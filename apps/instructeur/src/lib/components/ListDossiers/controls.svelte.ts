@@ -118,7 +118,7 @@ class DossiersControls {
 
   applyFilters = () => {
     this.modalOpen = false;
-    void this.applySearch({ ...copyDossiersQuery(this.draft), page: 1 }, this.drawerEntryAdded);
+    void this.applySearch(this.filterTarget(), this.drawerEntryAdded);
   };
 
   private trackQuery() {
