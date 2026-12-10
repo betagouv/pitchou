@@ -159,3 +159,35 @@ test("a page change moves the focus to the results once the page arrived", async
   await screen.findByText("Projet 11");
   await expect.poll(() => document.activeElement).toBe(results);
 });
+
+test("a page chosen while another one loads takes the focus once it arrives, and only then", async () => {
+  stubPages();
+  const serve = vi.mocked(fetch);
+  const held = Promise.withResolvers<void>();
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.includes("page=2")) await held.promise;
+    return serve(url);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  routeState.url = new URL("http://localhost/tous-les-dossiers");
+  render(TousPage);
+  await screen.findByText("Projet 01");
+  const results = screen.getByRole("region", { name: "Liste des dossiers" });
+  await page.getByRole("button", { name: "Page suivante" }).click();
+  await followNavigation();
+  await expect.poll(() => results.getAttribute("aria-busy")).toBe("true");
+  await page.getByRole("button", { name: "3", exact: true }).click();
+  await followNavigation();
+  await screen.findByText("Projet 21");
+  await expect.poll(() => document.activeElement).toBe(results);
+
+  results.blur();
+  routeState.url = new URL("http://localhost/tous-les-dossiers?page=3&sort=nextDueDate&order=asc");
+  await expect
+    .poll(() => fetcher.mock.calls.some(([url]) => url.includes("sort=nextDueDate")))
+    .toBe(true);
+  await expect.poll(() => results.getAttribute("aria-busy")).toBe("false");
+  await tick();
+  expect(document.activeElement).toBe(document.body);
+  held.resolve();
+});

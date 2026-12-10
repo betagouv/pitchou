@@ -120,7 +120,8 @@
       undefined,
       ...Array.from({ length: pageCount }, (_, i) => () => {
         if (i + 1 === currentPage) return;
-        focusAfterPage = { before: dossiers, trigger: document.activeElement, loading: false };
+        // A page chosen while a list loads already waits for that load to end.
+        focusAfterPage = { before: dossiers, trigger: document.activeElement, loading: busy };
         navigatePage(i + 1);
       }),
     ];
