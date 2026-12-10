@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { assertStagingTarget, target } from "./target.mjs";
+import { reportKey } from "./report.mjs";
 const { S3Client, PutObjectCommand } = createRequire(
   new URL("../../../libs/server/package.json", import.meta.url),
 )("@aws-sdk/client-s3");
@@ -21,12 +22,8 @@ export function storage(env) {
       for (const file of files)
         await put(`files/${file.result.targetId}`, file.body, file.mediaType);
     },
-    async report(hash, value) {
-      await put(
-        `onagre-import/${hash}/${value.mode}.json`,
-        JSON.stringify(value),
-        "application/json",
-      );
+    async report(value) {
+      await put(reportKey(value), JSON.stringify(value), "application/json");
     },
     close() {
       client.destroy();

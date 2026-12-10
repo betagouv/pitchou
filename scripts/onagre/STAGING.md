@@ -55,18 +55,32 @@ scalingo --region osc-secnum-fr1 --app pitchou-staging run --file bundle-part-1-
 Repeat both commands for each following part, with its own file and SHA256.
 
 The first command rolls back database changes and checks the first 20 projects.
-Omit the limit for a complete dry run. Dry runs retain only an operational report
-in staging S3. Apply uses batches of 20, retries failed batches by project, and
-retains failures. Existing data is never deleted. Missing species reference rows
-are inserted without replacing staging choices. Same-SIRET metadata is normalised
-to the first prepared occurrence, as in the full local importer.
+Omit the limit for a complete dry run. Both modes import batches of 20 projects,
+each in its own transaction: the dry run rolls it back, apply commits it. No lock
+is held between batches. A failed batch is retried project by project, and the
+failures are collected without stopping the run. A lost database connection
+(SQLSTATE class `08`, `57P01`, `ECONNRESET`…) stops the run with a clear message
+instead: rerun the same command to resume. Existing data is never deleted.
+Missing species reference rows are inserted without replacing staging choices.
+Same-SIRET metadata is normalised to the first prepared occurrence, as in the full
+local importer.
 
-Progress is recorded transactionally in `onagre_import.import_progress`.
-Rerunning the exact bundle resumes committed projects; the underlying importer
-preserves human edits and rejects unowned conflicts. Reports are retained under
-`onagre-import/<bundle-sha256>/` in the private staging bucket. Onagre attachments
-are uploaded before their database transaction commits. A failed commit can leave
-unreferenced objects; it cannot leave a committed missing attachment.
+Progress is recorded transactionally in `onagre_import.import_progress`, one row
+per committed project. Its `progress_sha256` column holds the run's
+`progressSha256`, not the bundle SHA256: the hash of the bundle SHA256, the
+importer version and the attachment manifest, so a new manifest imports every
+project again. (Earlier runs named this column `bundle_sha256`; the importer
+renames it.) Rerunning the exact bundle resumes committed projects; the
+underlying importer preserves human edits and rejects unowned conflicts. A
+project recorded as done whose `dossier_projet` disappeared, as after a database
+reset that kept `onagre_import`, stops the resume with an explicit error.
+
+Each run writes its own report to the private staging bucket,
+`onagre-import/<bundle-sha256>/<mode>-<startedAt>.json`, at the end, on error and
+every 25 batches; a later run never overwrites it. The logs show one summary line
+per batch and the full report at the end. Onagre attachments are uploaded before
+their database transaction commits. A failed commit can leave unreferenced
+objects; it cannot leave a committed missing attachment.
 
 Check the final failure list, database counts, sample project membership, reviewer
 access, attachments and both staging URLs before sharing the demonstration.
