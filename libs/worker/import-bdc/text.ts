@@ -1,18 +1,26 @@
+import { htmlToText } from "@pitchou/server/htmlText.ts";
+
+const namedEntities: Record<string, string> = {
+  nbsp: " ",
+  amp: "&",
+  quot: '"',
+  apos: "'",
+  lt: "<",
+  gt: ">",
+};
+
 /** Converts the HTML fragments in BDC citations to plain text. */
 export function cleanHtmlText(value: string): string {
-  return value
-    .replaceAll(/<[^>]*>/gu, "")
-    .replaceAll(/&#(\d+);/gu, (entity, code: string) => decodeCodePoint(entity, Number(code)))
-    .replaceAll(/&#x([\da-f]+);/giu, (entity, code: string) =>
-      decodeCodePoint(entity, parseInt(code, 16)),
+  // Keep the citation's original spelling for malformed entities.
+  return htmlToText(value, { decodeEntities: false })
+    .replaceAll(
+      /&(?:#(\d+)|#[xX]([\da-fA-F]+)|(nbsp|amp|quot|apos|lt|gt));/gu,
+      (entity, decimal?: string, hex?: string, name?: string) => {
+        if (decimal !== undefined) return decodeCodePoint(entity, Number(decimal));
+        if (hex !== undefined) return decodeCodePoint(entity, parseInt(hex, 16));
+        return namedEntities[name ?? ""] ?? entity;
+      },
     )
-    .replaceAll("&nbsp;", " ")
-    .replaceAll("&amp;", "&")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&apos;", "'")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
     .trim();
 }
 

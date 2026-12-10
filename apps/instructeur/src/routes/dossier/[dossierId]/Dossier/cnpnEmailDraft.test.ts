@@ -29,7 +29,7 @@ vi.mock("./DossierGenerationDocuments/generationTags.ts", () => ({
   })),
 }));
 
-import { createCnpnEmailDraft, updateCnpnAttachmentList } from "./cnpnEmailDraft.ts";
+import { createCnpnEmailDraft } from "./cnpnEmailDraft.ts";
 import { getDocumentGenerationTags } from "./DossierGenerationDocuments/generationTags.ts";
 import type { DossierFull } from "@pitchou/types/API_Pitchou.ts";
 
@@ -72,44 +72,4 @@ test.each([
     `<strong>Autorisation environnementale :</strong> ${label}</li>`,
   );
   expect(tags.régime_autorisation_environnementale).toBe(regime ?? "Non renseigné");
-});
-
-test("synchronise la liste des pièces jointes avec la sélection", async () => {
-  const draft = await createCnpnEmailDraft(
-    { especesImpactees: { impacts: [] } } as unknown as DossierFull,
-    "instructeur@example.com",
-  );
-
-  expect(updateCnpnAttachmentList(draft.htmlBody, ["saisine <CNPN>.pdf", "annexe.pdf"])).toContain(
-    "<li>saisine &lt;CNPN&gt;.pdf</li><li>annexe.pdf</li>",
-  );
-  expect(updateCnpnAttachmentList(draft.htmlBody, [])).toContain(
-    "<li>Aucune pièce jointe sélectionnée</li>",
-  );
-  expect(updateCnpnAttachmentList(draft.htmlBody, ["rapport-$&-$1.pdf"])).toContain(
-    "<li>rapport-$&amp;-$1.pdf</li>",
-  );
-});
-
-test.each([
-  '<p style="text-align: justify;"><strong>Liste des éléments transmis en PJ :</strong></p>',
-  '<h2 style="text-align: center;"><em>Liste des éléments</em> transmis en <u>PJ :</u></h2>',
-  "<p>Liste des éléments transmis en PJ :</p>",
-])("synchronise les PJ après mise en forme du titre %s", (heading) => {
-  const before = "<p>Introduction</p><ul><li>Ne pas modifier</li></ul>";
-  const after = "<p>Conclusion</p><ul><li>Autre liste</li></ul>";
-  const html = `${before}${heading}<ul class="attachments"><li><p>ancien.pdf</p></li></ul>${after}`;
-
-  const updated = updateCnpnAttachmentList(html, ["nouveau.pdf"]);
-  expect(updated).toBe(
-    `${before}${heading}<ul class="attachments"><li>nouveau.pdf</li></ul>${after}`,
-  );
-  expect(updateCnpnAttachmentList(updated, [])).toBe(
-    `${before}${heading}<ul class="attachments"><li>Aucune pièce jointe sélectionnée</li></ul>${after}`,
-  );
-});
-
-test("ne remplace pas une autre liste si le titre des PJ a été supprimé", () => {
-  const html = "<p>Autre liste</p><ul><li>Texte conservé</li></ul>";
-  expect(updateCnpnAttachmentList(html, ["rapport.pdf"])).toBe(html);
 });

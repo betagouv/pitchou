@@ -10,21 +10,29 @@ function escapeHtml(value: unknown): string {
     .replaceAll("'", "&#039;");
 }
 
-const ATTACHMENT_LIST_PATTERN =
-  /(<(p|h[23])\b[^>]*>(?:(?!<\/\2>)[\s\S])*<\/\2>\s*)(<ul\b[^>]*>)[\s\S]*?<\/ul>/gu;
-
 export function updateCnpnAttachmentList(html: string, names: string[]): string {
-  const items =
-    names.length > 0
-      ? names.map((name) => `<li>${escapeHtml(name)}</li>`).join("")
-      : "<li>Aucune pièce jointe sélectionnée</li>";
-  return html.replaceAll(
-    ATTACHMENT_LIST_PATTERN,
-    (match, heading: string, _tag: string, list: string) =>
-      /^Liste des éléments transmis en PJ\s*:\s*$/u.test(heading.replaceAll(/<[^>]*>/gu, "").trim())
-        ? `${heading}${list}${items}</ul>`
-        : match,
-  );
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const lists = Array.from(template.content.querySelectorAll("p, h2, h3")).flatMap((heading) => {
+    const list = heading.nextElementSibling;
+    const title = heading.textContent?.trim() ?? "";
+    return list?.localName === "ul" && /^Liste des éléments transmis en PJ\s*:\s*$/u.test(title)
+      ? [list]
+      : [];
+  });
+  if (lists.length === 0) return html;
+
+  const labels = names.length > 0 ? names : ["Aucune pièce jointe sélectionnée"];
+  for (const list of lists) {
+    list.replaceChildren(
+      ...labels.map((label) => {
+        const item = document.createElement("li");
+        item.textContent = label;
+        return item;
+      }),
+    );
+  }
+  return template.innerHTML;
 }
 
 function value(value: unknown): string {

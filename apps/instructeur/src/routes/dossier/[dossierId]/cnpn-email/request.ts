@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { rejectUnknownProperties } from "#lib/server/requestValidation.ts";
 import { sanitizeCnpnEmailHtml } from "@pitchou/server/cnpnEmail.ts";
+import { htmlToText } from "@pitchou/server/htmlText.ts";
 import type { SendCnpnEmailRequest } from "@pitchou/types/API_Pitchou.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type File from "@pitchou/types/database/public/File.ts";
@@ -55,7 +56,7 @@ export function parseRequest(value: Record<string, unknown>): SendCnpnEmailReque
     error(400, `Les pièces jointes doivent être uniques et limitées à ${MAX_ATTACHMENTS}.`);
   }
   const htmlBody = sanitizeCnpnEmailHtml(value.htmlBody);
-  if (!htmlBody.replaceAll(/<[^>]+>/gu, "").trim()) error(400, "Le corps du mail est vide.");
+  if (!htmlToText(htmlBody).trim()) error(400, "Le corps du mail est vide.");
   return {
     requestId: value.requestId,
     recipient:
