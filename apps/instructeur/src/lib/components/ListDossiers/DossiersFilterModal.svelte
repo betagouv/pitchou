@@ -39,7 +39,7 @@
     resultsPending
       ? "Calcul des résultats…"
       : resultsUnavailable
-        ? "Résultats indisponibles"
+        ? "Voir les résultats"
         : `Voir ${numberResults} résultat${numberResults > 1 ? "s" : ""}`,
   );
 

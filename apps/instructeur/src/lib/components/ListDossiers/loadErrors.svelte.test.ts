@@ -111,7 +111,7 @@ test("a failure is told apart by its status, not by its status text", async () =
 test("a refresh the server rejects offers to reset the filters rather than to retry", async () => {
   const alert = await failRefresh(400);
   expect(alert.textContent).toContain(
-    "Certains filtres de l’adresse ne sont pas valides. Les résultats précédents restent affichés.",
+    "Le lien de cette page contient des filtres non valides. Les résultats précédents restent affichés.",
   );
   expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
   expect(screen.getByRole("button", { name: "Réinitialiser les filtres" })).toBeTruthy();

@@ -145,7 +145,7 @@ test("the results button no longer shows a count once the draft's results failed
   await openDrawer();
   await fireEvent.click(screen.getByRole("checkbox", { name: /^Instruction$/u }));
   await debounce();
-  await within(drawer()!).findByRole("button", { name: "Résultats indisponibles" });
+  await within(drawer()!).findByRole("button", { name: "Voir les résultats" });
   expect(within(drawer()!).getByRole("alert").textContent?.trim()).toBe(
     "Le chargement des résultats a échoué.",
   );

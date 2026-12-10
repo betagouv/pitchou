@@ -26,7 +26,10 @@ function loadError(status: number | undefined): LoadError {
     };
   // The server rejects impossible dates and too many values of a filter: retrying cannot help.
   if (status === 400)
-    return { kind: "invalidQuery", message: "Certains filtres de l’adresse ne sont pas valides." };
+    return {
+      kind: "invalidQuery",
+      message: "Le lien de cette page contient des filtres non valides.",
+    };
   return { kind: "failed", message: "Le chargement des dossiers a échoué. Veuillez réessayer." };
 }
 

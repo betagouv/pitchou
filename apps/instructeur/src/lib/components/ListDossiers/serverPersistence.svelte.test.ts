@@ -96,7 +96,7 @@ test("a saved query the server rejects is forgotten, and its filters can be rese
   );
   render(TousPage);
   const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toContain("Certains filtres de l’adresse ne sont pas valides.");
+  expect(alert.textContent).toContain("Le lien de cette page contient des filtres non valides.");
   expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
   expect(localStorage.getItem(storageKey)).toBeNull();
 
