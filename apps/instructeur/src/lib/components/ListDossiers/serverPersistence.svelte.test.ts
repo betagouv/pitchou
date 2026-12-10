@@ -18,6 +18,7 @@ import { goto } from "$app/navigation";
 import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
 import { store } from "#lib/state/store.svelte.ts";
 import { makeDossier, makeServerPage } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 const state: Pick<typeof route, "url"> = route;
 const origin = "http://localhost/tous-les-dossiers";
@@ -52,6 +53,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  forgetLastDossiersPages();
   store.identité = undefined;
   store.dossierSummaries.clear();
   vi.clearAllMocks();

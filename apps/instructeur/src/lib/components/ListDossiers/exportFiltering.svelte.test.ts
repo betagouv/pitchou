@@ -22,9 +22,11 @@ import { store } from "#lib/state/store.svelte.ts";
 import MesPage from "../../../routes/mes-dossiers/+page.svelte";
 import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
 import { dossierId, makeDossier, stubListRequests } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 afterEach(() => {
   cleanup();
+  forgetLastDossiersPages();
   store.capabilities = {};
   store.dossierSummaries.clear();
   vi.restoreAllMocks();

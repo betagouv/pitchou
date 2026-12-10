@@ -5,13 +5,26 @@ import type {
 } from "@pitchou/types/dossierList.ts";
 import { loadDossiersOptions, loadDossiersPage } from "./transport.ts";
 
-export function createServerDossiers() {
-  let result = $state<DossiersListPage>();
-  let options = $state<DossiersListOptions>();
+type ShownPage = { query: string; result: DossiersListPage; options: DossiersListOptions };
+
+/**
+ * The last page each list showed. A list mounting again on the same query, such as on coming
+ * back from a dossier, shows it at once while it reloads, so the browser can restore the scroll.
+ */
+const lastPages = new Map<DossiersListScope, ShownPage>();
+
+export const forgetLastDossiersPages = () => lastPages.clear();
+
+export function createServerDossiers(initial: { scope: DossiersListScope; query: string }) {
+  const last = lastPages.get(initial.scope);
+  const shown = last?.query === initial.query ? last : undefined;
+  let result = $state<DossiersListPage | undefined>(shown?.result);
+  let options = $state<DossiersListOptions | undefined>(shown?.options);
   let busy = $state(true);
   let error = $state("");
   let controller: AbortController | undefined;
   let version = 0;
+  // Shown options are reloaded with the page, as they may have changed since.
   let optionsScope: DossiersListScope | undefined;
 
   function cancel() {
@@ -36,6 +49,7 @@ export function createServerDossiers() {
       options = nextOptions;
       optionsScope = scope;
       result = next;
+      lastPages.set(scope, { query, result: next, options: nextOptions });
       return next;
     } catch (cause) {
       if (version !== requestVersion) return;

@@ -24,6 +24,7 @@ import { store } from "#lib/state/store.svelte.ts";
 import MesPage from "../../../routes/mes-dossiers/+page.svelte";
 import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
 import { dossierId, makeDossier, stubListRequests } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 const routeState: Pick<typeof route, "url"> = route;
 const dossiers = Array.from({ length: 60 }, (_, i) =>
@@ -47,6 +48,7 @@ function stubPages() {
 
 afterEach(async () => {
   cleanup();
+  forgetLastDossiersPages();
   store.dossierSummaries.clear();
   vi.clearAllMocks();
   vi.unstubAllGlobals();

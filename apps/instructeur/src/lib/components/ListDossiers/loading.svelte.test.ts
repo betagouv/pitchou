@@ -18,12 +18,14 @@ import MesPage from "../../../routes/mes-dossiers/+page.svelte";
 import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
 import { store } from "#lib/state/store.svelte.ts";
 import { makeDossier, makeServerPage } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 beforeEach(() => {
   store.identité = { email: "test@example.fr", groupesInstructeurs: [], estAdmin: false };
 });
 afterEach(() => {
   cleanup();
+  forgetLastDossiersPages();
   store.capabilities = {};
   store.dossierSummaries.clear();
   store.followRelations = undefined;

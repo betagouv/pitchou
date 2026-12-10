@@ -3,7 +3,7 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
-  import type { DossiersListScope } from "@pitchou/types/dossierList.ts";
+  import type { DossiersListPage, DossiersListScope } from "@pitchou/types/dossierList.ts";
   import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
   import type { ListDossiersProps } from "./props.ts";
   import { store } from "#lib/state/store.svelte.ts";
@@ -20,7 +20,6 @@
   }: Omit<ListDossiersProps, "server" | "notificationByDossier" | "followRelations"> & {
     scope: DossiersListScope;
   } = $props();
-  const list = createServerDossiers();
   let revision = $state(0);
   let refreshOptions = false;
   const query = $derived.by(() => {
@@ -29,6 +28,7 @@
     return next;
   });
   const serialized = $derived(buildDossiersSearchParams(query).toString());
+  const list = createServerDossiers(untrack(() => ({ scope, query: serialized })));
   const followRelations = $derived(
     new SvelteMap(list.result?.followRelations.map(([email, ids]) => [email, new SvelteSet(ids)])),
   );
@@ -48,16 +48,7 @@
       () =>
         void list.load(currentScope, currentQuery, needsOptions).then((result) => {
           if (!result) return;
-          // The shared editors need only the current page's summaries and follow relations.
-          store.dossierSummaries = new SvelteMap(
-            result.items.map((dossier) => [dossier.id, dossier]),
-          );
-          store.followRelations = new SvelteMap(
-            result.followRelations.map(([email, ids]) => [email, new SvelteSet(ids)]),
-          );
-          for (const dossier of result.items) store.notificationByDossier.delete(dossier.id);
-          for (const { dossier, ...notification } of result.notifications)
-            store.notificationByDossier.set(dossier, notification);
+          publish(result);
           if (result.page !== query.page) {
             const params = buildDossiersSearchParams({ ...query, page: result.page });
             void goto(params.size > 0 ? `?${params}` : page.url.pathname, {
@@ -69,6 +60,18 @@
     );
     return list.cancel;
   });
+
+  /** The shared editors need only the shown page's summaries and follow relations. */
+  function publish(result: DossiersListPage) {
+    store.dossierSummaries = new SvelteMap(result.items.map((dossier) => [dossier.id, dossier]));
+    store.followRelations = new SvelteMap(
+      result.followRelations.map(([email, ids]) => [email, new SvelteSet(ids)]),
+    );
+    for (const dossier of result.items) store.notificationByDossier.delete(dossier.id);
+    for (const { dossier, ...notification } of result.notifications)
+      store.notificationByDossier.set(dossier, notification);
+  }
+  if (list.result) publish(list.result);
   $effect(() => {
     loadRecentSearches()?.catch(() => {});
     if (scope === "followed") sendEvenement({ type: "afficherLesDossiersSuivis" });

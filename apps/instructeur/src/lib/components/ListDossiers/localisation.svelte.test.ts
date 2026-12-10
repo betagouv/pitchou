@@ -26,6 +26,7 @@ import MesPage from "../../../routes/mes-dossiers/+page.svelte";
 import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
 import { readDossiersQuery } from "./query.ts";
 import { dossierId, makeDossier, stubListRequests } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 const routeState: Pick<typeof route, "url"> = route;
 const summaries = (
@@ -74,6 +75,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup();
+  forgetLastDossiersPages();
   store.dossierSummaries.clear();
   store.followRelations = undefined;
   vi.unstubAllGlobals();

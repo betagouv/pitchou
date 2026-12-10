@@ -21,6 +21,7 @@ import { store } from "#lib/state/store.svelte.ts";
 import MesDossiers from "../../../routes/mes-dossiers/+page.svelte";
 import TousLesDossiers from "../../../routes/tous-les-dossiers/+page.svelte";
 import { makeDossier, stubListRequests } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 const route: Pick<typeof page, "url"> = page;
 const email = "remember-filters@example.fr";
@@ -47,6 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  forgetLastDossiersPages();
   localStorage.clear();
   store.identité = undefined;
   store.dossierSummaries.clear();

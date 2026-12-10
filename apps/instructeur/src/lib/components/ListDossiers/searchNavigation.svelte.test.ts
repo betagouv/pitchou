@@ -20,9 +20,11 @@ import { store } from "#lib/state/store.svelte.ts";
 import { sendDossierSearchEvent } from "#lib/shared/aarri.ts";
 import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
 import { dossierId, makeDossier, stubListRequests } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 afterEach(() => {
   cleanup();
+  forgetLastDossiersPages();
   store.dossierSummaries.clear();
   vi.clearAllMocks();
   vi.unstubAllGlobals();

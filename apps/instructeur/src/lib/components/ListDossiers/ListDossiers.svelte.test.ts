@@ -25,6 +25,7 @@ import DossiersSortMenu from "./DossiersSortMenu.svelte";
 import DossierActionsMenu from "../DossierFollowerAssignment/DossierActionsMenu.svelte";
 import MesPage from "../../../routes/mes-dossiers/+page.svelte";
 import { dossierId, makeDossier, stubListRequests } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 // The route mock accepts any URL, unlike SvelteKit's generated route-specific type.
 const routeState: Pick<typeof route, "url"> = route;
@@ -36,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  forgetLastDossiersPages();
   store.notificationByDossier.clear();
   store.dossierSummaries.clear();
   store.capabilities = {};

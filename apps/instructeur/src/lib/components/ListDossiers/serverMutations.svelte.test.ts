@@ -18,6 +18,7 @@ vi.mock("#lib/shared/aarri.ts", () => ({
 import MesPage from "../../../routes/mes-dossiers/+page.svelte";
 import { store } from "#lib/state/store.svelte.ts";
 import { dossierId, makeDossier, makeNotification, makeServerPage } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 const email = "test@example.fr";
 let followed: boolean;
@@ -75,6 +76,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  forgetLastDossiersPages();
   store.capabilities = {};
   store.identité = undefined;
   store.followRelations = undefined;
