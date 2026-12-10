@@ -6,34 +6,7 @@ import {
   createGroupeInstructeurs,
   type CreatedDossier,
 } from "../../factories/dossier.ts";
-
-/** Each dated échéance falls on a different day, later for higher indexes. */
-const dueDate = (index: number) => new Date(Date.UTC(2026, 0, 1 + index));
-
-/** Raw activity labels: 6 and 8 map to « carrieres », 10 has none, the others to « autre ». */
-function mainActivite(index: number) {
-  if (index === 6 || index === 8) return "Carrières";
-  if (index === 10) return null;
-  return index % 2 ? "Activité introuvable" : "Demande scientifique";
-}
-
-/** 12 awaits nobody and 14 awaits the CNPN/CSRPN; the others alternate. */
-function nextAction(index: number) {
-  if (index === 12) return null;
-  if (index === 14) return "CNPN/CSRPN" as const;
-  return index % 2 ? ("Instructeur" as const) : ("Pétitionnaire" as const);
-}
-
-/**
- * 16 spans two départements, 18 has none and 24 holds a JSON null; the others alternate between
- * Dordogne (odd) and Gironde (even).
- */
-function departments(index: number) {
-  if (index === 16) return JSON.stringify(["33", "47"]);
-  if (index === 18) return null;
-  if (index === 24) return JSON.stringify(null);
-  return JSON.stringify([index % 2 ? "24" : "33"]);
-}
+import { dossierRow } from "./rows.ts";
 
 export async function seedList(db: Knex) {
   const [user, other, anonymous] = await db("auth_user")
@@ -45,31 +18,7 @@ export async function seedList(db: Knex) {
   const group = await createGroupeInstructeurs(db);
   await db("user_groupe").insert({ user_id: user.id, groupe_instructeurs: group.id });
   const dossiers: CreatedDossier[] = [];
-  for (let i = 0; i < 35; i++)
-    dossiers.push(
-      await createDossier(db, {
-        name: `Projet ${i}`,
-        depot_date: i === 34 ? null : new Date(`2025-01-${String((i % 28) + 1).padStart(2, "0")}`),
-        departments: departments(i),
-        // A non-array JSON value holds no commune or région, as if it were empty.
-        ...(i === 24 ? { communes: JSON.stringify({ name: "Bordeaux" }), regions: "{}" } : {}),
-        main_activite: mainActivite(i),
-        next_due_date: i % 3 ? dueDate(i) : null,
-        next_action_expected_from: nextAction(i),
-        enjeu: i % 3 === 0,
-        // Onagre dossiers sort and filter on their DDEP deposit date, which may be unknown.
-        ...(i >= 20 && i <= 22
-          ? {
-              source: "onagre" as const,
-              ddep_depot_date: [
-                new Date("2025-02-10T12:00:00Z"),
-                new Date("2024-12-01T12:00:00Z"),
-                null,
-              ][i - 20],
-            }
-          : {}),
-      }),
-    );
+  for (let i = 0; i < 35; i++) dossiers.push(await createDossier(db, dossierRow(i)));
   const [project] = await db("dossier_projet")
     .insert({ name: "Parc éolien commun" })
     .returning("id");
