@@ -1,15 +1,13 @@
 import { expect, test, describe } from "vitest";
 
-import { departements as officialDepartements } from "@pitchou/common/departements.ts";
 import type { EspeceProtegee } from "@pitchou/types/especes.d.ts";
 import {
   especeLabelByCD_REF,
   clearFilters,
   countActiveFilters,
   activiteFilterEntries,
-  listAvailableDepartements,
 } from "./listModel.ts";
-import { dossierId, makeQuery, makeDossier } from "./testHelpers.ts";
+import { makeQuery } from "./testHelpers.ts";
 
 describe("list available options", () => {
   test("activiteFilterEntries groups the available activities, flat without referentiel", () => {
@@ -48,19 +46,6 @@ describe("list available options", () => {
       ],
     });
     expect(entries[1]).toEqual({ value: "obsolete", label: "Obsolète" });
-  });
-
-  test("listAvailableDepartements keeps the official list and appends unknown codes", () => {
-    const dossiers = [
-      makeDossier({ id: dossierId(1), departments: ["64"] }),
-      makeDossier({ id: dossierId(2), departments: ["999"] }),
-    ];
-    const result = listAvailableDepartements(dossiers);
-
-    expect(result).toHaveLength(officialDepartements.length + 1);
-    expect(result.find((d) => d.code === "64")?.name).toBe("Pyrénées-Atlantiques");
-    // An unknown code is surfaced with the code itself as label so it stays filterable.
-    expect(result.some((d) => d.code === "999" && d.name === "999")).toBe(true);
   });
 });
 

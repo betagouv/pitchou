@@ -1,10 +1,6 @@
-import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import type { DossiersListOptions } from "@pitchou/types/dossierList.ts";
 import type { PitchouState } from "#lib/state/store.svelte.ts";
-import {
-  departements as allDepartements,
-  departementNameByCode,
-} from "@pitchou/common/departements.ts";
+import { departementNameByCode } from "@pitchou/common/departements.ts";
 import { especeLabel } from "@pitchou/common/especesUtils.ts";
 import {
   activiteSelectEntries,
@@ -42,19 +38,6 @@ export function activiteFilterEntries(
     .filter(({ code }) => !knownCodes.has(code))
     .map(({ code, label }) => ({ value: code as string, label }));
   return [...grouped, ...loose];
-}
-
-export function listAvailableDepartements(dossiers: DossierSummary[]): DepartementOption[] {
-  const presentCodes = new Set<string>();
-  for (const dossier of dossiers) {
-    for (const code of dossier.departments ?? []) presentCodes.add(code);
-  }
-  const unknownCodes = [...presentCodes]
-    .filter((code) => !departementNameByCode.has(code))
-    .map((code) => ({ code, name: code }));
-  return [...allDepartements, ...unknownCodes].sort((a, b) =>
-    a.code.localeCompare(b.code, "fr", { numeric: true }),
-  );
 }
 
 export function listAssignedDepartements(codes: ReadonlySet<string>): DepartementOption[] {

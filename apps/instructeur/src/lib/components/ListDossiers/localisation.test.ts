@@ -1,7 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import {
   listAssignedDepartements,
-  listAvailableDepartements,
   defaultDossiersQuery,
   readDossiersQuery,
   buildDossiersSearchParams,
@@ -12,18 +11,9 @@ import {
   buildSearchEvent,
 } from "./listModel.ts";
 import { navigateDossiers } from "./navigation.ts";
-import { makeDossier } from "./testHelpers.ts";
 
 const assigned = defaultDossiersQuery();
 const france = changeLocalisation(assigned, "france");
-
-test("national options retain official departments and unknown codes", () => {
-  const options = listAvailableDepartements([
-    makeDossier({ access: "lecture", departments: ["unknown"] }),
-  ]);
-  expect(options).toContainEqual({ code: "75", name: "Paris" });
-  expect(options).toContainEqual({ code: "unknown", name: "unknown" });
-});
 
 test("assigned options list the given territories, sorted, with their names", () => {
   expect(listAssignedDepartements(new Set(["49", "unknown", "33"]))).toEqual([

@@ -21,6 +21,7 @@ const NO_OPTIONS: DossiersListOptions = {
   activites: [],
   assignedDepartments: [],
   instructeurs: [],
+  unofficialDepartments: [],
 };
 
 /**

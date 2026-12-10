@@ -70,7 +70,12 @@ beforeEach(() => {
   vi.mocked(goto).mockImplementation(async (url) => {
     routeState.url = new URL(url.toString(), routeState.url.toString());
   });
-  stubListRequests(serverPage, { activites: [], assignedDepartments, instructeurs: [] });
+  stubListRequests(serverPage, {
+    activites: [],
+    assignedDepartments,
+    instructeurs: [],
+    unofficialDepartments: ["unknown"],
+  });
 });
 
 afterEach(async () => {

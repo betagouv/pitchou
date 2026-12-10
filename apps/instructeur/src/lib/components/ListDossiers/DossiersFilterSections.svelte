@@ -171,6 +171,7 @@
   bind:draft
   showScope={showLocalisationScope}
   assignedDepartmentCodes={options?.assignedDepartments ?? []}
+  unofficialDepartmentCodes={options?.unofficialDepartments ?? []}
 />
 
 <!-- Entité en charge de la prochaine action -->
