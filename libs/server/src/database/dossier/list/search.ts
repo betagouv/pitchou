@@ -2,7 +2,7 @@ import type { Knex } from "knex";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import { departements } from "@pitchou/common/departements.ts";
 import { summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
-import { normalizedSql } from "./params.ts";
+import { jsonArraySql, normalizedSql } from "./params.ts";
 import { visibleFollows } from "./relations.ts";
 
 // Same rule as onagreDemandeCreatorName in libs/common/src/onagre/demandeCreator.ts.
@@ -33,6 +33,7 @@ export function applySearch(
     .whereRaw("actor.dossier = d.id")
     .whereIn("actor.involvement", summaryInvolvements);
   addSpeciesCoverage(root, db, terms);
+  const departments = jsonArraySql("d.departments");
   query
     .leftJoin("species_matches", "species_matches.dossier", "d.id")
     .leftJoin("dossier_projet as project", "project.id", "member.projet")
@@ -52,11 +53,11 @@ export function applySearch(
       case when porteur.personne_morale is not null then company.legal_name else person.last_name end,
       case when porteur.personne_morale is not null then company.siret else person.first_names end,
       sans_siret.name, sans_siret.siren,
-      (select string_agg(dep.value, ' ') from json_array_elements_text(d.departments) dep(value)),
-      (select string_agg(reg.value, ' ') from json_array_elements_text(d.regions) reg(value)),
+      (select string_agg(dep.value, ' ') from json_array_elements_text(${departments}) dep(value)),
+      (select string_agg(reg.value, ' ') from json_array_elements_text(${jsonArraySql("d.regions")}) reg(value)),
       (select string_agg(concat_ws(' ', commune->>'name', commune->>'postalCode'), ' ')
-        from jsonb_array_elements(coalesce(d.communes::jsonb, '[]'::jsonb)) commune),
-      (select string_agg(?::jsonb->>dep.value, ' ') from json_array_elements_text(d.departments) dep(value)),
+        from json_array_elements(${jsonArraySql("d.communes")}) commune),
+      (select string_agg(?::jsonb->>dep.value, ' ') from json_array_elements_text(${departments}) dep(value)),
       (select string_agg(decision.number, ' ') from decision_administrative decision where decision.dossier = d.id),
       case when access.access <> 'lecture' then
         (select content from commentaire where dossier = d.id order by created_at desc, id desc limit 1) end,

@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import type { DossiersListOptions, DossiersListScope } from "@pitchou/types/dossierList.ts";
 import { scopedQuery } from "./query.ts";
+import { jsonArraySql } from "./params.ts";
 
 export async function loadOptions(
   db: Knex,
@@ -28,7 +29,7 @@ export async function loadOptions(
   const departments: { code: string }[] = await scopedQuery(db, userId, "all")
     .from("scoped_dossiers as access")
     .join("dossier as d", "d.id", "access.id")
-    .distinct(db.raw("json_array_elements_text(d.departments) as code"))
+    .distinct(db.raw(`json_array_elements_text(${jsonArraySql("d.departments")}) as code`))
     .whereNot("access.access", "lecture");
   const followers: { email: string }[] = await scopedQuery(db, userId, scope)
     .from("scoped_dossiers as access")

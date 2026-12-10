@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import { OFFICIAL_AVIS_EXPERTS } from "@pitchou/common/avisExpert.ts";
-import { normalizedSql, type ListParams } from "./params.ts";
+import { jsonArraySql, normalizedSql, type ListParams } from "./params.ts";
 import { visibleFollows } from "./relations.ts";
 
 /**
@@ -22,7 +22,7 @@ export function applyFilters(
   if (params.departmentSelection === "none") query.whereRaw("false");
   if (params.departmentSelection === "custom")
     query.whereRaw(
-      "exists (select 1 from json_array_elements_text(d.departments) dep(value) where dep.value = any(?::text[]))",
+      `exists (select 1 from json_array_elements_text(${jsonArraySql("d.departments")}) dep(value) where dep.value = any(?::text[]))`,
       [params.departments],
     );
   if (params.phase.length > 0)

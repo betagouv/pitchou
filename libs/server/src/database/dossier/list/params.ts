@@ -72,6 +72,11 @@ function readTimeZone(value: string | null) {
 
 export type ListParams = ReturnType<typeof readParams>;
 
+/** A JSON column whose value is not an array (null, object…) holds no element instead of failing. */
+export function jsonArraySql(column: string) {
+  return `(case when json_typeof(${column}) = 'array' then ${column} else '[]'::json end)`;
+}
+
 /** PostgreSQL's NFD decomposition matches removeAccents without requiring an extension. */
 export function normalizedSql(expression: string) {
   return `lower(regexp_replace(normalize(coalesce(${expression}, ''), NFD), '[\u0300-\u036F]', '', 'g'))`;
