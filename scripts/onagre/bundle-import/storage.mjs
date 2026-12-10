@@ -25,7 +25,7 @@ export function storage(env, environment) {
       await put(reportKey(value), JSON.stringify(value), "application/json");
     },
     /** The run reports under `prefix`, which stays within the report prefix. */
-    async *listReports(prefix = reportPrefix) {
+    async *listReports(prefix) {
       if (!prefix.startsWith(reportPrefix)) throw new Error(`Reports live under ${reportPrefix}`);
       let ContinuationToken;
       do {

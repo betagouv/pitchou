@@ -5,7 +5,7 @@ export const reportPrefix = "onagre-import/";
  * SQLSTATEs that a rerun of the same command fixes: lock timeout, statement timeout, deadlock and
  * serialization failure. They do not require reconciliation.
  */
-export const retryableCodes = new Set(["55P03", "57014", "40P01", "40001"]);
+const retryableCodes = new Set(["55P03", "57014", "40P01", "40001"]);
 
 /** The run report, retained in the private bucket. Each run writes its own copy. */
 export function createReport({
