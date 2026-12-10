@@ -39,6 +39,8 @@ export async function up(db: Knex) {
 }
 
 export async function down(db: Knex) {
+  if (await db("onagre_dossier_note").first())
+    throw new Error("Cannot roll back while Onagre dossier notes exist");
   await db.schema.dropTable("onagre_dossier_note");
   await db.raw("DROP FUNCTION IF EXISTS onagre_dossier_note_touch()");
 }
