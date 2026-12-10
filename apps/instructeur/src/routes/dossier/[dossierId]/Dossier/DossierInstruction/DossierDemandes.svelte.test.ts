@@ -47,3 +47,13 @@ test("a demande alone in its project shows no row", async () => {
   await tick();
   expect(screen.queryByText("Demandes du projet")).toBeNull();
 });
+
+test("a failed load is noted discreetly, without an alert", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(fetchDossierWorkspace).mockRejectedValue(new Error("Indisponible"));
+  render(DossierDemandes, { dossierId: 123 });
+  await screen.findByText("Les autres demandes du projet n’ont pas pu être chargées.");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(error).toHaveBeenCalled();
+  error.mockRestore();
+});

@@ -9,18 +9,20 @@
   let { dossierId }: { dossierId: number } = $props();
 
   let demandes = $state<DossierWorkspace["demandes"]>([]);
-  let errorMessage = $state("");
+  let failed = $state(false);
 
   $effect(() => {
     const controller = new AbortController();
     demandes = [];
-    errorMessage = "";
+    failed = false;
     void fetchDossierWorkspace(dossierId, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) demandes = result.demandes;
       })
       .catch((error) => {
-        if (!controller.signal.aborted) errorMessage = error.message;
+        if (controller.signal.aborted) return;
+        console.error(error);
+        failed = true;
       });
     return () => controller.abort();
   });
@@ -32,8 +34,9 @@
   }
 </script>
 
-{#if errorMessage}
-  <p role="alert" class="fr-error-text">{errorMessage}</p>
+<!-- The other demandes only help to switch, so a failure stays discreet. -->
+{#if failed}
+  <p class="fr-hint-text">Les autres demandes du projet n’ont pas pu être chargées.</p>
 {/if}
 {#if demandes.length > 1}
   <div class={ROW_CLASS}>
