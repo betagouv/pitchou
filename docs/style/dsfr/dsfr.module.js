@@ -6511,32 +6511,22 @@ class HeaderLinks extends api.core.Instance {
     this.menuLinks = header.querySelector(HeaderSelector.MENU_LINKS);
     const copySuffix = "-mobile";
 
-    const toolsHtml = this.toolsLinks.innerHTML.replace(/  +/g, " ");
-    const menuHtml = this.menuLinks.innerHTML.replace(/  +/g, " ");
-    // Pour éviter de dupliquer des id, on ajoute un suffixe aux id et aria-controls duppliqués.
-    let toolsHtmlIdList = toolsHtml.match(/id="(.*?)"/gm) || [];
-
-    // on a besoin d'échapper les backslash dans la chaine de caractère
-    // eslint-disable-next-line no-useless-escape
-    toolsHtmlIdList = toolsHtmlIdList.map((element) =>
-      element.replace('id=\"', "").replace('\"', ""),
-    );
-
-    const toolsHtmlAriaControlList = toolsHtml.match(/aria-controls="(.*?)"/gm);
-    let toolsHtmlDuplicateId = toolsHtml.replace(/id="(.*?)"/gm, 'id="$1' + copySuffix + '"');
-    if (toolsHtmlAriaControlList) {
-      for (const element of toolsHtmlAriaControlList) {
-        const ariaControlsValue = element.replace('aria-controls="', "").replace('"', "");
-        if (toolsHtmlIdList.includes(ariaControlsValue)) {
-          toolsHtmlDuplicateId = toolsHtmlDuplicateId.replace(
-            `aria-controls="${ariaControlsValue}"`,
-            `aria-controls="${ariaControlsValue + copySuffix}"`,
-          );
-        }
-      }
+    const copy = this.toolsLinks.cloneNode(true);
+    const duplicatedIds = new Set();
+    for (const element of copy.querySelectorAll("[id]")) {
+      duplicatedIds.add(element.id);
+      element.id += copySuffix;
+    }
+    for (const element of copy.querySelectorAll("[aria-controls]")) {
+      const controls = element.getAttribute("aria-controls").split(/\s+/u);
+      element.setAttribute(
+        "aria-controls",
+        controls.map((id) => (duplicatedIds.has(id) ? id + copySuffix : id)).join(" "),
+      );
     }
 
-    if (toolsHtmlDuplicateId === menuHtml) return;
+    if (copy.innerHTML.replace(/  +/g, " ") === this.menuLinks.innerHTML.replace(/  +/g, " "))
+      return;
 
     switch (api.mode) {
       case api.Modes.ANGULAR:
@@ -6548,7 +6538,7 @@ ${api.header.doc}`);
         break;
 
       default:
-        this.menuLinks.innerHTML = toolsHtmlDuplicateId;
+        this.menuLinks.replaceChildren(...copy.childNodes);
     }
   }
 }
