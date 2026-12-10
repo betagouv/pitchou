@@ -78,7 +78,11 @@
     if (busy || !focusAfterRefresh || dossiers === focusAfterRefresh.before) return;
     const { id } = focusAfterRefresh;
     focusAfterRefresh = undefined;
-    void tick().then(() => focusActionsTrigger(id));
+    void tick().then(() => {
+      // Leave focus alone if the user moved it while the page was loading.
+      const active = document.activeElement;
+      if (active === document.body || active === results) focusActionsTrigger(id);
+    });
   });
   const selectors = $derived.by<undefined | [undefined, ...(() => void)[]]>(() => {
     if (total <= pageSize) return;
