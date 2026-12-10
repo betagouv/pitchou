@@ -24,7 +24,10 @@ import { forgetLastDossiersPages } from "./requests.svelte.ts";
 const state: Pick<typeof route, "url"> = route;
 const origin = "http://localhost/tous-les-dossiers";
 const drawer = () => screen.queryByRole("dialog", { name: "Tous les filtres" });
-const debounce = () => new Promise((resolve) => setTimeout(resolve, 350));
+const debounce = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 350);
+  });
 
 beforeEach(() => {
   localStorage.clear();

@@ -26,7 +26,10 @@ const state: Pick<typeof route, "url"> = route;
 const navigation = navigating as { type: string | null };
 const origin = "http://localhost/tous-les-dossiers";
 const storageKey = `pitchou:dossiers-query:${encodeURIComponent("test@example.fr")}:/tous-les-dossiers`;
-const debounce = () => new Promise((resolve) => setTimeout(resolve, 350));
+const debounce = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 350);
+  });
 
 const navigations = () => vi.mocked(goto).mock.calls.map(([url]) => String(url));
 const historyModes = () =>
