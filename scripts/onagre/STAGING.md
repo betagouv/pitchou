@@ -3,8 +3,8 @@
 Deploying to regular staging and importing data requires the owner's instruction.
 
 Staging startup now preserves its database and S3 files. `STAGING_RESET_DATA=true`
-explicitly enables the old destructive reset/seed procedure; leave it unset for
-an imported demonstration. Both regular apps share the instructeur database.
+explicitly enables the old destructive reset/seed procedure, which also drops the
+`onagre_import` registry and progress; leave it unset for an imported demonstration. Both regular apps share the instructeur database.
 
 Before deployment, back up the database, record the previous staging commit,
 and verify the staging email allowlist. Build staging from `main`, merge the
