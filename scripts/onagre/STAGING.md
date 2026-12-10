@@ -61,10 +61,15 @@ The first command rolls back database changes and checks the first 20 projects.
 Omit the limit for a complete dry run. Both modes import batches of 20 projects,
 each in its own transaction: the dry run rolls it back, apply commits it. No lock
 is held between batches. A failed batch is retried project by project, and the
-failures are collected without stopping the run. A lost database connection
+failures are collected without stopping the run. A project that failed on a lock
+or statement timeout (`55P03`, `57014`), a deadlock (`40P01`) or a serialisation
+failure (`40001`) needs no reconciliation: the final message counts these
+failures apart, and rerunning the same command retries them. A lost database connection
 (SQLSTATE class `08`, `57P01`, `ECONNRESET`…) stops the run with a clear message
 instead: rerun the same command to resume. Existing data is never deleted.
-Missing species reference rows are inserted without replacing staging choices.
+The bundles `write-bundle.mjs` writes carry no species reference rows: each
+impact's species must already be in the target's `espece_protegee` list, or its
+project fails with `Species or impact reference no longer matches the proposal`.
 Same-SIRET metadata is normalised to the first prepared occurrence across all
 parts, as in the full local importer.
 
@@ -85,9 +90,21 @@ attachment.
 ## Reports
 
 Each run writes its own report to the private staging bucket,
-`onagre-import/<bundle-sha256>/<mode>-<startedAt>.json`, at the end, on error and
-every 25 batches; a later run never overwrites it. The logs show one summary line
-per batch and the full report at the end. The report holds:
+`onagre-import/<bundle-sha256>/<mode>-<startedAt>.json`, when it starts, every 25
+batches, on error and at the end; a later run never overwrites it. The logs show
+only counters: one summary line per batch, then a final line with the totals,
+the number of failures and the report key. Names and messages stay in the report.
+List the reports of the app's bucket, or print one, from a one-off container:
+
+```sh
+scalingo --region osc-secnum-fr1 --app pitchou-staging run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs staging list" > reports.tsv
+scalingo --region osc-secnum-fr1 --app pitchou-staging run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs staging get onagre-import/SHA256/apply-STARTED_AT.json" > report.json
+```
+
+`list` prints one line per report, `<last modified> <size> <key>`, in key order,
+and accepts a bundle SHA256 to list only its
+reports; `get` accepts only a report key. Keep the downloaded reports in ignored
+storage. The report holds:
 
 - `mode`, `environment`, `bundleSha256`, `progressSha256`, `reviewedThrough`,
   `part`, `startedAt`, `finishedAt`, and `error` when the run stopped;
@@ -95,15 +112,16 @@ per batch and the full report at the end. The report holds:
   `deleted`, `preservedEdits` and `batches`;
 - `failures`: one entry per project not imported, with its `projectKey`,
   `message`, `code` and, for duplicate candidates, `reconciliation`;
-- `demandeDetails`: one entry per demande whose replay kept local edits or
-  deletions, retained records removed from the source, or left it without its
-  own instructor group: `dossierId`, `sourceKey`, `preserved`
-  (`<sourceKey>.<field>`), `deleted`, `retainedRemovedRecords` and `serviceGroup`;
+- `demandeDetails`: one entry per demande whose replay updated fields, kept
+  local edits or deletions, retained records removed from the source, or left it
+  without its own instructor group: `dossierId`, `sourceKey`, `updated` and
+  `preserved` (`<sourceKey>.<field>`), `deleted`, `retainedRemovedRecords` and
+  `serviceGroup`;
 - `enrichment`: the attachments of each demande without an original file
   (`unavailableAttachments`) or not linked because of a filename `conflicts`.
 
 [LOCAL-IMPORT.md](LOCAL-IMPORT.md#reading-the-import-report) explains how to read
-duplicates, preserved fields, deletions and service groups, and gives SQL listing
+duplicates, updated and preserved fields, deletions and service groups, and gives SQL listing
 the fields changed in Pitchou since the import.
 
 Check the final failure list, database counts, sample project membership, reviewer

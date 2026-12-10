@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseArguments } from "./args.mjs";
+import { parseArguments, parseReportArguments } from "./args.mjs";
 
 const sha = "a".repeat(64);
 
@@ -65,4 +65,39 @@ test("a production import requires the confirmed database and grants no reviewer
       ),
     /grants no reviewer access/u,
   );
+});
+
+test("the report command lists or prints run reports only", () => {
+  assert.deepEqual(parseReportArguments(["production", "list"]), {
+    environment: "production",
+    command: "list",
+    prefix: "onagre-import/",
+  });
+  assert.deepEqual(parseReportArguments(["staging", "list", sha]), {
+    environment: "staging",
+    command: "list",
+    prefix: `onagre-import/${sha}/`,
+  });
+  const key = `onagre-import/${sha}/apply-2026-12-10T19-40-00.000Z.json`;
+  assert.deepEqual(parseReportArguments(["production", "get", key]), {
+    environment: "production",
+    command: "get",
+    key,
+  });
+  const dryRun = key.replace("apply", "dry-run");
+  assert.equal(parseReportArguments(["staging", "get", dryRun]).key, dryRun);
+  for (const argv of [
+    [],
+    ["production"],
+    ["development", "list"],
+    ["production", "delete", key],
+    ["production", "list", "not-a-sha"],
+    ["production", "list", sha, "extra"],
+    ["production", "get"],
+    ["production", "get", `files/${sha}`],
+    ["production", "get", "onagre-import/../files/1"],
+    ["production", "get", `onagre-import/${sha}/apply-latest.json`],
+    ["production", "get", key, "extra"],
+  ])
+    assert.throws(() => parseReportArguments(argv), /Usage: reports\.mjs/u, JSON.stringify(argv));
 });

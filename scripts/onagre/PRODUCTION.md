@@ -12,7 +12,8 @@ before reading the bundle unless every condition holds:
 - `APP` is `pitchou` (set by Scalingo) and `PITCHOU_APP` is `instructeur`;
 - `PUBLIC_PITCHOU_ENV`, `STAGING_RESET_DATA` and `STAGING_EMAIL_ALLOWLIST` are absent;
 - `DATABASE_URL` is set, and the required `--confirm-database=<name>` argument repeats its
-  database name (the `DATABASE_URL` path without `/`);
+  database name (the `DATABASE_URL` path without `/`; [Before the import](#before-the-import)
+  reads it);
 - `S3_BUCKET` is set and is not `pitchou-staging`.
 
 The importer initializes a production import only on the connection this guard opened, and
@@ -59,65 +60,162 @@ HAVING count(g.id) FILTER (WHERE g.active) <> 1;
 
 ## Deployment order
 
-Deploy the instructeur app `pitchou` first: it runs the migrations when it starts. Deploy the
-admin app `pitchou-admin-new` once the instructeur has started.
+Both production apps deploy `main` automatically ([documentation/ci.md](../../documentation/ci.md)).
+The instructeur app `pitchou` runs the migrations when it starts; until then the admin app
+`pitchou-admin-new`, on the new code, reads a schema that is not migrated yet. Deploy the
+admin app once the instructeur has started:
+
+1. Before merging, turn off the admin app's automatic deployment:
+   `scalingo --region osc-secnum-fr1 --app pitchou-admin-new integration-link-update --no-auto-deploy`.
+2. Merge. `pitchou` deploys and migrates; wait until its deployment succeeds
+   (`scalingo --region osc-secnum-fr1 --app pitchou deployments`) and the app answers.
+3. Deploy the admin app, then turn its automatic deployment back on:
+   `scalingo --region osc-secnum-fr1 --app pitchou-admin-new integration-link-manual-deploy main --follow`,
+   then `scalingo --region osc-secnum-fr1 --app pitchou-admin-new integration-link-update --auto-deploy --branch main`.
+
+Without the first step, both apps deploy together and the admin app may return errors for a
+few minutes, until the instructeur has migrated.
 
 ## Before the import
 
-1. Choose an off-peak window and tell the team.
-2. Take a Scalingo backup of the database and wait for it to complete:
-   `scalingo --region osc-secnum-fr1 --app pitchou --addon <postgresql addon id> backups-create`.
-3. Pause the scheduled tasks on both apps, which share `cron.json`:
-   `scalingo --region osc-secnum-fr1 --app pitchou env-set DISABLE_SCHEDULED_TASKS=true`, then
-   the same with `--app pitchou-admin-new`. Setting a variable restarts the app.
-4. Write the bundle locally from the reviewed project files, in ignored storage, and record the
+1. Measure a complete dry run and an apply of each part on staging (`startedAt` and
+   `finishedAt` of their reports), then choose an off-peak window long enough for both, and tell
+   the team.
+2. Write the bundle locally from the reviewed project files, in ignored storage, and record the
    SHA256 of each part:
 
-```sh
-node --import tsx scripts/onagre/write-bundle.mjs production backups/onagre/migration/full/projects backups/onagre/production-bundle-YYYYMMDD/bundle.json.gz reviewed-cutoff-name 2
-```
+   ```sh
+   node --import tsx scripts/onagre/write-bundle.mjs production backups/onagre/migration/full/projects backups/onagre/production-bundle-YYYYMMDD/bundle.json.gz reviewed-cutoff-name 2
+   ```
 
-5. Read the database name from the `DATABASE_URL` of `scalingo --app pitchou env`, without
-   copying the password anywhere.
+   The bundle carries no species reference rows: an impact whose species is not in the
+   production `espece_protegee` list fails its project, and the dry run reports it.
+
+3. Read the database name, which `--confirm-database` repeats. The command prints only the name,
+   never the password:
+
+   ```sh
+   scalingo --region osc-secnum-fr1 --app pitchou env-get DATABASE_URL | sed -nE 's#^[a-z]+://[^/]*/([^/?]+).*$#\1#p; s#^(\$[A-Z_]+)$#\1#p'
+   ```
+
+   If it prints a variable name such as `$SCALINGO_POSTGRESQL_URL`, `DATABASE_URL` refers to that
+   variable: run the same command with that name in place of `DATABASE_URL`. If it prints
+   nothing, the value is not a URL: stop and check the app's configuration.
+
+4. Note the UTC time (`date -u +%Y-%m-%dT%H:%M:%SZ`), then pause the scheduled tasks on both
+   apps, which share `cron.json`: `scalingo --region osc-secnum-fr1 --app pitchou env-set DISABLE_SCHEDULED_TASKS=true`,
+   then the same with `--app pitchou-admin-new`. The Démarche Numérique sync and the
+   notification emails stop; the purge jobs go on. Within ten minutes, each app's logs must show
+   `Scheduled tasks disabled for this application`:
+
+   ```sh
+   scalingo --region osc-secnum-fr1 --app pitchou logs -n 1000 | grep "Scheduled tasks disabled"
+   ```
+
+   If they do not, restart the app (`scalingo --region osc-secnum-fr1 --app pitchou restart`)
+   and check again: whether `env-set` restarts the app, and whether the scheduler reads a changed
+   variable without a restart, has not been verified.
+
+## SQL console
+
+`scalingo --region osc-secnum-fr1 --app pitchou pgsql-console --env DATABASE_URL` opens `psql` on
+the database the import uses. The queries of this runbook only read, except the reviewed
+recipes of [LOCAL-IMPORT.md](LOCAL-IMPORT.md#resolving-a-conflict).
 
 ## Commands
 
 Run each command from the operator machine, in a foreground one-off container. Quote the whole
-command. Start with a limited dry run, then a complete dry run of each part, then apply the parts
-in order:
+command. Start with a limited dry run, then a complete dry run of each part:
 
 ```sh
 scalingo --region osc-secnum-fr1 --app pitchou run --file bundle-part-1-of-2.json.gz "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/production-import.mjs --confirm-database=DATABASE_NAME /tmp/uploads/bundle-part-1-of-2.json.gz SHA256 20"
 scalingo --region osc-secnum-fr1 --app pitchou run --file bundle-part-1-of-2.json.gz "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/production-import.mjs --confirm-database=DATABASE_NAME /tmp/uploads/bundle-part-1-of-2.json.gz SHA256"
+```
+
+Repeat the complete dry run for each following part, with its own file and SHA256. A dry run
+rolls back its writes, not the `dossier` id sequence: each complete dry run advances it by
+about 21,000, the number of demandes it creates.
+
+Once the dry runs are reviewed, and just before the first apply, take a backup and wait until it
+is done. `addons` gives the id of the PostgreSQL add-on, and `backups` lists the backups with
+their status:
+
+```sh
+scalingo --region osc-secnum-fr1 --app pitchou addons
+scalingo --region osc-secnum-fr1 --app pitchou --addon ADDON_ID backups-create
+scalingo --region osc-secnum-fr1 --app pitchou --addon ADDON_ID backups
+```
+
+If the add-on has point-in-time recovery, the UTC time noted just before the first apply can
+replace the backup; the backup remains the simplest point to return to. Then apply the parts in
+order:
+
+```sh
 scalingo --region osc-secnum-fr1 --app pitchou run --file bundle-part-1-of-2.json.gz "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/production-import.mjs --confirm-database=DATABASE_NAME --apply /tmp/uploads/bundle-part-1-of-2.json.gz SHA256"
 ```
 
-Repeat them for each following part, with its own file and SHA256. The Scalingo CLI refuses
-`--detached` together with `--file` (« It is currently impossible to use detached one-off with
-an uploaded file »), so the import runs attached and logs one line after each batch. Keep the
-terminal open: the CLI may close an attached one-off that exchanges no data for a long time. A
-container stopped mid-run rolls back its current batch only.
+The Scalingo CLI refuses `--detached` together with `--file` (« It is currently impossible to
+use detached one-off with an uploaded file »), so the import runs attached and logs one line of
+counters after each batch, then a final line with the totals, the number of failures and the
+report key. Keep the terminal open: the CLI may close an attached one-off that exchanges no data
+for a long time. A container stopped mid-run, by `scalingo --region osc-secnum-fr1 --app pitchou one-off-stop ONE_OFF`
+for instance (`ps` lists the one-offs), rolls back its current batch only.
 
 Each batch of 20 projects commits on its own. To resume after an interruption, a lost
 connection or a fix, rerun the same apply command with the same bundle and SHA256: the projects
 recorded in `onagre_import.import_progress` for this bundle are skipped and counted as
-`resumed`. The logs of the run, and `scalingo --app pitchou logs`, show the last batch summary.
+`resumed`. The logs of the run, and `scalingo --region osc-secnum-fr1 --app pitchou logs`, show
+the last batch summary. This query shows what each bundle committed, the latest first:
+
+```sql
+SELECT progress_sha256, count(*), min(completed_at), max(completed_at)
+FROM onagre_import.import_progress
+GROUP BY progress_sha256
+ORDER BY max(completed_at) DESC;
+```
+
+## While a batch runs
+
+A batch holds the advisory lock `2105102026`, which instructors' saves and the Démarche
+Numérique sync also take, and, when it creates dossiers, `LOCK TABLE public.dossier IN SHARE ROW EXCLUSIVE MODE`,
+which makes every other write to a dossier wait. Both are released when the batch commits or
+rolls back, dry runs included, and no lock is held between batches. An instructor's save can
+therefore wait for the end of a batch.
+
+The importer waits at most 3 seconds for a lock (`lock_timeout`) and lets a statement run at
+most 20 seconds (`statement_timeout`). A project stopped by either fails with `55P03` or `57014`
+(or `40P01` for a deadlock, `40001` for a serialisation failure). These failures need no
+reconciliation: the final message counts them apart, and rerunning the same command retries
+them.
 
 ## Reports
 
 Each run writes its own report to the private production bucket, under
-`onagre-import/<bundle-sha256>/<mode>-<startedAt>.json`; [STAGING.md](STAGING.md#reports) lists
-its fields. Download them with the bucket credentials of the app. Read in each report:
+`onagre-import/<bundle-sha256>/<mode>-<startedAt>.json`, when it starts, every 25 batches, on
+error and at the end; [STAGING.md](STAGING.md#reports) lists its fields. List the reports, then
+download one, with the app's own credentials:
+
+```sh
+scalingo --region osc-secnum-fr1 --app pitchou run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs production list" > reports.tsv
+scalingo --region osc-secnum-fr1 --app pitchou run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs production get onagre-import/SHA256/apply-STARTED_AT.json" > report.json
+```
+
+Keep them in ignored storage: they name projects and people. Read in each report:
 
 - the duplicate candidates: `failures[].reconciliation[].candidates`, which give the Pitchou
   `dossierId`, `reference`, `name` and match `reasons` of each look-alike dossier;
-- the preserved fields: `demandeDetails[].preserved`, as `<sourceKey>.<field>`;
+- the fields a correction changed: `demandeDetails[].updated`, as `<sourceKey>.<field>`;
+- the preserved fields: `demandeDetails[].preserved`, in the same form;
 - the records deleted in Pitchou: `demandeDetails[].deleted`;
 - the unmapped services: `demandeDetails[].serviceGroup` with `status: "without_group"` and
   `reason: "unmapped_service"`;
 - the Onagre pieces without an original file: `enrichment[].unavailableAttachments`.
 
-[LOCAL-IMPORT.md](LOCAL-IMPORT.md#reading-the-import-report) details each of them.
+[LOCAL-IMPORT.md](LOCAL-IMPORT.md#reading-the-import-report) details each of them. A project
+with duplicate candidates is not imported; it stays in the reports, the archived bundles and the
+outputs of `reconcile.mjs`. Importing it after review, or completing the matching Démarche
+Numérique dossier, is a development for after the production import
+([LOCAL-IMPORT.md](LOCAL-IMPORT.md#reconcile-existing-records-before-importing)).
 
 ## After the import
 
@@ -152,8 +250,65 @@ WHERE i.table_name = 'dossier'
   AND NOT EXISTS (SELECT 1 FROM edge_groupe_instructeurs__dossier e WHERE e.dossier = d.id);
 ```
 
-Then open a few imported projects in both apps, and set `DISABLE_SCHEDULED_TASKS=false` again on
-`pitchou` and `pitchou-admin-new`.
+Then open a few imported projects in both apps, and resume the scheduled tasks:
+
+1. Set `DISABLE_SCHEDULED_TASKS=false` on `pitchou` and `pitchou-admin-new` with `env-set`. The
+   logs must stop showing `Scheduled tasks disabled for this application`; restart the app if
+   they do not.
+2. Catch up the Démarche Numérique sync. A scheduled sync reads only the dossiers modified in
+   the last 12 hours, so the changes made during a longer pause would never be read. Run one sync
+   from the time noted before pausing, minus an hour:
+
+   ```sh
+   scalingo --region osc-secnum-fr1 --app pitchou run --size L "pnpm --filter @pitchou/worker exec tsx sync-demarche-numerique.ts --IdSchemaDS derogation-especes-protegees --lastModified=2026-01-01T07:00:00Z"
+   ```
+
+   Its first line must name that date (« modifiés depuis le … »): an invalid date falls back to
+   the last 12 hours without error. The command does not go through the pause switch, and runs
+   next to the scheduled syncs, as the two apps' scheduled syncs already do. A pause shorter
+   than 12 hours would make the catch-up unnecessary, but it costs one command and covers an
+   overrun or a rollback: run it every time.
+
+## Rolling back
+
+The import never deletes anything, and a replay cannot remove what an earlier apply created:
+leaving a project out of a new bundle leaves its dossiers in place. The group overrides it
+created are permanent too, and may apply to an existing Démarche Numérique dossier of the same
+project ([LOCAL-IMPORT.md](LOCAL-IMPORT.md#compatibility-after-the-group-assignment-merge)).
+
+- **Replay an amended bundle** when imported data is wrong but should exist: a field, a record,
+  a porteur, a missing project. See [Corrections after the import](#corrections-after-the-import).
+- **Restore the database** when the apply created what must not exist: dossiers that should not
+  have been imported, wrong group overrides, or changes outside the imported dossiers.
+
+Stop applying, by interrupting the command or with `one-off-stop`, and decide with the owner when
+an apply's counters or failures differ from the complete dry run of the same part, when an
+invariant of [After the import](#after-the-import) is not 0, when imported projects open with
+errors in either app, or when instructors report errors or long waits. Committed batches stay;
+stopping costs nothing.
+
+Restoring returns the whole database, `public` and `onagre_import` together, to the backup or
+the point in time. Everything written since is lost: the import, and the instructors' work since
+the backup; tell the team before, and say what they must redo. Emails sent since are not undone.
+The CLI used to write this runbook (1.35.1) has no restore command: restore from the database
+dashboard of the add-on. This step has not been tried. In order:
+
+1. Keep the scheduled tasks paused on both apps.
+2. Restore the backup, or the point in time noted before the first apply.
+3. Restart `pitchou`, then `pitchou-admin-new`: `scalingo --region osc-secnum-fr1 --app pitchou restart`, then the same with `--app pitchou-admin-new`.
+4. Check that `public` and `onagre_import` came back together: both queries must return 0, and
+   the last one must be earlier than the restore point.
+
+   ```sql
+   SELECT count(*) FROM onagre_import.identity i LEFT JOIN dossier d ON d.id::text = i.target_id
+   WHERE i.table_name = 'dossier' AND d.id IS NULL;
+   SELECT count(*) FROM dossier d WHERE d.source = 'onagre' AND NOT EXISTS (
+     SELECT 1 FROM onagre_import.identity i WHERE i.table_name = 'dossier' AND i.target_id = d.id::text);
+   SELECT max(completed_at) FROM onagre_import.import_progress;
+   ```
+
+5. Resume the scheduled tasks, then run the Démarche Numérique catch-up of
+   [After the import](#after-the-import), from the time noted before pausing.
 
 ## Corrections after the import
 
@@ -189,6 +344,6 @@ Keep, in the team's private storage: every applied bundle part with its SHA256, 
 every run (dry runs included), the reconciliation outputs of `reconcile.mjs`, and the reviewed
 project files the bundles were written from. A later correction replays them.
 
-Never drop the `onagre_import` schema, and never edit it by hand outside the conflict
-procedure: replaying corrections, linking Onagre files later and knowing what the import wrote
-all depend on it.
+Never drop the `onagre_import` schema, and never edit it by hand outside the reviewed recipes
+of [the conflict procedure](LOCAL-IMPORT.md#resolving-a-conflict): replaying corrections, linking
+Onagre files later and knowing what the import wrote all depend on it.
