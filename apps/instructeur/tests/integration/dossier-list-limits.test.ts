@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { getDossiersListIds, getDossiersListPage } from "@pitchou/server/database/dossier/list.ts";
+import {
+  getDossiersListIds,
+  getDossiersListOptions,
+  getDossiersListPage,
+} from "@pitchou/server/database/dossier/list.ts";
 import { InvalidListParamsError } from "@pitchou/server/database/dossier/list/params.ts";
 import { disposableAccessDatabase } from "../helpers/disposableAccessDatabase.ts";
 import { VISIBLE } from "./dossier-list-query/cases.ts";
@@ -33,4 +37,20 @@ test("date bounds reach the calendar's ends but impossible dates are refused", a
       InvalidListParamsError,
     );
   }
+});
+
+test("list, options and export reads run under a statement timeout", async () => {
+  const sql: string[] = [];
+  const record = ({ sql: statement }: { sql: string }) => sql.push(statement);
+  fixture.db.on("query", record);
+  try {
+    await getDossiersListPage(data.user, new URLSearchParams(), "all", fixture.db);
+    await getDossiersListOptions(data.user, "all", fixture.db);
+    await getDossiersListIds(data.user, new URLSearchParams("q=projet"), "all", fixture.db);
+  } finally {
+    fixture.db.off("query", record);
+  }
+  expect(
+    sql.filter((statement) => statement === "set local statement_timeout = '15s'"),
+  ).toHaveLength(3);
 });

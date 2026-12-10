@@ -13,6 +13,9 @@ import { readParams } from "./list/params.ts";
 import { filteredQuery, pageQuery, scopedQuery } from "./list/query.ts";
 import { loadOptions } from "./list/options.ts";
 
+/** A list, options or export read never holds a connection longer than this. */
+const STATEMENT_TIMEOUT = "15s";
+
 function readSnapshot<T>(
   db: Knex,
   read: (trx: Knex.Transaction) => Promise<T>,
@@ -22,8 +25,9 @@ function readSnapshot<T>(
     ? read(db as Knex.Transaction)
     : db.transaction(
         async (trx) => {
+          // Keep these settings inside our own transaction; never alter a caller's transaction.
+          await trx.raw(`set local statement_timeout = '${STATEMENT_TIMEOUT}'`);
           // Interactive searches finish sooner without compiling hundreds of JIT expressions.
-          // Keep this setting inside our own transaction; never alter a caller's transaction.
           if (searching) await trx.raw("set local jit = off");
           return read(trx);
         },
