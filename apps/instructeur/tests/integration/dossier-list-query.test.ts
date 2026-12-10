@@ -82,7 +82,7 @@ test("options span the scope and page payloads keep complete visible notificatio
     { code: "carrieres-alluvionnaires", label: "Carrières de matériaux alluvionnaires" },
     { code: "autre", label: "Autre" },
   ]);
-  expect(options.assignedDepartments).toEqual(["24", "33"]);
+  expect(options.assignedDepartments).toEqual(["24", "33", "47"]);
   expect(
     (await getDossiersListOptions(data.user, "followed", fixture.db)).assignedDepartments,
   ).toEqual(options.assignedDepartments);

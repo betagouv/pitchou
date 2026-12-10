@@ -7,6 +7,34 @@ import {
   type CreatedDossier,
 } from "../../factories/dossier.ts";
 
+/** Each dated échéance falls on a different day, later for higher indexes. */
+const dueDate = (index: number) => new Date(Date.UTC(2026, 0, 1 + index));
+
+/** Raw activity labels: 6 and 8 map to « carrieres », 10 has none, the others to « autre ». */
+function mainActivite(index: number) {
+  if (index === 6 || index === 8) return "Carrières";
+  if (index === 10) return null;
+  return index % 2 ? "Activité introuvable" : "Demande scientifique";
+}
+
+/** 12 awaits nobody and 14 awaits the CNPN/CSRPN; the others alternate. */
+function nextAction(index: number) {
+  if (index === 12) return null;
+  if (index === 14) return "CNPN/CSRPN" as const;
+  return index % 2 ? ("Instructeur" as const) : ("Pétitionnaire" as const);
+}
+
+/**
+ * 16 spans two départements, 18 has none and 24 holds a JSON null; the others alternate between
+ * Dordogne (odd) and Gironde (even).
+ */
+function departments(index: number) {
+  if (index === 16) return JSON.stringify(["33", "47"]);
+  if (index === 18) return null;
+  if (index === 24) return JSON.stringify(null);
+  return JSON.stringify([index % 2 ? "24" : "33"]);
+}
+
 export async function seedList(db: Knex) {
   const [user, other, anonymous] = await db("auth_user")
     .insert([{ email: "élise@example.org" }, { email: "colleague@example.org" }, { email: null }])
@@ -22,10 +50,12 @@ export async function seedList(db: Knex) {
       await createDossier(db, {
         name: `Projet ${i}`,
         depot_date: i === 34 ? null : new Date(`2025-01-${String((i % 28) + 1).padStart(2, "0")}`),
-        departments: JSON.stringify([i % 2 ? "24" : "33"]),
-        main_activite: i % 2 ? "Activité introuvable" : "Demande scientifique",
-        next_due_date: i % 3 ? new Date("2026-01-15") : null,
-        next_action_expected_from: i % 2 ? "Instructeur" : "Pétitionnaire",
+        departments: departments(i),
+        // A non-array JSON value holds no commune or région, as if it were empty.
+        ...(i === 24 ? { communes: JSON.stringify({ name: "Bordeaux" }), regions: "{}" } : {}),
+        main_activite: mainActivite(i),
+        next_due_date: i % 3 ? dueDate(i) : null,
+        next_action_expected_from: nextAction(i),
         enjeu: i % 3 === 0,
         // Onagre dossiers sort and filter on their DDEP deposit date, which may be unknown.
         ...(i >= 20 && i <= 22
@@ -128,6 +158,10 @@ export async function seedList(db: Knex) {
   await db("avis_expert").insert([
     { dossier: dossiers[4].id, expert: "CNPN", avis_fichier: file.id },
     { dossier: dossiers[5].id, expert: "Autre expert", avis_fichier: file.id },
+    // An official avis without its file is still missing; 11 has another one with its file.
+    { dossier: dossiers[7].id, expert: "CSRPN" },
+    { dossier: dossiers[11].id, expert: "CNPN" },
+    { dossier: dossiers[11].id, expert: "CSRPN", avis_fichier: file.id },
   ]);
   await db("espece_protegee_reference").insert({
     cd_ref: "12345",

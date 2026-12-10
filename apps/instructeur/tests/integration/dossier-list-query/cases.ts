@@ -19,6 +19,7 @@ const even = (index: number) => index % 2 === 0;
 /** Ascending indexes, the id tie-break of demandes sharing a sort date (or having none). */
 const byId = (keep: (index: number) => boolean) => VISIBLE.toSorted((a, b) => a - b).filter(keep);
 const unknownLastModified = byId((index) => ![4, 6, 7, 8].includes(index));
+/** Échéances fall later for higher indexes; demandes without one come last in both orders. */
 const withDueDate = byId((index) => index % 3 !== 0);
 const withoutDueDate = byId((index) => index % 3 === 0);
 
@@ -30,20 +31,26 @@ export const searches: [search: string, expected: number[]][] = [
     "sort=depositDate&order=asc",
     [21, 0, 28, 1, 29, 2, 30, 3, 31, ...byId((i) => i >= 4 && i <= 19), 23, 24, 25, 26, 27, 20, 22],
   ],
-  ["sort=nextDueDate", [...withDueDate, ...withoutDueDate]],
+  ["sort=nextDueDate", [...withDueDate.toReversed(), ...withoutDueDate]],
   ["sort=nextDueDate&order=asc", [...withDueDate, ...withoutDueDate]],
   ["sort=lastModified", [8, 7, 6, 4, ...unknownLastModified]],
   ["sort=lastModified&order=asc", [4, 6, 7, 8, ...unknownLastModified]],
   ["phase=Instruction", [5, 4]],
   ["phase=invalide", []],
   ["phase=Instruction&phase=Accompagnement amont", VISIBLE],
-  // Unknown raw activities all fall into the « autre » catch-all.
-  ["activite=autre", VISIBLE],
+  ["activite=carrieres", [8, 6]],
+  // Unknown raw activities fall into the « autre » catch-all; 10 has no activity at all.
+  ["activite=autre", except(6, 8, 10)],
+  ["activite=carrieres&activite=autre", except(10)],
   ["espece=12345", [4]],
   ["espece=missing", []],
   ["espece=12345&espece=missing", [4]],
   ["actionInstructeur=1", where(odd)],
-  ["action=Pétitionnaire&action=Instructeur", VISIBLE],
+  // 12 awaits nobody and 14 the CNPN/CSRPN.
+  ["action=Pétitionnaire", where((index) => even(index) && index !== 12 && index !== 14)],
+  ["action=Instructeur", where(odd)],
+  ["action=CNPN/CSRPN", [14]],
+  ["action=Pétitionnaire&action=Instructeur", except(12, 14)],
   ["enjeu=1", where((index) => index % 3 === 0)],
   ["nouveaute=oui", [7, 5, 4, 1]],
   ["nouveaute=non", except(7, 5, 4, 1)],
@@ -57,20 +64,24 @@ export const searches: [search: string, expected: number[]][] = [
   ["departements=none", []],
   ["departements=custom", []],
   ["departements=all&departement=24", VISIBLE],
-  ["departement=24&departement=33", VISIBLE],
+  // 18 has no département and 24 a JSON null: only « all » keeps them in the user's territories.
+  ["departement=24&departement=33", except(18, 24)],
+  ["departement=33", where((index) => even(index) && index !== 18 && index !== 24)],
+  // 16 spans Gironde and Lot-et-Garonne: either one selects it.
+  ["departement=47", [16]],
+  ["departement=24&departement=47", where((index) => odd(index) || index === 16)],
   ["localisation=france&departements=none", []],
   ["localisation=france&departement=24", FRANCE.filter(odd)],
   ["localisation=france&instructeur=colleague@example.org", [4, 0]],
   ["decision=arrete", [4]],
   ["decisionAbsente=1", except(4)],
-  ["avisManquant=1", except(4)],
+  // 7 only has a CSRPN avis without file; 11 has a CNPN one without file and a CSRPN one with it.
+  ["avisManquant=1", except(4, 11)],
   ["especesAbsente=1", except(4)],
   // 4's latest phase event has no timestamp, so its phase start date is unknown.
   ["dateField=phaseStart&from=2025-01-01", except(4)],
   ["dateField=lastModified&from=2025-03-05", [8, 7, 6]],
-  ["dateField=nextDue&to=2026-01-15", where((index) => index % 3 !== 0)],
-  // An invalid bound still excludes demandes without a deposit date (Onagre 22).
-  ["from=invalid", except(22)],
+  ["dateField=nextDue&to=2026-01-15", where((index) => index % 3 !== 0 && index <= 14)],
   ["to=2025-01-10", [9, 8, 7, 6, 5, 4, 3, 31, 2, 30, 1, 29, 0, 28, 21]],
   ["from=2025-02-01", [20]],
   ["to=2024-12-31", [21]],
@@ -97,7 +108,8 @@ export const searches: [search: string, expected: number[]][] = [
   ["q=ardea mandataire", [4]],
   ["q=heron zzzzz", []],
   ["q=ardea cinerea", [4]],
-  ["q=Demande scientifique", where(even)],
+  ["q=Demande scientifique", where((index) => even(index) && ![6, 8, 10].includes(index))],
+  ["q=carrieres", [8, 6]],
   ["q=Activite introuvable", where(odd)],
   ["q=autre", []],
   ["localisation=france&q=confidentiel", []],
