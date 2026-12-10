@@ -21,6 +21,10 @@ afterAll(async () => {
   if (fixture) await fixture.close();
 }, 60_000);
 const ids = (indexes: number[]) => indexes.map((index) => data.dossiers[index]!.id);
+/** The export reads ids in no particular order. */
+const exportedIds = async (...args: Parameters<typeof getDossiersListIds>) =>
+  (await getDossiersListIds(...args)).toSorted((a, b) => a - b);
+const sorted = (values: number[]) => values.toSorted((a, b) => a - b);
 
 test.each(searches)(
   "SQL page and export return the expected demandes for %s",
@@ -36,7 +40,7 @@ test.each(searches)(
     expect(page.items.map(({ id }) => id)).toEqual(
       expected.slice((number - 1) * page.pageSize, number * page.pageSize),
     );
-    expect(await getDossiersListIds(data.user, params, "all", fixture.db)).toEqual(expected);
+    expect(await exportedIds(data.user, params, "all", fixture.db)).toEqual(sorted(expected));
   },
 );
 
@@ -57,7 +61,7 @@ test.each(followedSearches)(
     expect(page.items.map(({ id }) => id)).toEqual(expected);
     expect(page.total).toBe(expected.length);
     expect(page.scopeTotal).toBe(4);
-    expect(await getDossiersListIds(data.user, params, "followed", fixture.db)).toEqual(expected);
+    expect(await exportedIds(data.user, params, "followed", fixture.db)).toEqual(sorted(expected));
   },
 );
 
@@ -190,7 +194,7 @@ test("calendar filters preserve browser timezone boundaries, DST and UTC date-on
         page.items.map((d) => d.id),
         `${timeZone} ${dateField}`,
       ).toEqual(expected);
-      expect(await getDossiersListIds(data.user, params, "all", fixture.db)).toEqual(expected);
+      expect(await exportedIds(data.user, params, "all", fixture.db)).toEqual(sorted(expected));
     }
   }
 });

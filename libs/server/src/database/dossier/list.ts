@@ -91,7 +91,7 @@ export function getDossiersListOptions(
   return readSnapshot(db, (trx) => loadOptions(trx, userId, scope));
 }
 
-/** Exports use every filtered demande. */
+/** Every filtered demande, in no particular order: the export sorts its rows itself. */
 export async function getDossiersListIds(
   userId: UserId,
   params: URLSearchParams,
@@ -101,12 +101,7 @@ export async function getDossiersListIds(
   const query = readParams(params);
   const rows: { id: DossierId }[] = await readSnapshot(
     db,
-    (trx) =>
-      filteredQuery(trx, userId, query, scope)
-        .from("filtered_demandes")
-        .select("id")
-        .orderBy("sort_date", query.order, "last")
-        .orderBy("id"),
+    (trx) => filteredQuery(trx, userId, query, scope).from("filtered_demandes").select("id"),
     query.terms.length > 0,
   );
   return rows.map(({ id }) => id);

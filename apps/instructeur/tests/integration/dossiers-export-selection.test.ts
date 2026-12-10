@@ -4,6 +4,9 @@ import { readSpreadsheetRows as readRows } from "../helpers/spreadsheet.ts";
 import { db } from "../setup/db.ts";
 import { INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
 import { createInstructeurWithDossier } from "../factories/index.ts";
+import { getDossiersForExport } from "@pitchou/server/database/dossier/export.ts";
+import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
+import type { UserId } from "@pitchou/types/permissions.ts";
 
 async function exportSelection(cap: string, dossierIds: unknown, scope = "service") {
   return fetchAuthenticated(
@@ -32,6 +35,18 @@ test("exports exactly the selected filtered dossiers and accepts an empty select
   expect(
     await readRows(await exportSelection(owner.cap, [owner.dossier.id], "followed")),
   ).toHaveLength(1);
+});
+
+test("exports a selection larger than PostgreSQL's 65,535 query parameters", async () => {
+  const owner = await createInstructeurWithDossier(db);
+  const unknown = Array.from({ length: 70_000 }, (_, i) => (2_000_000_000 + i) as DossierId);
+  const dossiers = await getDossiersForExport(
+    owner.id as UserId,
+    "service",
+    [...unknown, owner.dossier.id as DossierId],
+    db,
+  );
+  expect(dossiers?.map(({ id }) => id)).toEqual([owner.dossier.id]);
 });
 
 test("national filtered exports preserve read-only restrictions", async () => {

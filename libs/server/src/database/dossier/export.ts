@@ -36,7 +36,8 @@ export async function getDossiersForExport(
           "dossier_access.dossier",
           "dossier.id",
         )
-        .whereIn("dossier.id", selectedIds);
+        // One array parameter: a filtered export can select more ids than a query has parameters.
+        .whereRaw("dossier.id = any(?::integer[])", [selectedIds]);
       if (scope === "service") ids.whereNot("dossier_access.access", "lecture");
       if (scope === "followed") {
         ids.whereExists(
