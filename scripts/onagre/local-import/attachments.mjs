@@ -45,26 +45,11 @@ export async function writeAttachments(client, sample, dossierId, options) {
     const sourceKey = `onagre-national:piecesjointes:${sourceId}`;
     const replay = recorded.get(`${sourceKey}:attachment`);
     const entry = options.attachments?.get(sourceId);
-    if (replay) {
-      const stored = await client.trx("other_attachment").where({ id: replay.target_id }).first();
-      // An attachment deleted in Pitchou stays deleted, even when the manifest supplies it again.
-      if (!stored) {
-        outcomes.push({
-          sourceKey: `${sourceKey}:attachment`,
-          table: "other_attachment",
-          targetId: replay.target_id,
-          status: "deleted",
-          preserved: [],
-        });
-        ids.set(sourceId, replay.last_fields.fichier);
-        continue;
-      }
-      if (!entry) {
-        if (stored.dossier !== dossierId || stored.fichier !== replay.last_fields.fichier)
-          throw new Error(`Imported Onagre attachment changed: ${sourceId}`);
-        ids.set(sourceId, stored.fichier);
-        continue;
-      }
+    const kept = replay && (await keptPiece(client, replay, entry, dossierId, sourceId));
+    if (kept) {
+      ids.set(sourceId, kept.fichier);
+      if (kept.outcome) outcomes.push(kept.outcome);
+      continue;
     }
     if (!entry || !name) {
       unavailable.push({ sourceId, name });
@@ -106,6 +91,29 @@ export async function writeAttachments(client, sample, dossierId, options) {
     outcomes.push(file, attachment);
   }
   return { ids, outcomes, unavailable, conflicts };
+}
+
+/**
+ * A piece linked by an earlier import that needs no write: deleted in Pitchou, where it stays
+ * deleted even when the manifest supplies it again, or replayed without its original file.
+ */
+async function keptPiece(client, replay, entry, dossierId, sourceId) {
+  const stored = await client.trx("other_attachment").where({ id: replay.target_id }).first();
+  if (!stored)
+    return {
+      fichier: replay.last_fields.fichier,
+      outcome: {
+        sourceKey: replay.source_key,
+        table: "other_attachment",
+        targetId: replay.target_id,
+        status: "deleted",
+        preserved: [],
+      },
+    };
+  if (entry) return undefined;
+  if (stored.dossier !== dossierId || stored.fichier !== replay.last_fields.fichier)
+    throw new Error(`Imported Onagre attachment changed: ${sourceId}`);
+  return { fichier: stored.fichier };
 }
 
 async function hasAttachmentNamed(client, dossierId, name) {

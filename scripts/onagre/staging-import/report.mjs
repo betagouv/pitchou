@@ -80,7 +80,10 @@ export function tallyResults(report, results) {
       .filter((outcome) => outcome.status === "deleted")
       .map((outcome) => outcome.sourceKey);
     const retainedRemovedRecords = result.retainedRemovedRecords ?? [];
-    if (preserved.length || deleted.length || retainedRemovedRecords.length || result.serviceGroup)
+    if (
+      [preserved, deleted, retainedRemovedRecords].some((list) => list.length > 0) ||
+      result.serviceGroup
+    )
       report.demandeDetails.push({
         dossierId: result.dossierId,
         sourceKey: result.sourceKey,
