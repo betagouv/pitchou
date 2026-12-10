@@ -4,6 +4,7 @@ import type {
   DossiersListScope,
 } from "@pitchou/types/dossierList.ts";
 import { loadDossiersOptions, loadDossiersPage } from "./transport.ts";
+import { RequestError } from "#lib/shared/http.ts";
 import type { LoadError } from "./props.ts";
 
 type ShownPage = { query: string; result: DossiersListPage; options: DossiersListOptions };
@@ -56,7 +57,8 @@ export function createServerDossiers(initial: { scope: DossiersListScope; query:
     } catch (cause) {
       if (version !== requestVersion) return;
       controller.abort();
-      const sessionExpired = /\b(401|403)\b/u.test(String(cause));
+      const sessionExpired =
+        cause instanceof RequestError && (cause.status === 401 || cause.status === 403);
       error = {
         sessionExpired,
         message: sessionExpired

@@ -5,6 +5,7 @@ import type {
 } from "@pitchou/types/dossierList.ts";
 import { formatNotification } from "#lib/dossier/notification.ts";
 import { calendarDate } from "@pitchou/common/calendarDate.ts";
+import { RequestError } from "#lib/shared/http.ts";
 
 async function request<T>(
   path: string,
@@ -21,7 +22,8 @@ async function request<T>(
     credentials: "same-origin",
     headers: { Accept: "application/json" },
   });
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  if (!response.ok)
+    throw new RequestError(response.status, `${response.status} ${response.statusText}`);
   return response.json();
 }
 

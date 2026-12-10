@@ -24,10 +24,12 @@ const origin = "http://localhost/tous-les-dossiers";
 const options = { activites: [], assignedDepartments: [], instructeurs: [] };
 /** Status of the next page responses, which wait for `gate` when it is set */
 let status: number;
+let statusText: string;
 let gate: Promise<void> | undefined;
 
 beforeEach(() => {
   status = 200;
+  statusText = "";
   gate = undefined;
   state.url = new URL(origin);
   store.capabilities = { exporterDossiers: vi.fn() };
@@ -36,7 +38,7 @@ beforeEach(() => {
     vi.fn(async (url: string) => {
       if (!url.startsWith("/dossiers/page")) return Response.json(options);
       await gate;
-      if (status !== 200) return new Response("Error", { status });
+      if (status !== 200) return new Response("Error", { status, statusText });
       return Response.json(
         makeServerPage({ items: [makeDossier({ name: "Shown" })], total: 1, scopeTotal: 1 }),
       );
@@ -95,6 +97,14 @@ test("other failures do not offer to sign in again", async () => {
   cleanup();
   status = 200;
   await failRefresh(503);
+  expect(screen.queryByRole("link", { name: "Se reconnecter" })).toBeNull();
+});
+
+test("a failure is told apart by its status, not by its status text", async () => {
+  status = 502;
+  statusText = "Upstream answered 401";
+  render(TousPage);
+  await screen.findByRole("alert");
   expect(screen.queryByRole("link", { name: "Se reconnecter" })).toBeNull();
 });
 
