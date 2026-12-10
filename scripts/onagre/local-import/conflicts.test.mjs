@@ -158,7 +158,13 @@ describe("the conflict recipes of LOCAL-IMPORT.md", { skip: databaseTestsSkipped
       const { dossierId } = (await replay(value))[0];
       // The description is now linked to its activity.
       value.demandes[0].proposal.speciesImpacts = [impact(`${description}:1`)];
-      await refused(/Species impact removal requires explicit reconciliation/u, value);
+      await refused(
+        new RegExp(
+          `Species impact removal requires explicit reconciliation: ${description}:unspecified$`,
+          "u",
+        ),
+        value,
+      );
       await c.query(
         recipe("species-removal", { demande: key, impact: `${description}:unspecified` }),
       );
@@ -248,6 +254,14 @@ describe("the conflict recipes of LOCAL-IMPORT.md", { skip: databaseTestsSkipped
       assert(changed.some((row) => row.dossier_key === keyOf(value) && row.dossier === dossierId));
       return { value, key: keyOf(value), dossierId };
     }
+
+    test("the dossiers sharing an enterprise", async () => {
+      const shared = company(siret());
+      const { dossierId } = (await replay(project({ porteur: shared })))[0];
+      assert.deepEqual(await rows(recipe("entreprise-dossiers", { siret: shared.siret })), [
+        { id: dossierId, source: "onagre" },
+      ]);
+    });
 
     test("Pitchou wins", async () => {
       const adminSiret = siret();
@@ -347,7 +361,13 @@ describe("the conflict recipes of LOCAL-IMPORT.md", { skip: databaseTestsSkipped
     });
 
     test("the source wins", async () => {
-      const { value, key, contact, actor, imported, links } = await reassigned();
+      const { value, key, contact, actor, imported, other, links } = await reassigned();
+      assert.deepEqual(
+        (await rows(recipe("contact-source-preview", { demande: key, contact }))).map(
+          ({ id, personne_physique }) => ({ id: String(id), personne_physique }),
+        ),
+        [{ id: actor, personne_physique: other }],
+      );
       await c.query(
         recipe("contact-source-wins", { demande: key, contact, involvement: "personne_contact" }),
       );

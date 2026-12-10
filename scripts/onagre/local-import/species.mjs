@@ -85,8 +85,11 @@ export async function writeSpecies(client, sample, dossierId) {
       preserved: [],
     }));
   const keys = new Set(impacts.map((row) => row.sourceKey));
-  if (existing.some((row) => !keys.has(row.source_key)))
-    throw new Error("Species impact removal requires explicit reconciliation");
+  const removed = existing.filter((row) => !keys.has(row.source_key));
+  if (removed.length > 0)
+    throw new Error(
+      `Species impact removal requires explicit reconciliation: ${removed.map((row) => row.source_key).join(", ")}`,
+    );
   if (impacts.length === 0) return [];
   const unowned = (
     await client.query(
