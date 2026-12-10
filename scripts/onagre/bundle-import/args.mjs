@@ -43,3 +43,20 @@ export function parseArguments(argv, environment) {
     ...(environment === "production" ? { confirmDatabase } : {}),
   };
 }
+
+const reportsUsage =
+  "Usage: reports.mjs <staging|production> list [bundle-sha256] | reports.mjs <staging|production> get onagre-import/<bundle-sha256>/<mode>-<startedAt>.json";
+const reportObjectKey =
+  /^onagre-import\/[a-f0-9]{64}\/(?:apply|dry-run)-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.json$/u;
+
+/** Parses the report command: list the run reports, or print one. No other object is reachable. */
+export function parseReportArguments(argv) {
+  const [environment, command, value, ...extra] = argv;
+  if (!["staging", "production"].includes(environment) || extra.length > 0)
+    throw new Error(reportsUsage);
+  if (command === "list" && (value === undefined || /^[a-f0-9]{64}$/u.test(value)))
+    return { environment, command, prefix: `onagre-import/${value ? `${value}/` : ""}` };
+  if (command === "get" && reportObjectKey.test(value ?? ""))
+    return { environment, command, key: value };
+  throw new Error(reportsUsage);
+}
