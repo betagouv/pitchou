@@ -12,7 +12,6 @@
   import PhaseProgress from "./PhaseProgress.svelte";
   import { PROJECT_GRID, TILE_GRID } from "./rowLayout.ts";
   import { demandeTitle, dossierIsFollowed } from "./presentation.ts";
-  import { twoLineTitle } from "./twoLineTitle.ts";
 
   type Props = {
     dossier: DossierSummary;
@@ -69,14 +68,14 @@
         <a
           data-sveltekit-preload-data="false"
           href={`/dossier/${dossier.id}${readOnly || dossier.access === "lecture" ? "?lecture=1" : ""}`}
-          class="project-title fr-link block text-[color:var(--text-title-grey)] after:absolute after:inset-0 after:content-[''] {unread
+          class="project-title fr-link flex items-end text-[color:var(--text-title-grey)] after:absolute after:inset-0 after:content-[''] {unread
             ? 'font-bold'
             : 'font-normal'}"
           title={dossier.name}
-          aria-label={dossier.name}
         >
-          <span class="block [overflow-wrap:anywhere]" use:twoLineTitle={{ ...title, bold: unread }}
-          ></span>
+          <!-- A long name is clamped to two lines, so its demande number stays visible. -->
+          <span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{title.name}</span>
+          {#if title.number}<span class="shrink-0 whitespace-pre"> {title.number}</span>{/if}
         </a>
       </h4>
       {#if dossier.enjeu}

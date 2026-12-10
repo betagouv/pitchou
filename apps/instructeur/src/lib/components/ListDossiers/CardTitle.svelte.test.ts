@@ -20,22 +20,31 @@ function renderCard(name: string) {
     currentInstructeurFollowsDossier: vi.fn(),
     currentInstructeurLeavesDossier: vi.fn(),
   });
-  const visible = screen.getByRole("link").querySelector<HTMLElement>("span")!;
-  const lines =
-    visible.offsetHeight / Number(getComputedStyle(visible).lineHeight.replace("px", ""));
-  return { visible, lines: Math.round(lines) };
+  const link = screen.getByRole("link");
+  const [shownName, rank] = link.querySelectorAll<HTMLElement>("span");
+  const lineHeight = Number(getComputedStyle(shownName).lineHeight.replace("px", ""));
+  return { link, shownName, rank, lines: Math.round(shownName.offsetHeight / lineHeight) };
 }
 
-test("a long project name is cut in the middle so the demande number stays visible", () => {
-  const name = "Exposition photo de cadavres d'oiseaux trouvés morts au bord des routes ".repeat(4);
-  const { visible, lines } = renderCard(name.trim());
+test("a long project name is clamped to two lines and keeps its demande number visible", () => {
+  const name = "Exposition photo de cadavres d'oiseaux trouvés morts au bord des routes "
+    .repeat(4)
+    .trim();
+  const { link, shownName, rank, lines } = renderCard(name);
   expect(lines).toBe(2);
-  expect(visible.textContent).toMatch(/^Exposition photo de .+ \(\.\.\.\) 004$/u);
-  expect(screen.getByRole("link", { name: `${name.trim()} 004` })).toBeTruthy();
+  expect(shownName.scrollHeight).toBeGreaterThan(shownName.clientHeight);
+  expect(shownName.textContent).toBe(name);
+  expect(rank.textContent?.trim()).toBe("004");
+  const [box, rankBox] = [link.getBoundingClientRect(), rank.getBoundingClientRect()];
+  expect(rankBox.width).toBeGreaterThan(0);
+  expect(rankBox.right).toBeLessThanOrEqual(box.right + 0.5);
+  expect(rankBox.bottom).toBeCloseTo(shownName.getBoundingClientRect().bottom, 0);
+  expect(screen.getByRole("link", { name: `${name} 004` })).toBe(link);
 });
 
-test("a name that fits on two lines is shown whole, followed by its number", () => {
-  const { visible, lines } = renderCard("Babiaud");
+test("a name that fits on one line is shown whole, followed by its number", () => {
+  const { link, lines } = renderCard("Babiaud");
   expect(lines).toBe(1);
-  expect(visible.textContent).toBe("Babiaud 004");
+  expect(link.textContent).toBe("Babiaud 004");
+  expect(screen.getByRole("link", { name: "Babiaud 004" })).toBe(link);
 });
