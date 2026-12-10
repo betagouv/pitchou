@@ -10,4 +10,8 @@ live on the `feat/onagre-workspace` branch.
   (`staging-import.mjs`).
 
 The `onagre_import` schema is created by the importer. It holds the import
-registry (`identity`) and the import progress (`import_progress`).
+registry (`identity`) and the import progress (`import_progress`). Keep it after
+the import: it is required to replay corrections, attach Onagre files later and
+know what the import wrote. Never drop it or edit it by hand; the only exception
+is the reviewed conflict resolution described in
+[LOCAL-IMPORT.md](LOCAL-IMPORT.md#resolving-a-conflict).
