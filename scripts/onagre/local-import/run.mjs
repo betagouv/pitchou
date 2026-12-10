@@ -205,20 +205,22 @@ async function prepareDossier(client, sample, projectName) {
       [key],
     )
   ).rows[0];
-  const matches = fields.onagre_demande_identifier
-    ? (
-        await client.query(
-          `SELECT d.id, EXISTS (
+  // Source IDs identify demandes; Onagre display codes are not unique in the dump. An imported
+  // demande keeps its dossier: a look-alike created since then is neither adopted nor blocking.
+  const matches =
+    !owned && fields.onagre_demande_identifier
+      ? (
+          await client.query(
+            `SELECT d.id, EXISTS (
           SELECT 1 FROM onagre_import.identity i
           WHERE i.table_name='dossier' AND i.target_id=d.id::text
             AND i.source_key=i.dossier_key AND i.dossier_key LIKE 'onagre-national:demandes:%'
         ) AS imported_onagre FROM dossier d WHERE d.onagre_demande_identifier=$1`,
-          [fields.onagre_demande_identifier],
-        )
-      ).rows
-    : [];
-  // Source IDs identify demandes; Onagre display codes are not unique in the dump.
-  if (matches.some((row) => String(row.id) !== owned?.target_id && !row.imported_onagre))
+            [fields.onagre_demande_identifier],
+          )
+        ).rows
+      : [];
+  if (matches.some((row) => !row.imported_onagre))
     throw new Error(`Existing unowned dossier for ${key}; automatic adoption is disabled.`);
   // Earlier imports attached a generated species workbook. Keep managing the field, now null,
   // so replay detaches it; a pointer edited locally since raises a conflict to reconcile.

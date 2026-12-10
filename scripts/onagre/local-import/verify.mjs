@@ -169,6 +169,42 @@ try {
     ),
     2,
   );
+  // A look-alike DN dossier created after the import (same Onagre code, project name and
+  // department) neither blocks a correction replay nor is adopted by it.
+  const lookAlike = (
+    await client.query(
+      `INSERT INTO dossier (name, source, onagre_demande_identifier, departments)
+       VALUES ('Synthetic import test', 'demarche_numerique', $1, '["75"]') RETURNING id`,
+      [sample.proposal.dossier.onagre_demande_identifier],
+    )
+  ).rows[0].id;
+  sample.proposal.dossier.description = "Corrected after the look-alike";
+  const corrected = await run();
+  assert.equal(corrected.dossierId, first.dossierId);
+  assert.equal(corrected.outcomes[0].status, "updated");
+  assert.deepEqual(
+    (
+      await client.query(
+        `SELECT d.source, m.dossier AS member,
+           (SELECT count(*)::int FROM onagre_import.identity WHERE target_id=d.id::text) AS owned
+         FROM dossier d LEFT JOIN dossier_demande m ON m.dossier=d.id WHERE d.id=$1`,
+        [lookAlike],
+      )
+    ).rows,
+    [{ source: "demarche_numerique", member: null, owned: 0 }],
+  );
+  // A new demande of the same project is still checked against it.
+  const newSibling = structuredClone(sample);
+  newSibling.identity = { ...newSibling.identity, sourceId: `${sourceId}2`, projetId: sourceId };
+  newSibling.identity.key = `onagre-national:demandes:${newSibling.identity.sourceId}`;
+  newSibling.proposal.dossier.onagre_demande_identifier += "-2";
+  newSibling.proposal.records = [];
+  await client.query("SAVEPOINT new_sibling");
+  await assert.rejects(
+    () => run(newSibling),
+    (error) => error.reconciliation?.[0].candidates.some((c) => c.dossierId === lookAlike),
+  );
+  await client.query("ROLLBACK TO SAVEPOINT new_sibling");
   const duplicate = structuredClone(sample);
   duplicate.identity.sourceId += "1";
   duplicate.identity.key += "1";

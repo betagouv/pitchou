@@ -47,13 +47,34 @@ export function reconcileProjects(sources, targets) {
   }));
 }
 
+/** Projects with a demande that has no imported dossier yet: only they can create a duplicate. */
+async function projectsCreatingDossiers(client, projects) {
+  const keys = projects.flatMap((project) => project.demandes.map((d) => d.identity.key));
+  const imported = new Set(
+    (
+      await client.query(
+        `SELECT dossier_key FROM onagre_import.identity
+         WHERE table_name='dossier' AND source_key=dossier_key AND dossier_key = ANY($1::text[])`,
+        [keys],
+      )
+    ).rows.map((row) => row.dossier_key),
+  );
+  return projects.filter((project) => project.demandes.some((d) => !imported.has(d.identity.key)));
+}
+
+/**
+ * Refuses the projects that would create a dossier while look-alike Pitchou dossiers exist.
+ * Replaying already imported demandes is never blocked by a look-alike created since the import.
+ */
 export async function assertNoUnreviewedDuplicates(client, projects) {
+  const creating = await projectsCreatingDossiers(client, projects);
+  if (creating.length === 0) return;
   // Prevent a concurrent insertion/edit from invalidating the candidate check before commit.
   await client.query("LOCK TABLE public.dossier IN SHARE ROW EXCLUSIVE MODE");
   const targets = await reconciliationTargets(client);
   const match = createOnagreMatcher(targets);
   const conflicts = [];
-  for (const project of projects) {
+  for (const project of creating) {
     const source = reconciliationSource(project);
     const candidates = match(source);
     if (candidates.length > 0)
