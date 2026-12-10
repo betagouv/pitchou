@@ -66,7 +66,7 @@ export type DossiersToolbarProps = {
   chips: FilterChip[];
   sortKey: SortKey;
   sortOrder: SortOrder;
-  onSearch: (text: string) => void;
+  onSearch: (text: string) => unknown;
   onToggleWithoutInstructeur: () => void;
   onToggleEnjeu: () => void;
   onToggleActionInstructeur: () => void;

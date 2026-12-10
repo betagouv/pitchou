@@ -72,3 +72,32 @@ test("only the latest search announces its own result count when navigations ove
   expect(sendDossierSearchEvent).toHaveBeenCalledTimes(1);
   expect(screen.getByTestId("card-dossier").textContent).toContain("Prairie");
 });
+
+test("a search arriving after more was typed keeps the typed text and searches it", async () => {
+  const routeState: Pick<typeof route, "url"> = route;
+  routeState.url = new URL("http://localhost/tous-les-dossiers");
+  const arrivals: (() => void)[] = [];
+  vi.mocked(goto).mockImplementation((url) => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    arrivals.push(() => {
+      routeState.url = new URL(String(url), "http://localhost/tous-les-dossiers");
+      resolve();
+    });
+    return promise;
+  });
+  stubListRequests(() => ({ items: [makeDossier({ name: "Marais" })], total: 1, scopeTotal: 1 }));
+  render(TousPage);
+  await screen.findByText("Marais");
+  const input = screen.getByRole<HTMLInputElement>("searchbox");
+  await fireEvent.input(input, { target: { value: "mar" } });
+  await expect.poll(() => vi.mocked(goto).mock.calls.length).toBe(1);
+  await fireEvent.input(input, { target: { value: "mara" } });
+  arrivals[0]();
+  await tick();
+  expect(input.value).toBe("mara");
+  await expect.poll(() => vi.mocked(goto).mock.calls.length).toBe(2);
+  expect(vi.mocked(goto).mock.lastCall?.[0]).toBe("?q=mara");
+  arrivals[1]();
+  await tick();
+  expect(input.value).toBe("mara");
+});

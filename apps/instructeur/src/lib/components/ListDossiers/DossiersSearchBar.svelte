@@ -1,27 +1,49 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   type Props = {
     searchText: string;
     debounceMs?: number;
     navigationKey?: string;
     /** Recent searches offered as clickable suggestions, most recent first */
     suggestions: string[];
-    onSearch: (text: string) => void;
+    /** May return a promise that settles once the search was shown */
+    onSearch: (text: string) => unknown;
   };
 
   let { searchText, suggestions, onSearch, debounceMs = 0, navigationKey }: Props = $props();
 
+  let text = $state(untrack(() => searchText));
+  let shownText = untrack(() => searchText);
+  /** The text last sent, until its navigation arrives or ends */
+  let sent: string | undefined;
   let timer: ReturnType<typeof setTimeout>;
   $effect(() => {
-    void searchText;
+    const next = searchText;
     void navigationKey;
-    clearTimeout(timer);
+    untrack(() => {
+      // The arrival of the text sent keeps what was typed since, and its pending search.
+      if (sent !== undefined && next === sent) {
+        sent = undefined;
+        shownText = next;
+        return;
+      }
+      sent = undefined;
+      clearTimeout(timer);
+      if (next !== shownText) text = shownText = next;
+    });
   });
   onDestroy(() => clearTimeout(timer));
-  function search(text: string, immediate = false) {
+
+  function send(value: string) {
+    sent = value;
+    void Promise.resolve(onSearch(value)).finally(() => {
+      if (sent === value) sent = undefined;
+    });
+  }
+  function search(value: string, immediate = false) {
     clearTimeout(timer);
-    if (!debounceMs || immediate) onSearch(text);
-    else timer = setTimeout(() => onSearch(text), debounceMs);
+    if (!debounceMs || immediate) send(value);
+    else timer = setTimeout(() => send(value), debounceMs);
   }
 
   let suggestionsOpen = $state(false);
@@ -40,6 +62,7 @@
 
   function selectSuggestion(suggestion: string) {
     suggestionsOpen = false;
+    text = suggestion;
     search(suggestion, true);
   }
 </script>
@@ -62,7 +85,7 @@
   >
     <label class="fr-label" for="recherche-dossier">Rechercher un dossier</label>
     <input
-      value={searchText}
+      bind:value={text}
       class="fr-input"
       id="recherche-dossier"
       name="texte-de-recherche"
