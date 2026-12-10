@@ -18,8 +18,10 @@ The recorded history of demande states (`demande_revision` and its triggers) and
 
 ## Status
 
-Implemented for owner review. The business decisions were approved on 3 November 2026; this record does not authorize deployment.
+Accepted. The business decisions were approved on 3 November 2026, and the decision is implemented.
 
 ## Consequences
 
-Lists show one project card after filtering demandes and identify the displayed demande. Exports retain one row per matching demande. Existing URLs, external identifiers and DN synchronization keep their existing targets. This feature does not change Onagre imports yet.
+Lists show one tile per demande, named after its project; an imported Onagre demande adds the last three digits of its reference, so sibling demandes stay distinct. Totals and pagination count demandes. Exports retain one row per matching demande. Existing URLs, external identifiers and DN synchronization keep their existing targets.
+
+The Onagre import groups the demandes of each Onagre project: one `dossier_projet` per project, one `dossier` per demande and one `dossier_demande` membership each, so the imported demandes share access like grouped Pitchou demandes. See `scripts/onagre/LOCAL-IMPORT.md`.

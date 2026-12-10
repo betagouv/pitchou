@@ -76,12 +76,33 @@ underlying importer preserves human edits and rejects unowned conflicts. A
 project recorded as done whose `dossier_projet` disappeared, as after a database
 reset that kept `onagre_import`, stops the resume with an explicit error.
 
+Onagre attachments are uploaded before their database transaction commits. A
+failed commit can leave unreferenced objects; it cannot leave a committed missing
+attachment.
+
+## Reports
+
 Each run writes its own report to the private staging bucket,
 `onagre-import/<bundle-sha256>/<mode>-<startedAt>.json`, at the end, on error and
 every 25 batches; a later run never overwrites it. The logs show one summary line
-per batch and the full report at the end. Onagre attachments are uploaded before
-their database transaction commits. A failed commit can leave unreferenced
-objects; it cannot leave a committed missing attachment.
+per batch and the full report at the end. The report holds:
+
+- `mode`, `environment`, `bundleSha256`, `progressSha256`, `reviewedThrough`,
+  `part`, `startedAt`, `finishedAt`, and `error` when the run stopped;
+- the counters `projects`, `demandes`, `resumed`, `created`, `updated`,
+  `deleted`, `preservedEdits` and `batches`;
+- `failures`: one entry per project not imported, with its `projectKey`,
+  `message`, `code` and, for duplicate candidates, `reconciliation`;
+- `demandeDetails`: one entry per demande whose replay kept local edits or
+  deletions, retained records removed from the source, or left it without its
+  own instructor group: `dossierId`, `sourceKey`, `preserved`
+  (`<sourceKey>.<field>`), `deleted`, `retainedRemovedRecords` and `serviceGroup`;
+- `enrichment`: the attachments of each demande without an original file
+  (`unavailableAttachments`) or not linked because of a filename `conflicts`.
+
+[LOCAL-IMPORT.md](LOCAL-IMPORT.md#reading-the-import-report) explains how to read
+duplicates, preserved fields, deletions and service groups, and gives SQL listing
+the fields changed in Pitchou since the import.
 
 Check the final failure list, database counts, sample project membership, reviewer
 access, attachments and both staging URLs before sharing the demonstration.

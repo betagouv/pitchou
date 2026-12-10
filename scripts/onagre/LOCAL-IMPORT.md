@@ -72,7 +72,7 @@ Within each demande, `proposal.dossier` contains prepared business fields and `p
 
 `main_activite` accepts an existing Pitchou activity code or reviewed label. The importer resolves it against the target database's activity referentiel and stores its canonical label, as Pitchou expects. Unknown or ambiguous activities stop the import; it never creates a new activity.
 
-Supported prepared records include `decision_administrative`, `prescription`, `avis_expert`, `commentaire` and `evenement_phase_dossier`. Optional `proposal.speciesImpacts` entries populate the existing species impact table and its required source spreadsheet. Prepared porteurs and contacts use the dedicated structures below. The original-file manifest supplies attachment bytes. Draft proposals are accepted for local review. Approval statuses do not authorize production writes.
+Supported prepared records include `decision_administrative`, `prescription`, `avis_expert`, `commentaire` and `evenement_phase_dossier`. Optional `proposal.speciesImpacts` entries populate the existing species impact table, without a species spreadsheet: imported impacts have a null `source_file` (see [Repeat imports](#repeat-imports)). Prepared porteurs and contacts use the dedicated structures below. The original-file manifest supplies attachment bytes. Draft proposals are accepted for local review. Approval statuses do not authorize production writes.
 
 Migration constraint: adding a database field, UI field or other extension to Pitchou requires the owner's explicit prior consent. A missing destination for an Onagre value does not authorize extending Pitchou. First consider existing fields, comments or retaining the value only in the private source archive.
 
@@ -136,6 +136,45 @@ A private `onagre_import.identity` table records project, demande, membership, l
 - A demande omitted from a later project file keeps its data and membership. Changed or deleted memberships require explicit reconciliation.
 - An imported record deleted in Pitchou is a local edit: a decision (with its prescriptions, including ones the source adds later), a prescription, an expert opinion, a comment, an admin note, a contact, an attachment, a species impact or a phase event stays deleted, even when the source changes. Replay reports it with the status `deleted` and keeps its identity, so it is never recreated. A phase event whose date was changed in Pitchou counts as deleted. Reassigned records, and deleted dossiers, projects, people or enterprises, still require explicit resolution.
 - Existing unowned dossiers with the same Onagre code are not automatically adopted. A look-alike dossier created after the import never blocks the replay of an imported demande; a project that would create a new demande is still checked against it.
+
+### Reading the import report
+
+The local report (`ONAGRE_LOCAL_REPORT`) has one entry per demande in `dossiers`, with its Pitchou `dossierId`, its `sourceKey` (`onagre-national:demandes:<id>`) and one outcome per record: `sourceKey`, `table`, `targetId`, `status` and `preserved`. The bundle report of a staging or production run (see [STAGING.md](STAGING.md#reports)) groups the same information by demande.
+
+- **Duplicates and duplicate candidates.** A project with look-alike Pitchou dossiers is not imported. The local report then holds `status: "reconciliation_required"` and `projects`; a bundle report has one `failures` entry per project, with `reconciliation`. Each entry gives the Onagre `projectId` and `projectName`, and `candidates`: the Pitchou `dossierId`, its `reference` and `name`, the matched Onagre `demandeIds`, and the `reasons` (`demande_reference`, `project_reference`, `same_name_and_department`, `similar_name_and_department`). `reconcile.mjs` lists the candidates of every project before an import.
+- **Preserved fields.** A field edited in Pitchou and left unchanged by the source is kept and listed in the outcome's `preserved`; a bundle report lists it as `<sourceKey>.<field>` in the demande's `preserved`. The project's own fields appear once, under the project key.
+- **Deletions.** A record deleted in Pitchou has the status `deleted`; a bundle report lists its source key in the demande's `deleted`. Records removed from the source but kept in Pitchou are listed in `retainedRemovedRecords`.
+- **Unmapped services.** `serviceGroup` describes a demande left without its own instructor group: `without_group` with its `reason` (`unmapped_service`, `override_removed`, `existing_override`…) or `inherited`.
+- **Attachments.** `enrichment.unavailableAttachments` lists the Onagre pieces (`sourceId`, `name`) with no original file; `enrichment.conflicts` lists pieces not linked because the dossier already has a file of that name.
+
+### Listing what changed in Pitchou since the import
+
+`onagre_import.identity.last_fields` holds the values the import last wrote. This read-only query lists the fields whose Pitchou value now differs, for one table; `_date` fields are compared on their first ten characters, as the importer does:
+
+```sql
+SET timezone = 'UTC';
+SELECT i.dossier_key, i.source_key, i.target_id, f.key AS field,
+  f.value AS imported, to_jsonb(t) -> f.key AS current
+FROM onagre_import.identity i
+JOIN public.dossier t ON t.id::text = i.target_id
+CROSS JOIN LATERAL jsonb_each(i.last_fields) f
+WHERE i.table_name = 'dossier'
+  AND CASE WHEN f.key LIKE '%\_date'
+    THEN left(f.value #>> '{}', 10) IS DISTINCT FROM left(to_jsonb(t) ->> f.key, 10)
+    ELSE f.value IS DISTINCT FROM to_jsonb(t) -> f.key END
+ORDER BY i.dossier_key, i.source_key, field;
+```
+
+Replace `dossier` in both places with `dossier_projet`, `decision_administrative`, `prescription`, `avis_expert`, `commentaire`, `onagre_dossier_note`, `personne_physique`, `personne_morale_sans_siret`, `dossier_acteur`, `other_attachment` or `impact_espece`; for `entreprise`, join on `t.siret = i.target_id`. The same table name lists the imported records deleted in Pitchou:
+
+```sql
+SELECT i.dossier_key, i.source_key, i.target_id
+FROM onagre_import.identity i
+WHERE i.table_name = 'decision_administrative'
+  AND NOT EXISTS (SELECT 1 FROM public.decision_administrative t WHERE t.id::text = i.target_id);
+```
+
+A JSON comparison can report a value the importer considers equal, such as a number stored as text. The authoritative list is a dry run of the last applied bundle (or project files): it changes nothing, and its report lists every field edited in Pitchou as preserved and every deleted record as `deleted`.
 
 ### Resolving a conflict
 
