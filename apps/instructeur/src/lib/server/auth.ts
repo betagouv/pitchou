@@ -1,4 +1,5 @@
 import { error } from "@sveltejs/kit";
+import { directDatabaseConnection } from "@pitchou/server/database.ts";
 import { dossiersAccessibleToUser } from "@pitchou/server/database/dossier.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import type { DossierAccess } from "@pitchou/types/API_Pitchou.ts";
@@ -48,6 +49,20 @@ export async function requireDossierInternalReadAccess(
   const result = await requireDossierAccessLevel(dossierId, userId, databaseConnection);
   if (result.access === "lecture") error(403, "Les informations internes ne sont pas accessibles");
   return result.dossierId;
+}
+
+export async function readInternalDossierData<T>(
+  dossierId: Dossier["id"],
+  userId: UserId,
+  read: (id: Dossier["id"], transaction: Knex.Transaction) => Promise<T>,
+): Promise<T> {
+  return directDatabaseConnection.transaction(
+    async (transaction) => {
+      await requireDossierInternalReadAccess(dossierId, userId, transaction);
+      return read(dossierId, transaction);
+    },
+    { readOnly: true, isolationLevel: "repeatable read" },
+  );
 }
 
 export async function lockDossierAccess(transaction: Knex.Transaction): Promise<void> {
