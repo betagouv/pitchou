@@ -12,8 +12,6 @@ import { store } from "#lib/state/store.svelte.ts";
 vi.mock(import("../DossierInstruction/demandes.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchDossierWorkspace: vi.fn().mockResolvedValue({
-    projet: { id: "project", name: "Projet avec deux demandes" },
-    access: "complet",
     demandes: [
       { id: 123, label: "Demande initiale", phase: "Instruction" },
       { id: 124, label: "Seconde demande", phase: "Instruction" },

@@ -15,8 +15,6 @@ vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 afterEach(cleanup);
 
 const workspace = (labels: string[]): DossierWorkspace => ({
-  projet: { id: "projet", name: "Effarouchement oiseaux aéroport" },
-  access: "complet",
   demandes: labels.map((label, index) => ({
     id: (123 + index) as DossierId,
     label,
