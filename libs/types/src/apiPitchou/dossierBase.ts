@@ -2,7 +2,7 @@ import type Dossier from "../database/public/Dossier.ts";
 import type { DossierSource } from "../dossierSource.ts";
 import type { DossierDemarcheNumerique88444 } from "../demarche-numerique/Demarche88444.ts";
 import type { DossierAccess, FrontEndDecisionAdministrative } from "./dossierDetails.ts";
-import type { PorteurDeProjet } from "../porteurDeProjet.ts";
+import type { PorteurDeProjet, PorteurDeProjetSummary } from "../porteurDeProjet.ts";
 import type { DossierActeur } from "../dossierActeur.ts";
 
 export type DossierPersonnesImpliquees = {
@@ -72,7 +72,8 @@ export type DossierSummary = Pick<
   | "next_due_date"
   | "onagre_demande_identifier"
 > & { phase: DossierPhase; phase_start_date: Date | null } & DossierCommonData &
-  DossierPersonnesImpliquees & {
+  Pick<DossierPersonnesImpliquees, "acteurs"> & {
+    porteur_de_projet: PorteurDeProjetSummary | null;
     access: DossierAccess;
     decisionsAdministratives: FrontEndDecisionAdministrative[] | undefined;
     avisExperts: { expert: string | null; hasSaisineFile?: boolean; hasAvisFile: boolean }[];
