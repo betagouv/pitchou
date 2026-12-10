@@ -200,6 +200,7 @@ async function verifyUpgrade({
     (await link(other.dossierId)).personne_morale_sans_siret,
     porteur.personne_morale_sans_siret,
   );
+  const organisation = structuredClone(sample.proposal.porteur);
   sample.proposal.porteur = structuredClone(template.proposal.porteur);
   const upgraded = await run(sample);
   assert.equal((await link(first.dossierId)).personne_morale, template.proposal.porteur.siret);
@@ -208,8 +209,9 @@ async function verifyUpgrade({
     upgraded.outcomes.find((row) => row.table === "personne_physique").targetId,
     person.targetId,
   );
-  assert(upgraded.retainedRemovedRecords.includes(sansSiret.sourceKey));
-  // No porteur uses the replaced personne morale any more: the database deletes it.
+  // No porteur uses the replaced personne morale any more: the database deletes it and the
+  // importer forgets its identity.
+  assert(!upgraded.retainedRemovedRecords.includes(sansSiret.sourceKey));
   assert.equal(
     (
       await client.query("SELECT 1 FROM personne_morale_sans_siret WHERE id=$1", [
@@ -219,4 +221,15 @@ async function verifyUpgrade({
     0,
   );
   assert((await run(sample)).outcomes.every((row) => row.status === "unchanged"));
+
+  // The source goes back to an organisation without SIRET: a new personne morale is created.
+  sample.proposal.porteur = organisation;
+  const reverted = await run(sample);
+  const recreated = reverted.outcomes.find((row) => row.table === "personne_morale_sans_siret");
+  assert.equal(recreated.status, "created");
+  assert.notEqual(recreated.targetId, sansSiret.targetId);
+  assert.equal(
+    String((await link(first.dossierId)).personne_morale_sans_siret),
+    recreated.targetId,
+  );
 }

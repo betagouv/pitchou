@@ -63,16 +63,20 @@ test.each(followedSearches)(
 
 test("options span the scope and page payloads keep complete visible notifications and follows", async () => {
   // Known activities are listed once each by name, the « autre » catch-all last.
+  const labelled = [0, 2, 4].map((index) => data.dossiers[index]!.id);
+  const original = await fixture
+    .db("dossier")
+    .whereIn("id", labelled)
+    .select("id", "main_activite");
   for (const [index, label] of [
     "Carrières",
     "Carrières de matériaux alluvionnaires",
     "Carrières",
   ].entries())
-    await fixture
-      .db("dossier")
-      .where({ id: data.dossiers[index * 2]!.id })
-      .update({ main_activite: label });
+    await fixture.db("dossier").where({ id: labelled[index] }).update({ main_activite: label });
   const options = await getDossiersListOptions(data.user, "all", fixture.db);
+  for (const { id, main_activite } of original)
+    await fixture.db("dossier").where({ id }).update({ main_activite });
   expect(options.activites).toEqual([
     { code: "carrieres", label: "Carrières" },
     { code: "carrieres-alluvionnaires", label: "Carrières de matériaux alluvionnaires" },

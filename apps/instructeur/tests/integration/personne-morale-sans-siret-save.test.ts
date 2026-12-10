@@ -121,6 +121,20 @@ test("deleting a dossier deletes its personne morale sans SIRET but keeps a shar
   expect(await count(db, "porteur_de_projet")).toBe(0);
 });
 
+test("deleting one of two porteurs keeps the personne morale sans SIRET the other still uses", async () => {
+  const { db } = fixture;
+  const dossier = await createDossier(db);
+  await save([[dossier.id, declared]]);
+  const { personne_morale_sans_siret } = await link(dossier.id);
+  const [other] = await db("porteur_de_projet")
+    .insert({ personne_morale_sans_siret })
+    .returning("id");
+  await db("dossier").where({ id: dossier.id }).delete();
+  expect(await count(db, "personne_morale_sans_siret")).toBe(1);
+  await db("porteur_de_projet").where({ id: other!.id }).delete();
+  expect(await count(db, "personne_morale_sans_siret")).toBe(0);
+});
+
 test("updating a manually shared personne morale sans SIRET copies it to preserve the other dossier", async () => {
   const { db } = fixture;
   const a = await createDossier(db);

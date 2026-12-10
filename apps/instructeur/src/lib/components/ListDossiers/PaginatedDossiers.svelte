@@ -55,16 +55,31 @@
   // A save can move the card to another month or page before the server responds.
   let editingDueDate: Pick<DossierSummary, "id" | "name"> | undefined = $state();
 
-  async function closeDueDateEditor() {
-    const id = editingDueDate?.id;
-    editingDueDate = undefined;
-    onRefresh?.();
-    await tick();
+  // The refresh rebuilds the cards, so focus moves back once the new page arrives.
+  let focusAfterRefresh: { id: DossierSummary["id"]; before: DossierSummary[] } | undefined;
+
+  function focusActionsTrigger(id: DossierSummary["id"] | undefined) {
     const trigger = document.querySelector<HTMLButtonElement>(
       `button[aria-controls="dossier-actions-menu-${id}"]`,
     );
     (trigger ?? results)?.focus();
   }
+
+  async function closeDueDateEditor() {
+    const id = editingDueDate?.id;
+    editingDueDate = undefined;
+    if (id !== undefined && onRefresh) focusAfterRefresh = { id, before: dossiers };
+    onRefresh?.();
+    await tick();
+    focusActionsTrigger(id);
+  }
+
+  $effect(() => {
+    if (busy || !focusAfterRefresh || dossiers === focusAfterRefresh.before) return;
+    const { id } = focusAfterRefresh;
+    focusAfterRefresh = undefined;
+    void tick().then(() => focusActionsTrigger(id));
+  });
   const selectors = $derived.by<undefined | [undefined, ...(() => void)[]]>(() => {
     if (total <= pageSize) return;
     return [

@@ -151,6 +151,7 @@ test.each(["15/10/2026", ""])(
     await expect
       .poll(() => fetcher.mock.calls.filter(([url]) => url.startsWith("/dossiers/page")).length)
       .toBe(2);
+    await expect.element(page.getByRole("button", { name: /Plus d’actions/u })).toHaveFocus();
     expect(vi.mocked(store.capabilities.modifierDossier).mock.lastCall?.[1]).toEqual({
       next_due_date: draft ? new Date("2026-10-15T00:00:00") : null,
     });

@@ -136,6 +136,13 @@ export async function writePorteur(client, sample, dossierId, proposal = sample.
     ]);
     result.status = owned ? "updated" : "created";
   }
+  await forgetDeletedPersonneMoraleSansSiret(
+    client,
+    key,
+    sourceKey,
+    previous,
+    personneMoraleSansSiretId,
+  );
   await client.query(
     `INSERT INTO onagre_import.identity (dossier_key,source_key,table_name,target_id,last_fields)
     VALUES ($1,$2,'dossier_porteur',$3,$4) ON CONFLICT (dossier_key,source_key) DO UPDATE SET last_fields=EXCLUDED.last_fields`,
@@ -147,4 +154,19 @@ export async function writePorteur(client, sample, dossierId, proposal = sample.
     ],
   );
   return [...results, result];
+}
+
+// The database deletes a personne morale sans SIRET once no porteur uses it. Forget its identity, so
+// a later return of the source to an organisation creates a new one instead of failing.
+async function forgetDeletedPersonneMoraleSansSiret(client, key, sourceKey, previous, currentId) {
+  const formerId = previous?.personneMoraleSansSiretId;
+  if (!formerId || formerId === currentId) return;
+  const { rowCount } = await client.query("SELECT 1 FROM personne_morale_sans_siret WHERE id=$1", [
+    formerId,
+  ]);
+  if (rowCount === 0)
+    await client.query(
+      "DELETE FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$2",
+      [key, `${sourceKey}:personne_morale_sans_siret`],
+    );
 }
