@@ -29,8 +29,8 @@ class DossiersControls {
   modalOpen = $state(false);
   statusMessage = $state("");
   private filterParamsAtOpening = "";
-  /** Search params this drawer session navigated to, so their late landing keeps it open */
-  private drawerTargets = new Set<string>();
+  /** Search params this drawer navigated to, oldest first, so their late landing keeps it open */
+  private drawerTargets: string[] = [];
   /** Whether this drawer session added its history entry, which its later changes replace */
   private drawerEntryAdded = false;
   private searchVersion = 0;
@@ -91,7 +91,7 @@ class DossiersControls {
   openFilters = () => {
     this.draft = copyDossiersQuery(this.query);
     this.filterParamsAtOpening = buildDossiersSearchParams({ ...this.query, page: 1 }).toString();
-    this.drawerTargets.clear();
+    this.drawerTargets = [];
     this.drawerEntryAdded = false;
     this.modalOpen = true;
   };
@@ -104,7 +104,9 @@ class DossiersControls {
   }
 
   private async navigateToDraft(target = this.filterTarget()) {
-    this.drawerTargets.add(buildDossiersSearchParams(target).toString());
+    const params = buildDossiersSearchParams(target).toString();
+    if (params !== buildDossiersSearchParams(this.query).toString())
+      this.drawerTargets.push(params);
     if (await this.navigate(target, this.drawerEntryAdded)) this.drawerEntryAdded = true;
   }
 
@@ -126,11 +128,15 @@ class DossiersControls {
     $effect(() => {
       const params = buildDossiersSearchParams(this.query).toString();
       untrack(() => {
-        // Any other navigation, such as a history traversal, replaces the draft being edited.
+        if (!this.modalOpen) return;
+        // A target reached supersedes the ones sent before it.
+        const reached = this.drawerTargets.indexOf(params);
+        this.drawerTargets.splice(0, reached + 1);
+        // A history traversal, or any other navigation, replaces the draft being edited; closing
+        // without navigating keeps the entry it shows.
         if (
-          this.modalOpen &&
-          !this.drawerTargets.has(params) &&
-          params !== buildDossiersSearchParams(this.filterTarget()).toString()
+          navigating.type === "popstate" ||
+          (reached < 0 && params !== buildDossiersSearchParams(this.filterTarget()).toString())
         )
           this.modalOpen = false;
       });
