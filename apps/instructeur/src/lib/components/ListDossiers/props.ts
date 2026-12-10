@@ -7,7 +7,7 @@ import type { DossiersListOptions, DossiersListPage } from "@pitchou/types/dossi
 /** A failed list request; an expired session needs the user to sign in again */
 export type LoadError = { message: string; sessionExpired: boolean };
 
-export type ServerListState = {
+type ServerListState = {
   result?: DossiersListPage;
   options?: DossiersListOptions;
   busy: boolean;
