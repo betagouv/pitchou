@@ -3,6 +3,7 @@ import { listDossierUserAccess, saveDossierUserAccess } from "@pitchou/server/ad
 import { parseAccessLevel } from "@pitchou/common/groupRouting.ts";
 import { readJsonObject } from "#lib/server/requestValidation.ts";
 import { saveAdministration } from "#lib/server/administration.ts";
+import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
 import { parseDossierId } from "#lib/server/dossierValidation.ts";
 import type { RequestHandler } from "./$types";
 
@@ -24,13 +25,12 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   )
     error(400, "Accès utilisateur invalide");
   return json(
-    await saveAdministration(() =>
-      saveDossierUserAccess(
-        locals.user!.id,
-        parseDossierId(params.dossierId),
-        Number(body.userId),
-        body.accessLevel === null ? null : parseAccessLevel(body.accessLevel),
-      ),
-    ),
+    await saveAdministration(() => {
+      const dossierId = parseDossierId(params.dossierId);
+      const level = body.accessLevel === null ? null : parseAccessLevel(body.accessLevel);
+      return withAdminWriteAccess(locals, "groups:manage", (trx, actor) =>
+        saveDossierUserAccess(actor.id, dossierId, Number(body.userId), level, trx),
+      );
+    }),
   );
 };
