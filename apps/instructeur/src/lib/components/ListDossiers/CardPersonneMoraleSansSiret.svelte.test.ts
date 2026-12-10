@@ -22,8 +22,6 @@ test.each([false, true])(
         porteur_de_projet: {
           type: "personne_morale_sans_siret" as const,
           name: "Syndicat des marais",
-          address: null,
-          siren: null,
         },
       },
     });

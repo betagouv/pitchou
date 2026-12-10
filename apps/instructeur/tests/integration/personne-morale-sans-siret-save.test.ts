@@ -51,7 +51,10 @@ test("a personne morale sans SIRET roundtrips through full and summary reads and
   await save([[id, declared]]);
   const before = await link(id);
   expect((await getDossierFull(id, user, db))?.porteur_de_projet).toEqual(declared);
-  expect((await getDossiersSummariesForUser(user, db))[0].porteur_de_projet).toEqual(declared);
+  expect((await getDossiersSummariesForUser(user, db))[0].porteur_de_projet).toEqual({
+    type: declared.type,
+    name: declared.name,
+  });
   await save([[id, withSiren]]);
   expect(await link(id)).toEqual(before);
   expect((await getDossierFull(id, user, db))?.porteur_de_projet).toEqual(withSiren);

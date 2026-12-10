@@ -40,7 +40,8 @@ test("names and SIRENs are searchable and exported", async () => {
     fixture.db,
   );
   expect(named.total).toBe(1);
-  expect(named.items[0].porteur_de_projet).toEqual(declared);
+  // List summaries only carry the porteur's type and name.
+  expect(named.items[0].porteur_de_projet).toEqual({ type: declared.type, name: declared.name });
   const identified = await getDossiersListPage(
     data.user,
     new URLSearchParams({ q: "123456789" }),
@@ -48,7 +49,10 @@ test("names and SIRENs are searchable and exported", async () => {
     fixture.db,
   );
   expect(identified.total).toBe(1);
-  expect(identified.items[0].porteur_de_projet).toEqual(verified);
+  expect(identified.items[0].porteur_de_projet).toEqual({
+    type: verified.type,
+    name: verified.name,
+  });
   const exported = await getDossiersForExport(
     data.user,
     "france",
@@ -86,6 +90,6 @@ test("admin relation updates support a personne morale sans SIRET without settin
   );
   expect(page.items[0].porteur_de_projet).toEqual({
     type: "personne_morale_sans_siret",
-    ...personneMorale,
+    name: personneMorale.name,
   });
 });
