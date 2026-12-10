@@ -83,7 +83,7 @@ async function resolvePorteur(client, proposal, previous, key, sourceKey, dossie
 
 // Verification metadata and prepared provenance neither change the business identity nor cause
 // a conflict, and are not stored.
-function businessPorteur(proposal) {
+export function businessPorteur(proposal) {
   if (proposal?.type === "organisation") {
     const { name, address, siren } = proposal.values;
     return { type: proposal.type, values: { name, address, siren } };
@@ -135,6 +135,7 @@ export async function writePorteur(client, sample, dossierId, proposal = sample.
       porteurId,
     ]);
     result.status = owned ? "updated" : "created";
+    if (owned) result.updated = ["porteur_de_projet"];
   }
   await forgetDeletedPersonneMoraleSansSiret(
     client,

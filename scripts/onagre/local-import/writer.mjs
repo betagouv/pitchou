@@ -51,7 +51,8 @@ export async function writeRecord(client, dossierKey, sourceKey, table, values, 
     throw new Error(`Source identity changed table: ${sourceKey}`);
   let targetId = identity?.target_id,
     status = "unchanged",
-    preserved = [];
+    preserved = [],
+    updated = [];
   if (identity) {
     const current = (
       await client.query(
@@ -78,6 +79,7 @@ export async function writeRecord(client, dossierKey, sourceKey, table, values, 
       );
     preserved = result.preserved;
     const entries = Object.entries(result.updates);
+    updated = entries.map(([key]) => key);
     if (entries.length > 0) {
       await client.query(
         `UPDATE public.${quote(table)} SET ${entries.map(([key], i) => `${quote(key)}=$${i + 1}`).join(",")} WHERE ${quote(primaryKey(table))}=$${entries.length + 1}`,
@@ -100,5 +102,5 @@ export async function writeRecord(client, dossierKey, sourceKey, table, values, 
     ]);
     status = "created";
   }
-  return { sourceKey, table, targetId, status, preserved };
+  return { sourceKey, table, targetId, status, preserved, updated };
 }

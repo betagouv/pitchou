@@ -8,7 +8,8 @@ export async function writePhase(client, dossierKey, record, dossierId) {
     )
   ).rows[0];
   const table = "evenement_phase_dossier";
-  let status = "unchanged";
+  let status = "unchanged",
+    updated = [];
   if (identity) {
     if (identity.table_name !== table) throw new Error("Phase identity changed table");
     const [oldDossier, oldPhase, oldTimestamp] = JSON.parse(identity.target_id);
@@ -26,7 +27,8 @@ export async function writePhase(client, dossierKey, record, dossierId) {
     const result = mergeFields(identity.last_fields, current, values);
     if (result.conflicts.length > 0 || result.preserved.length > 0)
       throw new Error(`Conflict for phase ${sourceKey}`);
-    if (Object.keys(result.updates).length > 0) {
+    updated = Object.keys(result.updates);
+    if (updated.length > 0) {
       await client.query(
         "UPDATE evenement_phase_dossier SET phase=$4,timestamp=$5 WHERE dossier=$1 AND phase=$2 AND timestamp IS NOT DISTINCT FROM $3",
         [dossierId, oldPhase, oldTimestamp, values.phase, values.timestamp],
@@ -53,5 +55,5 @@ export async function writePhase(client, dossierKey, record, dossierId) {
     ON CONFLICT (dossier_key,source_key) DO UPDATE SET target_id=EXCLUDED.target_id,last_fields=EXCLUDED.last_fields`,
     [dossierKey, sourceKey, table, targetId, JSON.stringify(values)],
   );
-  return { sourceKey, table, targetId, status, preserved: [] };
+  return { sourceKey, table, targetId, status, preserved: [], updated };
 }

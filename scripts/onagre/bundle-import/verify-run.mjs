@@ -58,11 +58,15 @@ try {
   };
   const between = [];
   const log = (line) => {
+    // Project names and candidates stay in the private report, out of the application logs.
+    assert.doesNotMatch(line, /Synthetic bundle project|Look-alike/u);
     if (!line.includes('"batch"')) return;
     // Between batches no transaction, and therefore no lock, is left open.
     assert.throws(() => client.trx, /active import transaction/u);
     between.push(JSON.parse(line));
   };
+  // The runs expected to stop log their error; the assertions below check it.
+  const stopped = [];
   const runBundle = (bundle, sha256, apply, runEnvironment = environment) =>
     run({
       client,
@@ -72,6 +76,7 @@ try {
       apply,
       attachments: new Map(),
       log,
+      logError: (error) => stopped.push(error),
       environment: runEnvironment,
     });
   const sql = async (text, values) => {
@@ -144,19 +149,22 @@ try {
   );
   assert.equal(await queuedEmails(), emailsBefore);
 
-  // A later bundle reports local edits and deletions per demande, in a new report.
+  // A later bundle reports its updates, local edits and deletions per demande, in a new report.
   const [{ dossier: dossierA }] = await sql(
     "SELECT target_id::int AS dossier FROM onagre_import.identity WHERE source_key=$1 AND table_name='dossier'",
     [a.demandes[0].identity.key],
   );
   await sql(`UPDATE dossier SET departments='["76"]' WHERE id=$1`, [dossierA]);
   await sql("DELETE FROM decision_administrative WHERE dossier=$1", [dossierA]);
-  await runBundle(bundleOf(a), "c".repeat(64), true);
+  const correctedA = structuredClone(a);
+  correctedA.demandes[0].proposal.dossier.description = "Corrected description";
+  await runBundle(bundleOf(correctedA), "c".repeat(64), true);
   const correction = [...reports.values()].at(-1);
   assert.deepEqual(correction.demandeDetails, [
     {
       dossierId: dossierA,
       sourceKey: a.demandes[0].identity.key,
+      updated: [`${a.demandes[0].identity.key}.description`],
       preserved: [`${a.demandes[0].identity.key}.departments`],
       deleted: [`${a.demandes[0].identity.key}:decision`],
       retainedRemovedRecords: [],
@@ -184,8 +192,10 @@ try {
     runBundle(bundleOf(a, b, c), first, true),
     /1 project\(s\) recorded as imported by this bundle no longer have their dossier_projet \(first: onagre-national:projet:0\)/u,
   );
+  assert.match(stopped.at(-1).message, /no longer have their dossier_projet/u);
+  assert.match([...reports.values()].at(-1).error, /no longer have their dossier_projet/u);
   console.log(
-    `Passed ${environment} runner checks: dry run without lasting transaction or commit, failures with look-alike candidates, renamed progress column, no notification or email, per-demande local edits and deletions, one report per run, resume, refusal of lost projects. The disposable database is dropped.`,
+    `Passed ${environment} runner checks: dry run without lasting transaction or commit, failures with look-alike candidates, renamed progress column, no notification or email, per-demande updates, local edits and deletions, one report per run, summary-only logs, resume, refusal of lost projects. The disposable database is dropped.`,
   );
 } finally {
   await client.end();

@@ -3,7 +3,7 @@ import { getReviewer } from "../local-import/routing.mjs";
 import { batches } from "./batches.mjs";
 import { restoreReferences } from "./references.mjs";
 import { loadProgress, progressHash } from "./progress.mjs";
-import { createReport, reportKey } from "./report.mjs";
+import { createReport, failureMessage, reportKey, runSummary } from "./report.mjs";
 
 const batchSize = 20;
 
@@ -18,6 +18,7 @@ export async function run({
   attachments,
   environment,
   log = console.log,
+  logError = console.error,
 }) {
   if (!["staging", "production"].includes(environment))
     throw new Error(`Unsupported bundle environment: ${environment}`);
@@ -30,6 +31,8 @@ export async function run({
     bundle,
     reviewerEmail,
   });
+  // A container stopped before the first checkpoint still leaves the run's progress key.
+  await objects.report(report);
   try {
     const done = await prepare(client, { environment, reviewerEmail, bundle, report, apply });
     const flush = batches({
@@ -58,17 +61,25 @@ export async function run({
     await flush(queue.splice(0));
     report.finishedAt = new Date().toISOString();
     await objects.report(report);
-    log(JSON.stringify(report));
   } catch (error) {
     await client.finish(false).catch(() => {});
     report.error = error.message;
-    await objects.report(report);
+    // Logged before saving the report, which can fail or hang in turn.
+    logError(error);
+    try {
+      await objects.report(report);
+    } catch (reportError) {
+      throw new AggregateError(
+        [error, reportError],
+        `${error.message}. The report ${reportKey(report)} could not be saved either: ${reportError.message}`,
+        { cause: reportError },
+      );
+    }
+    log(JSON.stringify(runSummary(report)));
     throw error;
   }
-  if (report.failures.length > 0)
-    throw new Error(
-      `${report.failures.length} projects require reconciliation; see the retained report ${reportKey(report)}`,
-    );
+  log(JSON.stringify(runSummary(report)));
+  if (report.failures.length > 0) throw new Error(failureMessage(report));
 }
 
 /** Checks the reviewer, restores reference rows and reads the progress of earlier runs. */

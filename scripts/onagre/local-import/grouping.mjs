@@ -27,7 +27,8 @@ export async function writeMembership(client, demande, dossierId, projectId) {
     await client.query("SELECT * FROM dossier_demande WHERE dossier=$1 FOR UPDATE", [dossierId])
   ).rows[0];
   let status = "unchanged",
-    preserved = [];
+    preserved = [],
+    updated = [];
   if (owned) {
     if (
       owned.table_name !== "dossier_demande" ||
@@ -46,6 +47,7 @@ export async function writeMembership(client, demande, dossierId, projectId) {
         values.label,
       ]);
       status = "updated";
+      updated = ["label"];
     }
     await client.query(
       "UPDATE onagre_import.identity SET last_fields=$3 WHERE dossier_key=$1 AND source_key=$2",
@@ -64,5 +66,12 @@ export async function writeMembership(client, demande, dossierId, projectId) {
     );
     status = "created";
   }
-  return { sourceKey, table: "dossier_demande", targetId: String(dossierId), status, preserved };
+  return {
+    sourceKey,
+    table: "dossier_demande",
+    targetId: String(dossierId),
+    status,
+    preserved,
+    updated,
+  };
 }
