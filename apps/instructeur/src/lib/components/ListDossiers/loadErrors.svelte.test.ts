@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", async () => {
@@ -98,6 +98,8 @@ test("other failures do not offer to sign in again", async () => {
   expect(screen.queryByRole("link", { name: "Se reconnecter" })).toBeNull();
 });
 
+const counterStatus = () => within(screen.getByTestId("compteur-dossier")).queryByRole("status");
+
 async function failFirstLoad() {
   status = 503;
   render(TousPage);
@@ -105,9 +107,9 @@ async function failFirstLoad() {
 }
 
 test.each([
-  ["a first load", failFirstLoad],
-  ["a refresh", () => failRefresh(503)],
-])("« Réessayer » after %s keeps the focus until the list arrives", async (_, fail) => {
+  ["a first load", failFirstLoad, "Chargement des dossiers…"],
+  ["a refresh", () => failRefresh(503), "Actualisation des dossiers…"],
+])("« Réessayer » after %s keeps the focus until the list arrives", async (_, fail, pending) => {
   await fail();
   status = 503;
   const retry = screen.getByRole("button", { name: "Réessayer" });
@@ -117,9 +119,11 @@ test.each([
   await fireEvent.click(retry);
   await expect.poll(() => retry.getAttribute("aria-disabled")).toBe("true");
   expect(retry).toHaveFocus();
+  expect(counterStatus()?.textContent).toBe(pending);
   held.resolve();
   await expect.poll(() => retry.getAttribute("aria-disabled")).toBe("false");
   expect(retry).toHaveFocus();
+  expect(counterStatus()).toBeNull();
 
   status = 200;
   await fireEvent.click(retry);

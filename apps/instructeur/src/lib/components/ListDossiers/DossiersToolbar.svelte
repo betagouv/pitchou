@@ -150,11 +150,14 @@
   <p class="fr-m-0 min-h-8" data-testid="compteur-dossier">
     {#if loading}
       <span role="status">Chargement des dossiers…</span>
-    {:else if loadError}
-      <span>Liste des dossiers indisponible</span>
     {:else}
-      <span class="fr-text--lead">{numberFiltered}</span>
-      <span class="fr-text--lg">{serviceLabel(localisation, followedOnly)}</span>
+      {#if loadError}
+        <span>Liste des dossiers indisponible</span>
+      {:else}
+        <span class="fr-text--lead">{numberFiltered}</span>
+        <span class="fr-text--lg">{serviceLabel(localisation, followedOnly)}</span>
+      {/if}
+      <!-- Also shown during a retry, whose failure alert stays until the list arrives. -->
       {#if busy}<span role="status" class="fr-ml-2w fr-text--sm">Actualisation des dossiers…</span
         >{/if}
     {/if}

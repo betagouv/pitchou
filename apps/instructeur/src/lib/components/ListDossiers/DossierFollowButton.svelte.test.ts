@@ -1,8 +1,34 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import "@gouvfr/dsfr/dist/dsfr.css";
+import "../../../app.css";
 import DossierFollowButton from "./DossierFollowButton.svelte";
 
 afterEach(cleanup);
+
+/** The DSFR's disabled text color, as computed in this page */
+function disabledColor() {
+  const probe = document.createElement("span");
+  probe.style.color = "var(--text-disabled-grey)";
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}
+
+test("a pending change greys the star out while it stays focusable", async () => {
+  const done = Promise.withResolvers<void>();
+  render(DossierFollowButton, { followed: false, follow: () => done.promise, leave: vi.fn() });
+  const button = screen.getByRole("button", { name: "Suivre" });
+  const idle = getComputedStyle(button).color;
+  expect(idle).not.toBe(disabledColor());
+  button.focus();
+  await fireEvent.click(button);
+  expect(getComputedStyle(button).color).toBe(disabledColor());
+  expect(button).toHaveFocus();
+  done.resolve();
+  await expect.poll(() => getComputedStyle(button).color).toBe(idle);
+});
 
 test("the button waits for a follow change and ignores clicks meanwhile", async () => {
   const done = Promise.withResolvers<void>();

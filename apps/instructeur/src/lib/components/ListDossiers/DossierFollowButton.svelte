@@ -47,9 +47,13 @@
 
 <style>
   .follow-button {
-    color: var(--blue-france-main-525, #6a6af4);
     width: 2rem;
     height: 2rem;
+  }
+
+  /* A pending change greys the star out, as app.css does for any aria-disabled button. */
+  .follow-button:not([aria-disabled="true"]) {
+    color: var(--blue-france-main-525, #6a6af4);
   }
 
   .follow-button::before {

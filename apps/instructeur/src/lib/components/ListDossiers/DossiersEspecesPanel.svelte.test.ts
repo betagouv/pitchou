@@ -177,9 +177,13 @@ test("« Réessayer » garde le focus tant que le référentiel échoue, puis le
   retry.focus();
   await fireEvent.click(retry);
   expect(retry).toHaveAttribute("aria-disabled", "true");
+  const loading = screen.getByRole("status");
+  expect(loading.textContent).toBe("Chargement des espèces protégées…");
+  expect(loading.querySelector("svg")).not.toBeNull();
   held.reject(new Error("Toujours indisponible"));
   await expect.poll(() => retry.getAttribute("aria-disabled")).toBe("false");
   expect(retry).toHaveFocus();
+  expect(screen.queryByRole("status")).toBeNull();
   await fireEvent.click(retry);
   await expect.poll(() => document.activeElement).toBe(screen.getByRole("searchbox"));
 });

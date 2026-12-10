@@ -116,9 +116,11 @@
       aria-disabled={species.loading}
       onclick={() => species.retry(() => searchInput)}>Réessayer</button
     >
-  {:else if !especeByCD_REF}
-    <p class="fr-mb-0"><Loader />Chargement des espèces protégées…</p>
-  {:else}
+  {/if}
+  <!-- After a failure, the loader shows under « Réessayer » while it runs. -->
+  {#if species.error ? species.loading : !especeByCD_REF}
+    <p class="fr-mb-0" role="status"><Loader />Chargement des espèces protégées…</p>
+  {:else if especeByCD_REF}
     {#if selectedEspeces.length > 0}
       <!-- Pinned, so an espece stays reachable once the search that surfaced it moves on. Folded by
            default: the count in the title is what the reader needs at a glance, and the results
