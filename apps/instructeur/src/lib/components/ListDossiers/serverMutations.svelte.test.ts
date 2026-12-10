@@ -136,3 +136,17 @@ test("due-date editor starts from the current page and refreshes after a success
   expect(store.dossierSummaries.get(dossierId(1))?.next_due_date?.getDate()).toBe(31);
   expect(legacy).not.toHaveBeenCalled();
 });
+
+test("closing the due-date editor without saving keeps the page and returns the focus", async () => {
+  render(MesPage);
+  await screen.findByText("Followed project");
+  await openAction("Modifier la date de la prochaine échéance");
+  await fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+  await expect.poll(() => screen.queryByRole("dialog")).toBeNull();
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(screen.getByRole("button", { name: /Plus d’actions/u }));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(fetcher.mock.calls.filter(([url]) => url.startsWith("/dossiers/page"))).toHaveLength(1);
+  expect(store.capabilities.modifierDossier).not.toHaveBeenCalled();
+});

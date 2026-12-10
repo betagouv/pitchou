@@ -9,9 +9,11 @@
     dossierId: Dossier["id"];
     dossierName: Dossier["name"];
     onClose: () => void;
+    /** Called before `onClose` when the date was saved */
+    onSaved?: () => void;
   };
 
-  let { dossierId, dossierName, onClose }: Props = $props();
+  let { dossierId, dossierName, onClose, onSaved }: Props = $props();
 
   const titleId = $derived(`next-due-date-title-${dossierId}`);
   let dialogElement: HTMLDialogElement | undefined = $state();
@@ -31,6 +33,7 @@
     errorMessage = "";
     try {
       await updateDossierNextDueDate(dossierId, dueDate ?? null);
+      onSaved?.();
       dialogElement?.close();
     } catch (error) {
       console.error("Failed to update the dossier next due date", error);

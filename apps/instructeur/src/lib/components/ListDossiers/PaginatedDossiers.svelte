@@ -54,6 +54,7 @@
   let results: HTMLDivElement | undefined = $state();
   // A save can move the card to another month or page before the server responds.
   let editingDueDate: Pick<DossierSummary, "id" | "name"> | undefined = $state();
+  let dueDateSaved = false;
 
   // The refresh rebuilds the cards, so focus moves back once the new page arrives.
   let focusAfterRefresh: { id: DossierSummary["id"]; before: DossierSummary[] } | undefined;
@@ -72,8 +73,12 @@
   async function closeDueDateEditor() {
     const id = editingDueDate?.id;
     editingDueDate = undefined;
-    if (id !== undefined && onRefresh) focusAfterRefresh = { id, before: dossiers };
-    onRefresh?.();
+    // Closing without saving changed nothing to reload.
+    if (dueDateSaved && id !== undefined && onRefresh) {
+      focusAfterRefresh = { id, before: dossiers };
+      onRefresh();
+    }
+    dueDateSaved = false;
     await tick();
     focusActionsTrigger(id);
   }
@@ -143,6 +148,7 @@
   <EditNextDueDateModal
     dossierId={editingDueDate.id}
     dossierName={editingDueDate.name}
+    onSaved={() => (dueDateSaved = true)}
     onClose={closeDueDateEditor}
   />
 {/if}
