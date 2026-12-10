@@ -22,6 +22,12 @@ function resolve(reference: string): Schema {
   return schema;
 }
 
+function propertyErrors(value: Record<string, unknown>, properties: Schema, path: string) {
+  return Object.entries(properties as Record<string, Schema>)
+    .filter(([property]) => Object.hasOwn(value, property))
+    .flatMap(([property, schema]) => schemaErrors(value[property], schema, `${path}.${property}`));
+}
+
 /**
  * Where a value breaks an OpenAPI schema, for the JSON Schema keywords the contract uses. Throws on
  * any other keyword rather than letting it pass unchecked.
@@ -58,21 +64,15 @@ export function schemaErrors(value: unknown, schema: Schema, path = "$"): string
         break;
       case "required":
         if (typeOf(value) === "object")
-          for (const property of rule as string[])
-            if (!Object.hasOwn(value as object, property))
-              errors.push(`${path}: missing ${property}`);
+          errors.push(
+            ...(rule as string[])
+              .filter((property) => !Object.hasOwn(value as object, property))
+              .map((property) => `${path}: missing ${property}`),
+          );
         break;
       case "properties":
         if (typeOf(value) === "object")
-          for (const [property, propertySchema] of Object.entries(rule as Record<string, Schema>))
-            if (Object.hasOwn(value as object, property))
-              errors.push(
-                ...schemaErrors(
-                  (value as Record<string, unknown>)[property],
-                  propertySchema,
-                  `${path}.${property}`,
-                ),
-              );
+          errors.push(...propertyErrors(value as Record<string, unknown>, rule as Schema, path));
         break;
       case "items":
         if (Array.isArray(value))
