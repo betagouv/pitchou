@@ -103,6 +103,11 @@ async function importDemandes(client, samples, reviewer, options, projectName) {
     }
     for (const sourceId of attachments.ids.keys())
       targets.set(`onagre-national:piecesjointes:${sourceId}:attachment`, true);
+    // A linked piece keeps its file entries (`…:file:<sha256>`) when replayed without a manifest.
+    const linkedFile = (sourceKey) => {
+      const [, table, sourceId, kind] = sourceKey.split(":");
+      return table === "piecesjointes" && kind === "file" && attachments.ids.has(sourceId);
+    };
     if (reviewer) await grantLocalReview(client, key, Number(dossier.targetId), reviewer.id);
     const stale = (
       await client.query(
@@ -110,7 +115,7 @@ async function importDemandes(client, samples, reviewer, options, projectName) {
         [key],
       )
     ).rows
-      .filter((row) => !targets.has(row.source_key))
+      .filter((row) => !targets.has(row.source_key) && !linkedFile(row.source_key))
       .map((row) => row.source_key);
     report.push({
       sourceKey: key,

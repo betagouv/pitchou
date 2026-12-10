@@ -86,6 +86,11 @@ try {
   const again = await run(manifest);
   assert(again.result.outcomes.every((o) => o.status === "unchanged"));
   assert.equal(await attachmentCount(dossierId), 1);
+  // A replay without the manifest keeps the link and lists nothing as removed.
+  const withoutManifest = await run(new Map());
+  assert(withoutManifest.result.outcomes.every((o) => o.status === "unchanged"));
+  assert.deepEqual(withoutManifest.result.retainedRemovedRecords, []);
+  assert.equal(await attachmentCount(dossierId), 1);
 
   // An attachment deleted in Pitchou stays deleted, with or without the manifest.
   await client.query("DELETE FROM other_attachment WHERE dossier=$1", [dossierId]);
