@@ -29,6 +29,8 @@ class DossiersControls {
   modalOpen = $state(false);
   statusMessage = $state("");
   private filterParamsAtOpening = "";
+  /** Search params this drawer session navigated to, so their late landing keeps it open */
+  private drawerTargets = new Set<string>();
   private searchVersion = 0;
   private statusTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingSearch = $state<DossiersQuery>();
@@ -74,6 +76,7 @@ class DossiersControls {
   openFilters = () => {
     this.draft = copyDossiersQuery(this.query);
     this.filterParamsAtOpening = buildDossiersSearchParams({ ...this.query, page: 1 }).toString();
+    this.drawerTargets.clear();
     this.modalOpen = true;
   };
 
@@ -84,9 +87,15 @@ class DossiersControls {
     return { ...copyDossiersQuery(this.draft), page: unchanged ? this.draft.page : 1 };
   }
 
+  private navigateToDraft(target = this.filterTarget()) {
+    this.drawerTargets.add(buildDossiersSearchParams(target).toString());
+    return this.navigate(target);
+  }
+
   closeFilters = () => {
+    if (!this.modalOpen) return;
     this.modalOpen = false;
-    void this.navigate(this.filterTarget());
+    void this.navigateToDraft();
   };
 
   applyFilters = () => {
@@ -101,7 +110,12 @@ class DossiersControls {
     $effect(() => {
       const params = buildDossiersSearchParams(this.query).toString();
       untrack(() => {
-        if (this.modalOpen && params !== buildDossiersSearchParams(this.draft).toString())
+        // Any other navigation, such as a history traversal, replaces the draft being edited.
+        if (
+          this.modalOpen &&
+          !this.drawerTargets.has(params) &&
+          params !== buildDossiersSearchParams(this.filterTarget()).toString()
+        )
           this.modalOpen = false;
       });
     });
@@ -111,7 +125,7 @@ class DossiersControls {
     $effect(() => {
       if (!this.modalOpen) return;
       const target = this.filterTarget();
-      const timer = setTimeout(() => untrack(() => this.navigate(target)), 300);
+      const timer = setTimeout(() => untrack(() => this.navigateToDraft(target)), 300);
       return () => clearTimeout(timer);
     });
   }
