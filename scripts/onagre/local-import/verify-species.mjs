@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
-import { connect, initialize } from "./connection.mjs";
 import { importSamples } from "./run.mjs";
 import { projectForSample } from "./fixtures.mjs";
 import { getReviewer } from "./routing.mjs";
 import { validateSpeciesReferences } from "./species.mjs";
 import { uploadLocalFiles } from "./files.mjs";
-const c = await connect(process.env);
+import { openVerification } from "./disposable.mjs";
+const {
+  client: c,
+  email,
+  disposable,
+} = await openVerification(process.argv.slice(2), "species-verifier@example.test");
 try {
-  await c.begin();
-  await initialize(c);
-  if (!process.argv[2]) throw new Error("Pass the local reviewer's email as the first argument");
-  const reviewer = await getReviewer(c, process.argv[2]);
+  const reviewer = await getReviewer(c, email);
+  // Migrations seed the impact references but not the protected species list.
+  if (disposable)
+    await c.query(
+      `INSERT INTO espece_protegee_reference (cd_ref, classification, noms_scientifiques, noms_vernaculaires, cd_type_statuts)
+       VALUES ('999999001', 'faune non-oiseau', ARRAY['Species syntheticus'], ARRAY['Espèce synthétique'], ARRAY['PN'])`,
+    );
   const sourceId = String(Date.now()),
     key = `onagre-national:demandes:${sourceId}`;
   const species = (
@@ -140,7 +147,6 @@ try {
     "Passed species checks: stable IDs, no species file, update without duplicates, rejection of removed/unowned/edited impacts, reference checks, detachment of a previously generated workbook unless edited, local storage guard. All database writes rolled back; no storage writes.",
   );
 } finally {
-  await c.finish(false);
   await c.end();
 }
 

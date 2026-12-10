@@ -49,6 +49,10 @@ export async function connectDatabase(connection, expected) {
     await db.destroy();
     throw new Error("Unexpected database identity.");
   }
+  return databaseClient(db);
+}
+/** One import transaction at a time over a Knex instance; `close` releases the database. */
+export function databaseClient(db, close = () => db.destroy()) {
   let trx;
   return {
     get trx() {
@@ -73,8 +77,11 @@ export async function connectDatabase(connection, expected) {
       await current.executionPromise;
     },
     async end() {
-      await this.finish(false);
-      await db.destroy();
+      try {
+        await this.finish(false);
+      } finally {
+        await close();
+      }
     },
   };
 }

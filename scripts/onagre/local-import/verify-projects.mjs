@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import { connect, initialize } from "./connection.mjs";
 import { importSamples } from "./run.mjs";
 import { projectForSample } from "./fixtures.mjs";
 import { getReviewer } from "./routing.mjs";
+import { openVerification } from "./disposable.mjs";
 
-const c = await connect(process.env);
+const { client: c, email } = await openVerification(
+  process.argv.slice(2),
+  "projects-verifier@example.test",
+);
 try {
-  await c.begin();
-  await initialize(c);
-  if (!process.argv[2]) throw new Error("Pass the local reviewer's email as the first argument");
-  const reviewer = await getReviewer(c, process.argv[2]);
+  const reviewer = await getReviewer(c, email);
   const sourceId = String(Date.now());
   const project = projectForSample({
     formatVersion: 1,
@@ -221,6 +221,5 @@ try {
     "Passed project checks: independent demandes, stable group and demande IDs, shared rule routing, silent notifications, no new-arrival markers, manual follows and unfollows, corrections, local labels and titles, explicit exclusions, rollback on conflicts, retained missing demandes and refused grant restoration. All writes rolled back.",
   );
 } finally {
-  await c.finish(false);
   await c.end();
 }

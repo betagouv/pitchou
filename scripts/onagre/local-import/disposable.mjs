@@ -1,27 +1,10 @@
 import { disposableAccessDatabase } from "../../../apps/instructeur/tests/helpers/disposableAccessDatabase.ts";
+import { connect, databaseClient, initialize } from "./connection.mjs";
 
 // Verification only. The public importer still accepts only the declared local development target.
 export async function disposableClient() {
   const fixture = await disposableAccessDatabase();
-  let trx;
-  return {
-    get trx() {
-      return trx;
-    },
-    async begin() {
-      trx = await fixture.db.transaction();
-    },
-    async query(sql, values) {
-      return (await trx.client.acquireConnection()).query(sql, values);
-    },
-    async end() {
-      try {
-        if (trx && !trx.isCompleted()) await trx.rollback();
-      } finally {
-        await fixture.close();
-      }
-    },
-  };
+  return databaseClient(fixture.db, fixture.close);
 }
 
 export async function seedReviewer(client, email) {
@@ -32,4 +15,25 @@ export async function seedReviewer(client, email) {
       permission,
     })),
   );
+}
+
+/**
+ * Opens the rolled-back transaction of a verification script: with `--disposable`, on a random
+ * database of the test server seeded with a synthetic reviewer; otherwise on the local development
+ * database, for the reviewer whose email is the first argument.
+ */
+export async function openVerification(argv, disposableEmail) {
+  const disposable = argv[0] === "--disposable";
+  const email = disposable ? disposableEmail : argv[0];
+  if (!email) throw new Error("Pass the local reviewer's email or --disposable");
+  const client = disposable ? await disposableClient() : await connect(process.env);
+  try {
+    await client.begin();
+    await initialize(client);
+    if (disposable) await seedReviewer(client, email);
+  } catch (error) {
+    await client.end();
+    throw error;
+  }
+  return { client, email, disposable };
 }

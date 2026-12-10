@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
-import { connect, initialize } from "./connection.mjs";
 import { importSamples } from "./run.mjs";
 import { projectForSample } from "./fixtures.mjs";
 import { getReviewer } from "./routing.mjs";
-const client = await connect(process.env);
+import { openVerification } from "./disposable.mjs";
+const { client, email } = await openVerification(process.argv.slice(2), "verifier@example.test");
 try {
-  await client.begin();
-  await initialize(client);
-  if (!process.argv[2]) throw new Error("Pass the local reviewer's email as the first argument");
-  const reviewer = await getReviewer(client, process.argv[2]);
+  const reviewer = await getReviewer(client, email);
   assert(reviewer);
   const sourceId = String(Date.now()),
     key = `onagre-national:demandes:${sourceId}`;
@@ -52,6 +49,8 @@ try {
       ],
     },
     issues: [],
+    // The depot date rule reads the source projet row.
+    source: { rows: { projet: [{ projetid: sourceId, datereceptionprojet: null }] } },
   };
   const run = async (value = sample) =>
     (await importSamples(client, [projectForSample(value)], reviewer.email))[0];
@@ -177,11 +176,11 @@ try {
     "DELETE FROM onagre_import.identity WHERE table_name='dossier' AND target_id=$1",
     [String(first.dossierId)],
   );
-  await assert.rejects(() => run(duplicate), /unowned dossier/u);
+  // The duplicate preflight refuses it before prepareDossier's own unowned-dossier guard.
+  await assert.rejects(() => run(duplicate), /require reconciliation/u);
   console.log(
     "Passed PostgreSQL checks: stable dossier and child IDs, replay, field and phase updates, local edits, parent/child conflicts, transaction rollback, retained removals, unowned rows, duplicate refusal. All test data rolled back.",
   );
 } finally {
-  await client.finish(false);
   await client.end();
 }

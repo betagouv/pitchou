@@ -1,18 +1,14 @@
 import assert from "node:assert/strict";
-import { connect, initialize } from "./connection.mjs";
 import { importSamples } from "./run.mjs";
 import { projectForSample } from "./fixtures.mjs";
-import { disposableClient, seedReviewer } from "./disposable.mjs";
+import { openVerification } from "./disposable.mjs";
 import { verifyPersonnesMoralesSansSiret } from "./actors/verify-personnes-morales-sans-siret.mjs";
 import { verifySourceActors } from "./actors/verify-source.mjs";
-const disposable = process.argv[2] === "--disposable";
-const email = disposable ? "actors-verifier@example.test" : process.argv[2];
-const client = disposable ? await disposableClient() : await connect(process.env);
+const { client, email } = await openVerification(
+  process.argv.slice(2),
+  "actors-verifier@example.test",
+);
 try {
-  if (!email) throw new Error("Pass the local reviewer's email or --disposable");
-  await client.begin();
-  await initialize(client);
-  if (disposable) await seedReviewer(client, email);
   const sourceId = String(Date.now()),
     key = `onagre-national:demandes:${sourceId}`;
   const siret = sourceId.padStart(14, "0");
