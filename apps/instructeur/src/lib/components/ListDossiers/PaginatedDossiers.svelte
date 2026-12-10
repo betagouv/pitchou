@@ -64,11 +64,16 @@
   }
 
   // A follow change resolves once the list shows it, which may have removed the focused card.
+  // Safari and Firefox on macOS do not focus a clicked button, so only a control that held
+  // the focus and left the page moves it.
   const keepingFocus =
     (change: (id: Dossier["id"]) => Promise<void>) => async (id: Dossier["id"]) => {
+      const trigger = document.activeElement;
       await change(id);
       await tick();
-      if (document.activeElement === document.body) focusResults();
+      const triggerLeft =
+        trigger instanceof HTMLElement && trigger !== document.body && !trigger.isConnected;
+      if (triggerLeft && document.activeElement === document.body) focusResults();
     };
 
   function focusActionsTrigger(id: DossierSummary["id"] | undefined) {

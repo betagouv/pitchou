@@ -125,6 +125,17 @@ test("unfollowing a dossier that leaves the list moves the focus to the results"
   await expect.poll(() => document.activeElement).toBe(results);
 });
 
+test("a follow change clicked without focusing the star leaves the focus alone", async () => {
+  // Safari and Firefox on macOS do not focus a button clicked with the mouse.
+  render(MesPage);
+  await screen.findByText("Followed project");
+  (document.activeElement as HTMLElement | null)?.blur();
+  await fireEvent.click(screen.getByRole("button", { name: "Ne plus suivre" }));
+  await screen.findByText(/Vous ne suivez aucun dossier/u);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe(document.body);
+});
+
 test("assignment save invalidates the server page and filter choices without full notifications", async () => {
   render(MesPage);
   await screen.findByText("Followed project");
