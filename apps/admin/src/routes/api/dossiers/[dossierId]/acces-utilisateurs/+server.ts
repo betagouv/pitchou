@@ -1,8 +1,9 @@
 import { json, error } from "@sveltejs/kit";
-import { listDossierUserAccess, saveDossierUserAccess } from "@pitchou/server/administration.ts";
+import { saveDossierUserAccess } from "@pitchou/server/administration.ts";
 import { parseAccessLevel } from "@pitchou/common/groupRouting.ts";
 import { readJsonObject } from "#lib/server/requestValidation.ts";
 import { saveAdministration } from "#lib/server/administration.ts";
+import { readAdminDossierUserAccess } from "#lib/server/dossierAccess.ts";
 import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
 import { parseDossierId } from "#lib/server/dossierValidation.ts";
 import type { RequestHandler } from "./$types";
@@ -10,9 +11,7 @@ import type { RequestHandler } from "./$types";
 export const GET: RequestHandler = async ({ params, locals }) =>
   json(
     await saveAdministration(() =>
-      listDossierUserAccess(parseDossierId(params.dossierId), {
-        includeCandidates: locals.user!.permissions.includes("groups:manage"),
-      }),
+      readAdminDossierUserAccess(parseDossierId(params.dossierId), locals),
     ),
   );
 
