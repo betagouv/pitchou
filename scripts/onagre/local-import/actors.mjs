@@ -1,4 +1,4 @@
-import { writePorteur } from "./actors/porteur.mjs";
+import { businessPorteur, writePorteur } from "./actors/porteur.mjs";
 import { writeContacts } from "./actors/contacts.mjs";
 import { removeLegacyContacts } from "./actors/legacy.mjs";
 import { sourceActors } from "./actors/source.mjs";
@@ -13,6 +13,15 @@ export function actorProposal(sample) {
   if (!derived)
     return { porteur: sample.proposal.porteur, contacts: sample.proposal.contacts ?? [] };
   return { porteur: derived.porteur, contacts: derived.people, legacyContacts: true };
+}
+
+/**
+ * The porteur a replay compares with `last_fields.proposal` of the demande's `…:porteur` identity;
+ * undefined when the demande does not manage its porteur.
+ */
+export function porteurProposal(sample) {
+  const { porteur } = actorProposal(sample);
+  return porteur === undefined ? undefined : businessPorteur(porteur);
 }
 
 /** The decision replaces only the former applicant contact; any other prepared contact is refused. */
