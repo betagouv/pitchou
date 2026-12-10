@@ -92,10 +92,8 @@ test("Onagre personne morale sans SIRET edits and SIRET upgrades preserve contac
     personne_morale: "12345678900001",
     personne_morale_sans_siret: null,
   });
-  expect(await db("personne_morale_sans_siret").first("name", "siren")).toEqual({
-    name: declared.name,
-    siren: "123456789",
-  });
+  // The replaced personne morale is deleted; the audit below keeps what it held.
+  expect(await db("personne_morale_sans_siret")).toEqual([]);
   const audit = await db("administration_event").orderBy("id");
   expect(audit).toHaveLength(2);
   expect(audit[0]).toMatchObject({

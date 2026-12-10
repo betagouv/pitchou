@@ -78,7 +78,7 @@ test("identical names and SIRENs never merge personnes morales sans SIRET", asyn
   ).toEqual({ name: withSiren.name, siren: withSiren.siren });
 });
 
-test("personne morale sans SIRET transitions retain identity rows and delete only orphan porteur links", async () => {
+test("changing the porteur deletes the personne morale sans SIRET it no longer uses", async () => {
   const { db } = fixture;
   const a = await createDossier(db);
   const b = await createDossier(db);
@@ -90,7 +90,7 @@ test("personne morale sans SIRET transitions retain identity rows and delete onl
   await save([[a.id, morale(SIRET)]]);
   expect(await link(a.id)).toEqual(await link(b.id));
   expect(await db("porteur_de_projet").where({ id: old.id })).toEqual([]);
-  expect(await count(db, "personne_morale_sans_siret")).toBe(1);
+  expect(await count(db, "personne_morale_sans_siret")).toBe(0);
   await save([[a.id, declared]]);
   await save([[a.id, physique("Martin")]]);
   expect((await link(a.id)).personne_physique).not.toBeNull();
@@ -98,8 +98,27 @@ test("personne morale sans SIRET transitions retain identity rows and delete onl
   const last = await link(a.id);
   await save([[a.id, undefined]]);
   expect(await db("porteur_de_projet").where({ id: last.id })).toEqual([]);
-  expect(await count(db, "personne_morale_sans_siret")).toBe(3);
+  expect(await count(db, "personne_morale_sans_siret")).toBe(0);
   expect((await link(b.id)).personne_morale).toBe(SIRET);
+});
+
+test("deleting a dossier deletes its personne morale sans SIRET but keeps a shared one", async () => {
+  const { db } = fixture;
+  const a = await createDossier(db);
+  const b = await createDossier(db);
+  const c = await createDossier(db);
+  await save([
+    [a.id, declared],
+    [b.id, withSiren],
+  ]);
+  await db("dossier")
+    .where({ id: c.id })
+    .update({ porteur_de_projet: (await link(b.id)).id });
+  await db("dossier").whereIn("id", [a.id, b.id]).delete();
+  expect(await db("personne_morale_sans_siret").pluck("siren")).toEqual(["123456789"]);
+  await db("dossier").where({ id: c.id }).delete();
+  expect(await count(db, "personne_morale_sans_siret")).toBe(0);
+  expect(await count(db, "porteur_de_projet")).toBe(0);
 });
 
 test("updating a manually shared personne morale sans SIRET copies it to preserve the other dossier", async () => {

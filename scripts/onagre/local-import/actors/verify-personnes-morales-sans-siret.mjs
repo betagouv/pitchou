@@ -200,9 +200,6 @@ async function verifyUpgrade({
     (await link(other.dossierId)).personne_morale_sans_siret,
     porteur.personne_morale_sans_siret,
   );
-  const beforeUpgrade = (
-    await client.query("SELECT * FROM personne_morale_sans_siret WHERE id=$1", [sansSiret.targetId])
-  ).rows[0];
   sample.proposal.porteur = structuredClone(template.proposal.porteur);
   const upgraded = await run(sample);
   assert.equal((await link(first.dossierId)).personne_morale, template.proposal.porteur.siret);
@@ -212,13 +209,14 @@ async function verifyUpgrade({
     person.targetId,
   );
   assert(upgraded.retainedRemovedRecords.includes(sansSiret.sourceKey));
-  assert.deepEqual(
+  // No porteur uses the replaced personne morale any more: the database deletes it.
+  assert.equal(
     (
-      await client.query("SELECT * FROM personne_morale_sans_siret WHERE id=$1", [
+      await client.query("SELECT 1 FROM personne_morale_sans_siret WHERE id=$1", [
         sansSiret.targetId,
       ])
-    ).rows[0],
-    beforeUpgrade,
+    ).rowCount,
+    0,
   );
   assert((await run(sample)).outcomes.every((row) => row.status === "unchanged"));
 }

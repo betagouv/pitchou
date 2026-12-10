@@ -2,6 +2,8 @@ import type { Knex } from "knex";
 
 // Many Onagre porteurs are organisations whose SIRET cannot be verified.
 // They become a third kind of porteur, kept per dossier; integer ids follow personne_physique and personne_morale.
+// Once no porteur uses it any more (porteur changed, dossier deleted), the personne morale is deleted:
+// it holds personal data that nothing displays.
 
 export async function up(knex: Knex) {
   await knex.schema.createTable("personne_morale_sans_siret", (table) => {
@@ -38,6 +40,21 @@ export async function up(knex: Knex) {
       "porteur_de_projet_check",
     );
   });
+  await knex.raw(`
+    CREATE FUNCTION delete_orphan_personne_morale_sans_siret() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      DELETE FROM personne_morale_sans_siret
+      WHERE id = OLD.personne_morale_sans_siret
+        AND NOT EXISTS (
+          SELECT 1 FROM porteur_de_projet
+          WHERE personne_morale_sans_siret = OLD.personne_morale_sans_siret
+        );
+      RETURN NULL;
+    END $$;
+    CREATE TRIGGER delete_orphan_personne_morale_sans_siret_trigger
+      AFTER UPDATE OF personne_morale_sans_siret OR DELETE ON porteur_de_projet
+      FOR EACH ROW EXECUTE FUNCTION delete_orphan_personne_morale_sans_siret();
+  `);
 }
 
 export async function down(knex: Knex) {
@@ -46,6 +63,10 @@ export async function down(knex: Knex) {
     .whereNotNull("personne_morale_sans_siret")
     .first();
   if (existing) throw new Error("Cannot roll back while porteurs have no SIRET");
+  await knex.raw(`
+    DROP TRIGGER delete_orphan_personne_morale_sans_siret_trigger ON porteur_de_projet;
+    DROP FUNCTION delete_orphan_personne_morale_sans_siret();
+  `);
   await knex.schema.alterTable("porteur_de_projet", (table) => {
     table.dropChecks("porteur_de_projet_check");
     table.dropColumn("personne_morale_sans_siret");
