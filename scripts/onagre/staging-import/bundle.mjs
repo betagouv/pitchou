@@ -16,8 +16,21 @@ async function* lines(path) {
   }
 }
 
+/**
+ * Gives each personne morale porteur the company metadata of the first occurrence of its SIRET
+ * in `companies`, shared across the projects (and the parts) of a bundle.
+ */
+export function harmoniseCompanies(project, companies) {
+  for (const demande of project.demandes) {
+    const actor = demande.proposal.porteur;
+    if (actor?.type !== "personne_morale") continue;
+    if (companies.has(actor.siret)) actor.values = structuredClone(companies.get(actor.siret));
+    else companies.set(actor.siret, actor.values);
+  }
+}
+
 async function* projects(path) {
-  const canonical = new Map();
+  const companies = new Map();
   let header = true;
   for await (const entry of lines(path)) {
     if (header) {
@@ -29,13 +42,8 @@ async function* projects(path) {
       !/^[a-f0-9]{64}$/u.test(entry.sourceSha256)
     )
       throw new Error("Prepared project checksum mismatch");
-    for (const demande of entry.project.demandes) {
-      const actor = demande.proposal.porteur;
-      if (actor?.type === "personne_morale") {
-        if (canonical.has(actor.siret)) actor.values = canonical.get(actor.siret);
-        else canonical.set(actor.siret, actor.values);
-      }
-    }
+    // Bundles written since harmonise across parts already; this keeps older ones consistent.
+    harmoniseCompanies(entry.project, companies);
     validateProjects([entry.project]);
     yield entry;
   }

@@ -30,7 +30,8 @@ existing bundle. Scalingo refuses `run --file` uploads over 100 MB, so pass a nu
 each `bundle-part-N-of-M.json.gz` holds a contiguous range of projects, stays under 95 MB (the
 command fails otherwise; use more parts) and prints its own SHA256. Import the parts one after
 the other, in order (part 1, then part 2, …), each with its own SHA256; each resumes on its
-own. The order matters: the first imported occurrence of a SIRET keeps its company metadata.
+own. The bundle gives every occurrence of a SIRET the company metadata of its first occurrence
+in project order, in every part, so the import order does not change company metadata.
 
 ```sh
 node --import tsx scripts/onagre/staging-bundle.mjs backups/onagre/migration/full/projects backups/onagre/staging-bundle-YYYYMMDD/bundle.json.gz reviewed-cutoff-name 2
@@ -62,8 +63,8 @@ failures are collected without stopping the run. A lost database connection
 (SQLSTATE class `08`, `57P01`, `ECONNRESET`…) stops the run with a clear message
 instead: rerun the same command to resume. Existing data is never deleted.
 Missing species reference rows are inserted without replacing staging choices.
-Same-SIRET metadata is normalised to the first prepared occurrence, as in the full
-local importer.
+Same-SIRET metadata is normalised to the first prepared occurrence across all
+parts, as in the full local importer.
 
 Progress is recorded transactionally in `onagre_import.import_progress`, one row
 per committed project. Its `progress_sha256` column holds the run's

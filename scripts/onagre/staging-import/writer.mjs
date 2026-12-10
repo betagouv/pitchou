@@ -3,7 +3,7 @@ import path from "node:path";
 import { createGzip } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
-import { hash } from "./bundle.mjs";
+import { harmoniseCompanies, hash } from "./bundle.mjs";
 import { validateProjects } from "../local-import/projects.mjs";
 
 // The reader splits lines on these separators too; some prepared projects contain them.
@@ -48,7 +48,7 @@ export function splitFiles(files, parts) {
   return bounds.slice(0, -1).map((start, index) => files.slice(start, bounds[index + 1]));
 }
 
-async function writePart({ files, output, reviewedThrough, part }) {
+async function writePart({ files, output, reviewedThrough, part, companies }) {
   async function* rows() {
     yield bundleLine({
       formatVersion: 1,
@@ -63,6 +63,7 @@ async function writePart({ files, output, reviewedThrough, part }) {
       let project;
       try {
         project = JSON.parse(bytes);
+        harmoniseCompanies(project, companies);
         validateProjects([project]);
       } catch (error) {
         throw new Error(`${path.basename(file)}: ${error.message}`, { cause: error });
@@ -111,6 +112,8 @@ export async function writeBundle({
   // Every part this run started, so a failure removes them all and leaves no partial bundle.
   const started = [],
     results = [];
+  // The first occurrence of a SIRET, in project order, gives its metadata to every part.
+  const companies = new Map();
   try {
     for (const [index, chunk] of chunks.entries()) {
       started.push(outputs[index]);
@@ -119,6 +122,7 @@ export async function writeBundle({
         output: outputs[index],
         reviewedThrough,
         part: chunks.length > 1 ? `${index + 1}/${chunks.length}` : undefined,
+        companies,
       });
       if (result.bytes > maxBytes)
         throw new Error(

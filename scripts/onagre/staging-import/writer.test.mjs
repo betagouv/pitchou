@@ -92,6 +92,46 @@ test("the written bundle reads back through the staging reader", async () => {
   }
 });
 
+test("the first occurrence of a SIRET gives its company metadata to every part", async () => {
+  const dir = await fs.mkdtemp(join(tmpdir(), "pitchou-staging-siret-"));
+  const projects = join(dir, "projects");
+  await fs.mkdir(projects);
+  const withCompany = (id, legalName) => {
+    const value = project(id, `Project ${id}`);
+    value.demandes[0].proposal.porteur = {
+      type: "personne_morale",
+      siret: "12345678900011",
+      values: { legal_name: legalName, address: null, postal_code: null, insee_code: null },
+      verification: {
+        status: "verified",
+        reason: "Synthetic fixture",
+        sources: ["https://example.test/registry"],
+      },
+    };
+    return value;
+  };
+  await fs.writeFile(join(projects, "1.json"), JSON.stringify(withCompany("1", "First name")));
+  await fs.writeFile(join(projects, "2.json"), JSON.stringify(withCompany("2", "Second name")));
+  await fs.writeFile(join(projects, "3.json"), JSON.stringify(withCompany("3", "Third name")));
+  try {
+    const parts = await writeBundle({
+      projectsDirectory: projects,
+      output: join(dir, "bundle.json.gz"),
+      reviewedThrough: "cutoff",
+      parts: 2,
+    });
+    const names = [];
+    for (const part of parts) {
+      const bundle = await readBundle(part.path, part.sha256);
+      for await (const entry of bundle.projects())
+        names.push(entry.project.demandes[0].proposal.porteur.values.legal_name);
+    }
+    assert.deepEqual(names, ["First name", "First name", "First name"]);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("parts split projects in order and keep each part under the upload limit", async () => {
   assert.deepEqual(splitFiles([1, 2, 3, 4, 5], 2), [
     [1, 2, 3],
