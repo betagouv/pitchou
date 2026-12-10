@@ -1,10 +1,11 @@
-import { expect, test } from "vitest";
+import { assert, expect, test } from "vitest";
 
 import { db } from "../setup/db.ts";
 import { attachDossierToGroupe, createDossier } from "../factories/dossier.ts";
 import { createInstructeurWithDossier } from "../factories/index.ts";
 import { SIRET, morale, physique } from "../factories/porteurDeProjet.ts";
 
+import { DossierFullToDossierSummary } from "@pitchou/common/dossiersUtils.ts";
 import { getDossierFull, getDossiersSummariesForUser } from "@pitchou/server/database/dossier.ts";
 import { listDossiersForAdmin } from "@pitchou/server/database/dossier_admin_list.ts";
 import { savePorteursDeProjet } from "@pitchou/server/database/porteur_de_projet.ts";
@@ -30,12 +31,12 @@ test("the dossiers read by the instructeurs carry their porteur de projet object
 
   const summaries = await getDossiersSummariesForUser(userId, db);
   const porteurOf = (id: DossierId) => summaries.find((summary) => summary.id === id)!;
-  expect(porteurOf(physiqueId).porteur_de_projet).toMatchObject({
+  expect(porteurOf(physiqueId).porteur_de_projet).toStrictEqual({
     type: "personne_physique",
     last_name: "Martin",
     first_names: "Camille",
   });
-  expect(porteurOf(moraleId).porteur_de_projet).toMatchObject({
+  expect(porteurOf(moraleId).porteur_de_projet).toStrictEqual({
     type: "entreprise",
     siret: SIRET,
     legal_name: "EDF",
@@ -55,10 +56,17 @@ test("the dossiers read by the instructeurs carry their porteur de projet object
     phone: "0612345678",
     role: null,
   });
-  expect((await getDossierFull(moraleId, userId, db))?.porteur_de_projet).toMatchObject({
+  const fullMorale = await getDossierFull(moraleId, userId, db);
+  expect(fullMorale?.porteur_de_projet).toMatchObject({
     type: "entreprise",
     address: "2 rue B",
   });
+  assert(full && fullMorale);
+  for (const dossier of [full, fullMorale]) {
+    expect(DossierFullToDossierSummary(dossier).porteur_de_projet).toStrictEqual(
+      porteurOf(dossier.id).porteur_de_projet,
+    );
+  }
 });
 
 test("the admin search finds a dossier by its porteur de projet", async () => {

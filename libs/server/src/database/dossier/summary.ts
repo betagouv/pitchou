@@ -11,6 +11,7 @@ import { joinPorteurDeProjet, porteurDeProjetColumns, withPorteurDeProjet } from
 import { getDossierActeurs } from "./acteurs.ts";
 import { joinDossierActivite } from "./fullColumns.ts";
 import { summaryActeurs, summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
+import { summaryPorteurDeProjet } from "@pitchou/common/porteurDeProjet.ts";
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 import type EvenementPhaseDossier from "@pitchou/types/database/public/EvenementPhaseDossier.ts";
 import type { DossierSummary, FrontEndDecisionAdministrative } from "@pitchou/types/API_Pitchou.ts";
@@ -117,10 +118,14 @@ function loadDossierSummaries(
         "dossier_access.dossier",
         "dossier.id",
       )
-      .then((dossiers: DossierSummary[]) =>
+      .then((dossiers: Omit<DossierSummary, "porteur_de_projet">[]) =>
         dossiers.map((dossier) => {
           dossier.especesImpacteesRenseignees = dossier.especesImpacteesCD_REF.length > 0;
-          return withResolvedActivite(withPorteurDeProjet(dossier));
+          const { porteur_de_projet, ...summary } = withPorteurDeProjet(dossier);
+          return withResolvedActivite({
+            ...summary,
+            porteur_de_projet: summaryPorteurDeProjet(porteur_de_projet),
+          });
         }),
       )
   );

@@ -12,6 +12,10 @@ export type PorteurDeProjetEntreprise = { type: "entreprise" } & Entreprise;
 /** Porteur de projet of a dossier, as read: told apart by its `type`. */
 export type PorteurDeProjet = PorteurDeProjetPersonnePhysique | PorteurDeProjetEntreprise;
 
+export type PorteurDeProjetSummary =
+  | Pick<PorteurDeProjetPersonnePhysique, "type" | "first_names" | "last_name">
+  | Pick<PorteurDeProjetEntreprise, "type" | "siret" | "legal_name">;
+
 /**
  * Porteur de projet of a dossier, as written. An entreprise is only its SIRET: the
  * entreprise itself is stored beforehand. Undefined when the dossier has no porteur.

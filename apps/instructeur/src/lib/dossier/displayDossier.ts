@@ -34,7 +34,12 @@ export function formatLocalisation({
   regions,
   location_scope: locationScope,
   primary_department: primaryDepartment,
-}: Partial<DossierFull>): string {
+}: Partial<
+  Pick<
+    DossierSummary,
+    "communes" | "departments" | "regions" | "location_scope" | "primary_department"
+  >
+>): string {
   communes = communes?.length ? communes : undefined;
   departments = departments?.length ? departments : undefined;
   regions = regions?.length ? regions : undefined;

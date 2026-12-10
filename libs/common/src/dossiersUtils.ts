@@ -1,5 +1,6 @@
 import type { DossierFull, DossierPhase, DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import { summaryActeurs } from "./dossierActeur.ts";
+import { summaryPorteurDeProjet } from "./porteurDeProjet.ts";
 
 export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSummary {
   const {
@@ -86,7 +87,7 @@ export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSu
     regions,
 
     // People involved
-    porteur_de_projet,
+    porteur_de_projet: summaryPorteurDeProjet(porteur_de_projet),
     acteurs: summaryActeurs(acteurs),
 
     // Phase and next action
