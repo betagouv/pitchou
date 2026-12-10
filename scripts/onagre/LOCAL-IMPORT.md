@@ -176,6 +176,17 @@ WHERE i.table_name = 'decision_administrative'
 
 A JSON comparison can report a value the importer considers equal, such as a number stored as text. The authoritative list is a dry run of the last applied bundle (or project files): it changes nothing, and its report lists every field edited in Pitchou as preserved and every deleted record as `deleted`.
 
+### Linking Onagre files later
+
+The original Onagre files can be linked after the import, once delivered. Four things keep that possible:
+
+- the registry `onagre_import.identity`, kept after the import, maps each demande to its dossier: the row with `table_name = 'dossier'` and `source_key = dossier_key = 'onagre-national:demandes:<id>'` has the `dossier.id` as `target_id`;
+- the archived project files and bundles keep each demande's `source.rows.piecesjointes`, with the Onagre piece ID `piecesjointesid` and its file name `nompj`;
+- the reports list, per demande, the pieces imported without their file in `enrichment.unavailableAttachments` (`sourceId`, `name`);
+- replaying the same project files or bundle with `ONAGRE_ATTACHMENT_MANIFEST` creates, for each piece of the manifest, one `file` and one `other_attachment` (« Pièce jointe Onagre ») on its dossier. Their identities (`onagre-national:piecesjointes:<id>:attachment` and `…:file:<sha256>`) prevent duplicates on later replays; an attachment deleted in Pitchou stays deleted, and a piece whose name the dossier already has is reported in `enrichment.conflicts` instead of being linked.
+
+A new manifest changes the progress key of a bundle, so the replay goes through every project again. Current limit: the manifest and the files it lists must be inside the ignored workspace of a Git checkout, which the importer checks with Git. The Scalingo one-off container is not such a checkout, and `scalingo run --file` uploads at most 100 MiB per file, so files cannot yet be linked on staging or production. Loading the files from a bucket is a task for after the production import.
+
 ### Resolving a conflict
 
 A replay stops with `Conflict for <sourceKey>: <fields>` when both the source and Pitchou changed a field since the last import, and with `Species impacts were edited locally` or `Unowned species impacts exist` for species. `onagre_import.identity.last_fields` holds the values the import last wrote. Decide with the owner which value wins, then change only that entry, in a reviewed transaction on the target database. This is the only manual change the registry accepts.

@@ -166,6 +166,23 @@ SQL listing the fields changed in Pitchou since the import, and
 [the conflict procedure](LOCAL-IMPORT.md#resolving-a-conflict) the reviewed SQL that decides
 which value wins.
 
+## Linking Onagre files later
+
+The original Onagre files are not available yet, and the import never presents a piece without
+its file as available. What keeps a later link possible is kept on purpose:
+
+- `onagre_import.identity` maps each `onagre-national:demandes:<id>` key to its `dossier.id`;
+- the archived bundles hold each piece's `piecesjointesid` and `nompj` in the demande's
+  `source.rows.piecesjointes`;
+- the reports list the pieces without a file in `enrichment[].unavailableAttachments`;
+- replaying a bundle with a manifest (`ONAGRE_ATTACHMENT_MANIFEST`) creates one `file` and one
+  `other_attachment` per piece, without duplicates on later replays.
+
+The manifest and its files must currently be inside the ignored workspace of a Git checkout. The
+Scalingo container is not one, and `scalingo run --file` accepts at most 100 MiB per file, so
+linking files in production waits for a post-production task that loads them from a bucket.
+[LOCAL-IMPORT.md](LOCAL-IMPORT.md#linking-onagre-files-later) details the mechanism.
+
 ## Archiving
 
 Keep, in the team's private storage: every applied bundle part with its SHA256, the reports of
