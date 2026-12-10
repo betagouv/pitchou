@@ -55,7 +55,7 @@
           value="personne_morale"
           bind:group={model.demandeurType}
         />
-        <label class="fr-label" for="demandeur-legal">Personne morale avec SIRET</label>
+        <label class="fr-label" for="demandeur-legal">une personne morale avec SIRET</label>
       </div>
     </div>
     <div class="fr-fieldset__element">
@@ -66,7 +66,7 @@
           value="personne_morale_sans_siret"
           bind:group={model.demandeurType}
         />
-        <label class="fr-label" for="demandeur-sans-siret">Personne morale sans SIRET</label>
+        <label class="fr-label" for="demandeur-sans-siret">une personne morale sans SIRET</label>
       </div>
     </div>
     {#if typeMissing}

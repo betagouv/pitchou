@@ -19,8 +19,7 @@
 </script>
 
 <p class="fr-hint-text">
-  Pour rattacher un établissement, sélectionnez « Personne morale avec SIRET » et renseignez son
-  SIRET.
+  Pour rattacher un établissement, choisissez la personne morale avec SIRET et renseignez son SIRET.
 </p>
 
 {#snippet textField(

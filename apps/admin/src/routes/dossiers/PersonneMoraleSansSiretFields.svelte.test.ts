@@ -33,7 +33,7 @@ const detail = {
 test("editing a personne morale sans SIRET shows only its name, address and SIREN", async () => {
   const onSave = vi.fn();
   render(PersonneMoraleSansSiretIntakeFixture, { detail, onSave });
-  expect(screen.getByRole("radio", { name: "Personne morale sans SIRET" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "une personne morale sans SIRET" })).toBeChecked();
   expect(screen.getByLabelText(/^Nom/u)).toHaveValue("Syndicat de l'Étang");
   expect(screen.getByLabelText("Adresse")).toHaveValue("1 rue du Lac");
   expect(screen.queryByText(/Provenance|vérification|Source/u)).toBeNull();
@@ -65,7 +65,7 @@ test("editing a personne morale sans SIRET shows only its name, address and SIRE
 test("replacing it with a real SIRET leaves no personne morale sans SIRET or fabricated person in the payload", async () => {
   const onSave = vi.fn();
   render(PersonneMoraleSansSiretIntakeFixture, { detail, onSave });
-  await fireEvent.click(screen.getByRole("radio", { name: "Personne morale avec SIRET" }));
+  await fireEvent.click(screen.getByRole("radio", { name: "une personne morale avec SIRET" }));
   expect(screen.queryByLabelText(/^SIREN/u)).toBeNull();
   const siret = screen.getByLabelText(/Numéro de SIRET/u);
   expect(siret).toHaveValue("");
@@ -77,7 +77,7 @@ test("replacing it with a real SIRET leaves no personne morale sans SIRET or fab
     demandeur_personne_physique: null,
   });
   expect(onSave.mock.lastCall?.[0]).not.toHaveProperty("demandeur_personne_morale_sans_siret");
-  await fireEvent.click(screen.getByRole("radio", { name: "Personne morale sans SIRET" }));
+  await fireEvent.click(screen.getByRole("radio", { name: "une personne morale sans SIRET" }));
   expect(screen.getByLabelText(/^SIREN/u)).toHaveValue("");
   expect(screen.getByLabelText("Adresse")).toHaveValue(personneMorale.address);
 });

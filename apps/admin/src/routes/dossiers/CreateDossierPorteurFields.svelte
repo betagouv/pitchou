@@ -42,7 +42,7 @@
   aria-describedby={errors.type ? errorId("type") : undefined}
 >
   <legend class="fr-fieldset__legend font-normal">Le porteur de projet est... *</legend>
-  {#each [["personne_physique", "une personne physique"], ["entreprise", "Personne morale avec SIRET"], ["personne_morale_sans_siret", "Personne morale sans SIRET"]] as [value, label] (value)}
+  {#each [["personne_physique", "une personne physique"], ["entreprise", "une personne morale avec SIRET"], ["personne_morale_sans_siret", "une personne morale sans SIRET"]] as [value, label] (value)}
     <div class="fr-fieldset__element">
       <div class="fr-radio-group">
         <input
