@@ -21,7 +21,7 @@ function encodingWeights(acceptEncoding: string | null): Map<string, number> {
   return weights;
 }
 
-/** Keep the complete searchable dossier payload private and compress only negotiated responses. */
+/** Keep list payloads private and uncached, and compress them only when the client accepts it. */
 export async function dossierListResponse(
   data: unknown,
   acceptEncoding: string | null,

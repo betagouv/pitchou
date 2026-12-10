@@ -25,7 +25,7 @@ export function comparePhaseEventsNewestFirst(
 }
 
 /** Recording time orders undated events; it is never their historical transition date. */
-export function phaseEventOrderTime(event: {
+function phaseEventOrderTime(event: {
   timestamp: Date | string | null;
   recorded_at?: Date | string;
 }): number {
