@@ -3,7 +3,7 @@ import { applicant } from "./presentation.ts";
 import { dossierIsFollowed } from "./filtering.ts";
 import { dossierId, makeDossier } from "./testHelpers.ts";
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
-import type { DossierActeur } from "@pitchou/types/dossierActeur.ts";
+import type { DossierSummaryActeur } from "@pitchou/types/dossierActeur.ts";
 
 const morale = (legal_name: string | null) =>
   makeDossier({
@@ -16,17 +16,13 @@ const physique = (last_name: string | null, first_names: string | null) =>
 
 const name = (dossier: DossierSummary) => applicant(dossier).name;
 const acteur = (
-  involvements: DossierActeur["involvements"],
+  involvements: DossierSummaryActeur["involvements"],
   last_name: string | null,
   first_names: string | null,
-): DossierActeur => ({
+): DossierSummaryActeur => ({
   involvements,
   first_names,
   last_name,
-  email: null,
-  address: null,
-  phone: null,
-  role: null,
 });
 
 test("applicant names show the porteur de projet without its SIRET", () => {

@@ -23,6 +23,11 @@ export const involvementLabels: Record<Involvement, string> = {
 /** A person involved in a dossier, as read: one entry per person, with all their involvements. */
 export type DossierActeur = { involvements: Involvement[] } & Omit<PersonnePhysique, "id">;
 
+export type DossierSummaryActeur = Pick<
+  DossierActeur,
+  "involvements" | "first_names" | "last_name"
+>;
+
 /**
  * A person involved in a dossier, as written. `porteur: true` points to the personne_physique
  * of the porteur de projet instead of creating another one.

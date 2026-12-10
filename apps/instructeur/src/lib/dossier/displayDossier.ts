@@ -2,7 +2,7 @@ import { differenceInCalendarDays, formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 
 import type { DossierSummary, DossierFull } from "@pitchou/types/API_Pitchou.ts";
-import type { DossierActeur } from "@pitchou/types/dossierActeur.ts";
+import type { DossierSummaryActeur } from "@pitchou/types/dossierActeur.ts";
 import { summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
 
 export { phases, prochaineActionAttenduePar } from "@pitchou/common/phases.ts";
@@ -70,7 +70,7 @@ export function porteurDeProjetSearchTerms(porteur: DossierSummary["porteur_de_p
 }
 
 /** What the searches match the acteurs on: the names of their summary involvements. */
-export function acteursSearchTerms(acteurs: DossierActeur[] | undefined): string[] {
+export function acteursSearchTerms(acteurs: DossierSummaryActeur[] | undefined): string[] {
   return (acteurs ?? [])
     .filter(({ involvements }) =>
       involvements.some((involvement) => summaryInvolvements.includes(involvement)),
