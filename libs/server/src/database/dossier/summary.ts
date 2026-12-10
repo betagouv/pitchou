@@ -12,7 +12,6 @@ import { getDossierActeurs } from "./acteurs.ts";
 import { joinDossierActivite } from "./fullColumns.ts";
 import { summaryActeurs, summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
 import { summaryPorteurDeProjet } from "@pitchou/common/porteurDeProjet.ts";
-import { withProjetMembership } from "./projet.ts";
 import { onagreDemandeCreatorName } from "@pitchou/common/onagre/demandeCreator.ts";
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 import type EvenementPhaseDossier from "@pitchou/types/database/public/EvenementPhaseDossier.ts";
@@ -111,11 +110,7 @@ function loadDossierSummaries(
   const accessible = dossierAccessQuery(userId, transaction);
   if (dossierIds) accessible.whereIn("dossier.id", dossierIds);
   return (
-    joinDossierActivite(
-      withProjetMembership(joinPorteurDeProjet(transaction("dossier")), transaction, {
-        batch: true,
-      }),
-    )
+    joinDossierActivite(joinPorteurDeProjet(transaction("dossier")))
       .withMaterialized("accessible_dossiers", accessible)
       .select(columns)
       // A SQL DATE must not acquire the server process's timezone through the pg date parser.

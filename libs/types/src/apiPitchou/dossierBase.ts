@@ -4,7 +4,6 @@ import type { DossierDemarcheNumerique88444 } from "../demarche-numerique/Demarc
 import type { DossierAccess, FrontEndDecisionAdministrative } from "./dossierDetails.ts";
 import type { PorteurDeProjet, PorteurDeProjetSummary } from "../porteurDeProjet.ts";
 import type { DossierActeur, DossierSummaryActeur } from "../dossierActeur.ts";
-import type { ProjetMembership } from "../dossierDemandes.ts";
 
 export type DossierPersonnesImpliquees = {
   porteur_de_projet: PorteurDeProjet | null;
@@ -36,7 +35,6 @@ type DossierLocalisation = {
 };
 
 export type DossierCommonData = DossierLocalisation & { source: DossierSource } & {
-  projet?: (ProjetMembership & { count: number }) | null;
   main_activite: DossierDemarcheNumerique88444["Activité principale"] | null;
   /** Code of the Pitchou activity the raw label resolves to (« autre » when unmapped). */
   activite_code: string | null;
