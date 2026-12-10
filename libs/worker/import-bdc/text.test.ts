@@ -28,3 +28,9 @@ test.each(["&#1114112;", "&#x110000;", "&#55296;", "&#xDFFF;", `&#${"9".repeat(4
 test("does not turn encoded markup into stripped tags", () => {
   expect(cleanHtmlText("&lt;p&gt;text&lt;/p&gt;")).toBe("<p>text</p>");
 });
+
+test("decodes each citation entity once", () => {
+  expect(cleanHtmlText('<cite title="A > B">&amp;quot; &amp;lt; &#38;apos;</cite>')).toBe(
+    "&quot; &lt; &apos;",
+  );
+});

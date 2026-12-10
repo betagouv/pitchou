@@ -4,12 +4,10 @@
  * fichier de l'arrêté…) without shipping real binaries.
  */
 export function generatePlaceholderPdf(titre: string): Buffer {
-  const texte = `Piece jointe de seed : ${titre}`
-    .replaceAll(/[^\u0020-\u007E]/gu, " ")
-    .replaceAll("\\", "\\\\")
-    .replaceAll(/[()]/gu, "\\$&");
+  const title = `Piece jointe de seed : ${titre}`.replaceAll(/[^\u0020-\u007E]/gu, " ");
+  const encodedTitle = Buffer.from(title, "ascii").toString("hex");
 
-  const flux = `BT /F1 16 Tf 60 780 Td (${texte}) Tj ET`;
+  const flux = `BT /F1 16 Tf 60 780 Td <${encodedTitle}> Tj ET`;
   const objets = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
