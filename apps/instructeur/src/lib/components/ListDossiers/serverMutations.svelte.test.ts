@@ -24,8 +24,15 @@ const email = "test@example.fr";
 let followed: boolean;
 let dueDate: Date | null;
 let fetcher: ReturnType<typeof vi.fn>;
+/** Page requests wait for it when set */
+let pageGate: Promise<void> | undefined;
+const wait = (ms: number) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 let legacy = vi.fn<() => Promise<never>>();
 beforeEach(() => {
+  pageGate = undefined;
   followed = true;
   dueDate = new Date("2026-12-12T00:00:00Z");
   store.identité = { email, groupesInstructeurs: [], estAdmin: false };
@@ -47,8 +54,9 @@ beforeEach(() => {
       dueDate = update.next_due_date;
     }),
   };
-  fetcher = vi.fn(async (url: string) =>
-    Response.json(
+  fetcher = vi.fn(async (url: string) => {
+    if (url.startsWith("/dossiers/page")) await pageGate;
+    return Response.json(
       url.startsWith("/dossiers/options")
         ? { activites: [], assignedDepartments: ["75"], instructeurs: followed ? [email] : [] }
         : makeServerPage({
@@ -70,8 +78,8 @@ beforeEach(() => {
                 ]
               : [],
           }),
-    ),
-  );
+    );
+  });
   vi.stubGlobal("fetch", fetcher);
 });
 afterEach(() => {
@@ -146,7 +154,26 @@ test("closing the due-date editor without saving keeps the page and returns the 
   await expect
     .poll(() => document.activeElement)
     .toBe(screen.getByRole("button", { name: /Plus d’actions/u }));
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await wait(100);
   expect(fetcher.mock.calls.filter(([url]) => url.startsWith("/dossiers/page"))).toHaveLength(1);
   expect(store.capabilities.modifierDossier).not.toHaveBeenCalled();
+});
+
+test("a failed unfollow is reported on its card, and an unfollow waits for the reloaded list", async () => {
+  render(MesPage);
+  await screen.findByText("Followed project");
+  vi.mocked(store.capabilities.updateFollowRelation!).mockRejectedValueOnce(new Error("Refusé"));
+  const star = screen.getByRole("button", { name: "Ne plus suivre" });
+  await fireEvent.click(star);
+  await screen.findByText("Le suivi du dossier n’a pas pu être arrêté. Veuillez réessayer.");
+  expect(screen.getByText("Followed project")).toBeTruthy();
+
+  const reload = Promise.withResolvers<void>();
+  pageGate = reload.promise;
+  await fireEvent.click(star);
+  await expect.poll(() => store.capabilities.updateFollowRelation).toHaveBeenCalledTimes(2);
+  await wait(50);
+  expect(star).toHaveAttribute("aria-disabled", "true");
+  reload.resolve();
+  await screen.findByText(/Vous ne suivez aucun dossier/u);
 });

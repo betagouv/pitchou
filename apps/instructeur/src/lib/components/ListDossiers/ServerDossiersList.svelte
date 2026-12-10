@@ -20,8 +20,6 @@
   }: Omit<ListDossiersProps, "server" | "notificationByDossier" | "followRelations"> & {
     scope: DossiersListScope;
   } = $props();
-  let revision = $state(0);
-  let refreshOptions = false;
   const query = $derived.by(() => {
     const next = readDossiersQuery(new URLSearchParams(page.url.searchParams.toString()));
     if (scope === "followed") next.localisation = "assigned";
@@ -39,27 +37,25 @@
   );
 
   $effect(() => {
-    const currentScope = scope;
-    const currentQuery = serialized;
-    void revision;
-    const needsOptions = refreshOptions;
-    refreshOptions = false;
-    untrack(
-      () =>
-        void list.load(currentScope, currentQuery, needsOptions).then((result) => {
-          if (!result) return;
-          publish(result);
-          if (result.page !== query.page) {
-            const params = buildDossiersSearchParams({ ...query, page: result.page });
-            void goto(params.size > 0 ? `?${params}` : page.url.pathname, {
-              replace: true,
-              reset: false,
-            });
-          }
-        }),
-    );
+    void scope;
+    void serialized;
+    untrack(() => void reload());
     return list.cancel;
   });
+
+  /** Resolves once the list shows the current query's page, or its failure */
+  async function reload(refreshOptions = false) {
+    const result = await list.load(scope, serialized, refreshOptions);
+    if (!result) return;
+    publish(result);
+    if (result.page !== query.page) {
+      const params = buildDossiersSearchParams({ ...query, page: result.page });
+      void goto(params.size > 0 ? `?${params}` : page.url.pathname, {
+        replace: true,
+        reset: false,
+      });
+    }
+  }
 
   /** The shared editors need only the shown page's summaries and follow relations. */
   function publish(result: DossiersListPage) {
@@ -77,10 +73,7 @@
     if (scope === "followed") sendEvenement({ type: "afficherLesDossiersSuivis" });
   });
 
-  function refresh() {
-    refreshOptions = true;
-    revision++;
-  }
+  const refresh = () => reload(true);
 
   async function updateFollow(action: "suivre" | "laisser", id: DossierSummary["id"]) {
     const update = store.capabilities.updateFollowRelation;
@@ -88,7 +81,7 @@
       throw new Error("Impossible de modifier le suivi du dossier");
     const email = store.identité.email;
     await queueDossierFollowUpdate(id, () => update(action, email, id));
-    refresh();
+    await refresh();
   }
 </script>
 

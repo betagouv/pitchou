@@ -7,6 +7,7 @@
   import DossierActionsMenu from "#lib/components/DossierFollowerAssignment/DossierActionsMenu.svelte";
   import DossierNotificationBadges from "#lib/components/DossierNotificationBadges.svelte";
   import { store } from "#lib/state/store.svelte.ts";
+  import DossierFollowButton from "./DossierFollowButton.svelte";
   import DossierPorteurSummary from "./DossierPorteurSummary.svelte";
   import PhaseProgress from "./PhaseProgress.svelte";
   import { PROJECT_GRID, TILE_GRID } from "./rowLayout.ts";
@@ -50,23 +51,11 @@
   data-testid="card-dossier"
 >
   <div class={PROJECT_GRID}>
-    {#if dossierFollowedByCurrentInstructeur}
-      <button
-        type="button"
-        class="follow-button fr-btn fr-icon-star-fill fr-btn--tertiary-no-outline fr-btn--sm relative z-10"
-        onclick={() => currentInstructeurLeavesDossier(dossier.id)}
-      >
-        Ne plus suivre
-      </button>
-    {:else}
-      <button
-        type="button"
-        class="follow-button fr-btn fr-icon-star-line fr-btn--tertiary-no-outline fr-btn--sm relative z-10"
-        onclick={() => currentInstructeurFollowsDossier(dossier.id)}
-      >
-        Suivre
-      </button>
-    {/if}
+    <DossierFollowButton
+      followed={dossierFollowedByCurrentInstructeur}
+      follow={() => currentInstructeurFollowsDossier(dossier.id)}
+      leave={() => currentInstructeurLeavesDossier(dossier.id)}
+    />
 
     <span class="shrink-0 lg:self-center">
       <ActiviteIcon mainActivite={dossier.main_activite} size="size-8" />
@@ -160,18 +149,6 @@
 
   .dossier-card.unread:hover {
     border-color: var(--text-default-grey, #3a3a3a);
-  }
-
-  .follow-button {
-    color: var(--blue-france-main-525, #6a6af4);
-    width: 2rem;
-    height: 2rem;
-  }
-
-  .follow-button::before {
-    --icon-size: 1.5rem;
-    width: 1.5rem;
-    height: 1.5rem;
   }
 
   .dossier-text,
