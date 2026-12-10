@@ -6,6 +6,7 @@ vi.mock("@pitchou/server/database/dossier/list.ts", () => ({
   getDossiersListPage: mocks.page,
   getDossiersListOptions: mocks.options,
 }));
+import { InvalidListParamsError } from "@pitchou/server/database/dossier/list/params.ts";
 import { GET as page } from "./+server.ts";
 import { GET as options } from "../options/+server.ts";
 
@@ -40,6 +41,20 @@ test("options cover the authenticated scope independently of the visible page", 
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(mocks.options).toHaveBeenCalledWith(7, "followed");
+});
+
+test("answers 400 to list parameters that cannot be read", async () => {
+  mocks.page.mockRejectedValue(new InvalidListParamsError("Date invalide."));
+  await expect(load(page, "from=0000-01-01")).rejects.toMatchObject({
+    status: 400,
+    body: { message: "Date invalide." },
+  });
+});
+
+test("keeps other page failures as server errors", async () => {
+  const failure = new Error("database unavailable");
+  mocks.page.mockRejectedValue(failure);
+  await expect(load(page)).rejects.toBe(failure);
 });
 
 test.each([page, options])("rejects invalid scope or unauthenticated requests", async (handler) => {

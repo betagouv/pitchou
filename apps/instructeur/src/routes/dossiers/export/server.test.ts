@@ -6,6 +6,7 @@ vi.mock("@pitchou/server/database/dossier/list.ts", () => ({ getDossiersListIds:
 vi.mock("@pitchou/server/database/dossier/export.ts", () => ({
   getDossiersForExport: mocks.dossiers,
 }));
+import { InvalidListParamsError } from "@pitchou/server/database/dossier/list/params.ts";
 import { POST } from "./+server.ts";
 
 function download(body: unknown, scope = "service", user = true) {
@@ -63,6 +64,12 @@ test.each([
 ])("rejects malformed or ambiguous export selections: %j", async (body) => {
   await expect(download(body)).rejects.toMatchObject({ status: 400 });
   expect(mocks.ids).not.toHaveBeenCalled();
+  expect(mocks.dossiers).not.toHaveBeenCalled();
+});
+
+test("answers 400 to an export query that cannot be read", async () => {
+  mocks.ids.mockRejectedValue(new InvalidListParamsError("Date invalide."));
+  await expect(download({ query: "from=2025-02-30" })).rejects.toMatchObject({ status: 400 });
   expect(mocks.dossiers).not.toHaveBeenCalled();
 });
 

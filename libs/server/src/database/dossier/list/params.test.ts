@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readParams } from "./params.ts";
+import { InvalidListParamsError, readParams } from "./params.ts";
 
 describe("server list URL parameters", () => {
   it("keeps defaults and only applies ascending order with an explicit sort", () => {
@@ -53,6 +53,48 @@ describe("server list URL parameters", () => {
       });
     },
   );
+
+  it.each(["phase", "activite", "espece", "action", "instructeur", "departement"])(
+    "accepts up to 200 distinct %s values and rejects more",
+    (name) => {
+      const values = (count: number) =>
+        new URLSearchParams(Array.from({ length: count }, (_, i) => [name, `value${i}`]));
+      expect(() => readParams(values(200))).not.toThrow();
+      // Repeated values count once.
+      const repeated = values(200);
+      repeated.append(name, "value0");
+      expect(() => readParams(repeated)).not.toThrow();
+      expect(() => readParams(values(201))).toThrow(InvalidListParamsError);
+    },
+  );
+
+  it.each([
+    ["2025-03-30", "2025-03-30"],
+    ["2024-02-29", "2024-02-29"],
+    ["0001-01-01", "0001-01-01"],
+    ["20255-01-01", "20255-01-01"],
+    ["275760-09-13", "275760-09-13"],
+  ])("reads the calendar day %s", (value, expected) => {
+    const params = readParams(new URLSearchParams({ from: value, to: value }));
+    expect(params).toMatchObject({ dateStart: expected, dateEnd: expected });
+  });
+
+  it.each([
+    "invalid",
+    "2025",
+    "2025-1-01",
+    "2025-02-30",
+    "2025-13-01",
+    "0000-01-01",
+    "02025-01-01",
+    "275760-09-14",
+    "+275760-09-13",
+    "-000001-01-01",
+    "2025-01-01T00:00",
+  ])("rejects the impossible date %s in either bound", (value) => {
+    expect(() => readParams(new URLSearchParams({ from: value }))).toThrow(InvalidListParamsError);
+    expect(() => readParams(new URLSearchParams({ to: value }))).toThrow(InvalidListParamsError);
+  });
 
   it("rejects unsupported pagination and timezone values", () => {
     expect(

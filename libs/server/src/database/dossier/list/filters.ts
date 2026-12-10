@@ -99,18 +99,17 @@ function filterByDate(query: Knex.QueryBuilder, params: ListParams) {
     // Browser date-only next_due_date strings represent UTC midnight in the old filter.
     const timestamp =
       params.dateField === "nextDue" ? `(${date}::timestamp at time zone 'UTC')` : date;
-    const start = new Date(`${params.dateStart}T00:00:00Z`);
-    const end = new Date(`${params.dateEnd}T23:59:59.999Z`);
-    if (params.dateStart && !Number.isNaN(start.getTime()))
+    // readParams only lets valid calendar days through.
+    if (params.dateStart)
       query.whereRaw(`${timestamp} >= (?::timestamp at time zone ?)`, [
         ...dateBindings,
-        start.toISOString().slice(0, -1),
+        `${params.dateStart}T00:00:00`,
         params.timeZone,
       ]);
-    if (params.dateEnd && !Number.isNaN(end.getTime()))
+    if (params.dateEnd)
       query.whereRaw(`${timestamp} <= (?::timestamp at time zone ?)`, [
         ...dateBindings,
-        end.toISOString().slice(0, -1),
+        `${params.dateEnd}T23:59:59.999`,
         params.timeZone,
       ]);
   }

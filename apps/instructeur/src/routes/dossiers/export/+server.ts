@@ -5,6 +5,7 @@ import { getDossiersForExport } from "@pitchou/server/database/dossier/export.ts
 import { dossiersExportTable } from "@pitchou/common/dossiersExport.ts";
 import { tableToCsv, tableToOds } from "@pitchou/common/spreadsheet.ts";
 import { readJsonObject, rejectUnknownProperties } from "#lib/server/requestValidation.ts";
+import { readListQuery } from "#lib/server/dossierListRequest.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import { getDossiersListIds } from "@pitchou/server/database/dossier/list.ts";
 
@@ -25,10 +26,8 @@ export const POST: RequestHandler = async ({ url, request, locals }) => {
     const params = new URLSearchParams(bodyParameters.query);
     // The export scope remains authoritative, even if a supplied query disagrees.
     params.set("localisation", scope === "france" ? "france" : "assigned");
-    selectedIds = await getDossiersListIds(
-      userId,
-      params,
-      scope === "followed" ? "followed" : "all",
+    selectedIds = await readListQuery(
+      getDossiersListIds(userId, params, scope === "followed" ? "followed" : "all"),
     );
   } else {
     const ids = bodyParameters.dossierIds;
