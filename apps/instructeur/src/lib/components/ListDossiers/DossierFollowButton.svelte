@@ -39,7 +39,10 @@
   {followed ? "Ne plus suivre" : "Suivre"}
 </button>
 {#if errorMessage}
-  <p class="col-span-full fr-error-text fr-mt-0 fr-text--sm" role="alert">{errorMessage}</p>
+  <!-- Placed on its own row of the card's project grid, so the icon and the title keep theirs. -->
+  <p class="col-span-full row-start-2 fr-error-text fr-mt-0 fr-text--sm" role="alert">
+    {errorMessage}
+  </p>
 {/if}
 
 <style>

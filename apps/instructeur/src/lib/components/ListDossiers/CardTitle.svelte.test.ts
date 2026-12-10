@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import "@gouvfr/dsfr/dist/dsfr.min.css";
 import "@gouvfr/dsfr/dist/utility/utility.min.css";
 import "../../../app.css";
@@ -47,4 +47,22 @@ test("a name that fits on one line is shown whole, followed by its number", () =
   expect(lines).toBe(1);
   expect(link.textContent).toBe("Babiaud 004");
   expect(screen.getByRole("link", { name: "Babiaud 004" })).toBe(link);
+});
+
+test("a failed follow is reported below the title, which keeps its place and width", async () => {
+  render(CardDossier, {
+    dossier: makeDossier({ name: "Babiaud" }),
+    notificationViewed: true,
+    dossierFollowedByCurrentInstructeur: false,
+    currentInstructeurFollowsDossier: vi.fn().mockRejectedValue(new Error("Refusé")),
+    currentInstructeurLeavesDossier: vi.fn(),
+  });
+  const title = screen.getByRole("heading", { level: 4 });
+  const before = title.getBoundingClientRect();
+  await fireEvent.click(screen.getByRole("button", { name: "Suivre" }));
+  const alert = await screen.findByRole("alert");
+  const after = title.getBoundingClientRect();
+  expect(after.width).toBeCloseTo(before.width, 0);
+  expect(after.left).toBeCloseTo(before.left, 0);
+  expect(alert.getBoundingClientRect().top).toBeGreaterThanOrEqual(after.bottom);
 });
