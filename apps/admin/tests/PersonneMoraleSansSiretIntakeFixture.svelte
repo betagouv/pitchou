@@ -3,11 +3,11 @@
     AdminDossierDetail,
     AdminDossierRelationsPayload,
   } from "#lib/actions/adminDossiers.ts";
-  import DossierCreationDemandeurSection from "./nouveau/DossierCreationDemandeurSection.svelte";
+  import DossierCreationDemandeurSection from "../src/routes/dossiers/nouveau/DossierCreationDemandeurSection.svelte";
   import {
     buildCreationPayload,
     createDossierCreationModelFromDetail,
-  } from "./nouveau/dossierCreationModel.ts";
+  } from "../src/routes/dossiers/nouveau/dossierCreationModel.ts";
   let {
     detail,
     onSave,

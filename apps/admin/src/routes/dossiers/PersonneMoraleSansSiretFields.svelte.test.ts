@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import type { AdminDossierDetail } from "#lib/actions/adminDossiers.ts";
-import PersonneMoraleSansSiretIntakeFixture from "./PersonneMoraleSansSiretIntakeFixture.svelte";
+import PersonneMoraleSansSiretIntakeFixture from "../../../tests/PersonneMoraleSansSiretIntakeFixture.svelte";
 
 afterEach(cleanup);
 
