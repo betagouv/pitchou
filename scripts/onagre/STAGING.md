@@ -97,14 +97,17 @@ the number of failures and the report key. Names and messages stay in the report
 List the reports of the app's bucket, or print one, from a one-off container:
 
 ```sh
-scalingo --region osc-secnum-fr1 --app pitchou-staging run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs staging list" > reports.tsv
-scalingo --region osc-secnum-fr1 --app pitchou-staging run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs staging get onagre-import/SHA256/apply-STARTED_AT.json" > report.json
+mkdir -p backups/onagre/staging-reports
+scalingo --region osc-secnum-fr1 --app pitchou-staging run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs staging list" > backups/onagre/staging-reports/reports.tsv
+scalingo --region osc-secnum-fr1 --app pitchou-staging run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs staging get onagre-import/SHA256/apply-STARTED_AT.json" > backups/onagre/staging-reports/apply-STARTED_AT.json
+jq -e . backups/onagre/staging-reports/apply-STARTED_AT.json > /dev/null
 ```
 
 `list` prints one line per report, `<last modified> <size> <key>`, in key order,
 and accepts a bundle SHA256 to list only its
-reports; `get` accepts only a report key. Keep the downloaded reports in ignored
-storage. The report holds:
+reports; `get` accepts only a report key. Run them from the root of the
+repository: `backups/` is ignored by git. `jq` fails if the CLI mixed anything
+into the JSON. The report holds:
 
 - `mode`, `environment`, `bundleSha256`, `progressSha256`, `reviewedThrough`,
   `part`, `startedAt`, `finishedAt`, and `error` when the run stopped;

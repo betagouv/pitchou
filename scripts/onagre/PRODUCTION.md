@@ -146,9 +146,30 @@ scalingo --region osc-secnum-fr1 --app pitchou --addon ADDON_ID backups-create
 scalingo --region osc-secnum-fr1 --app pitchou --addon ADDON_ID backups
 ```
 
-If the add-on has point-in-time recovery, the UTC time noted just before the first apply can
-replace the backup; the backup remains the simplest point to return to. Then apply the parts in
-order:
+Once the backup is listed as done, note the UTC time (`date -u +%Y-%m-%dT%H:%M:%SZ`) and, in
+the [SQL console](#sql-console), the state that [a restore](#rolling-back) must bring back.
+Production may already hold dossiers with the source `onagre`, so a restore is checked against
+these values, not against 0:
+
+```sql
+SELECT (SELECT count(*) FROM dossier WHERE source = 'onagre') AS onagre_dossiers,
+       to_regnamespace('onagre_import') AS registry;
+```
+
+Before the first apply, `registry` is empty: each dry run rolls back the registry it creates.
+Before a later apply, such as [a correction](#corrections-after-the-import), note also:
+
+```sql
+SELECT
+  (SELECT count(*) FROM onagre_import.identity i LEFT JOIN dossier d ON d.id::text = i.target_id
+   WHERE i.table_name = 'dossier' AND d.id IS NULL) AS registered_without_dossier,
+  (SELECT count(*) FROM dossier d WHERE d.source = 'onagre' AND NOT EXISTS (
+     SELECT 1 FROM onagre_import.identity i
+     WHERE i.table_name = 'dossier' AND i.target_id = d.id::text)) AS onagre_outside_registry;
+```
+
+If the add-on has point-in-time recovery, the time noted can replace the backup; the backup
+remains the simplest point to return to. Then apply the parts in order:
 
 ```sh
 scalingo --region osc-secnum-fr1 --app pitchou run --file bundle-part-1-of-2.json.gz "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/production-import.mjs --confirm-database=DATABASE_NAME --apply /tmp/uploads/bundle-part-1-of-2.json.gz SHA256"
@@ -176,11 +197,16 @@ ORDER BY max(completed_at) DESC;
 
 ## While a batch runs
 
-A batch holds the advisory lock `2105102026`, which instructors' saves and the Démarche
-Numérique sync also take, and, when it creates dossiers, `LOCK TABLE public.dossier IN SHARE ROW EXCLUSIVE MODE`,
-which makes every other write to a dossier wait. Both are released when the batch commits or
-rolls back, dry runs included, and no lock is held between batches. An instructor's save can
-therefore wait for the end of a batch.
+A batch holds the advisory lock `2105102026`, and, when it creates dossiers,
+`LOCK TABLE public.dossier IN SHARE ROW EXCLUSIVE MODE`, which makes every other write to a
+dossier wait. Instructors' saves, sign-ins and follow changes, every write of the admin app and
+the Démarche Numérique sync take the same advisory lock. Both locks are released when the batch
+commits or rolls back, dry runs included, and no lock is held between batches. Any of these
+actions can therefore wait for the end of a batch.
+
+The « Lancer la synchronisation » button of the admin page « Tech » starts a Démarche Numérique
+sync that the pause of the scheduled tasks does not stop: ask the admins not to use it during
+the window.
 
 The importer waits at most 3 seconds for a lock (`lock_timeout`) and lets a statement run at
 most 20 seconds (`statement_timeout`). A project stopped by either fails with `55P03` or `57014`
@@ -196,11 +222,14 @@ error and at the end; [STAGING.md](STAGING.md#reports) lists its fields. List th
 download one, with the app's own credentials:
 
 ```sh
-scalingo --region osc-secnum-fr1 --app pitchou run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs production list" > reports.tsv
-scalingo --region osc-secnum-fr1 --app pitchou run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs production get onagre-import/SHA256/apply-STARTED_AT.json" > report.json
+mkdir -p backups/onagre/production-reports
+scalingo --region osc-secnum-fr1 --app pitchou run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs production list" > backups/onagre/production-reports/reports.tsv
+scalingo --region osc-secnum-fr1 --app pitchou run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs production get onagre-import/SHA256/apply-STARTED_AT.json" > backups/onagre/production-reports/apply-STARTED_AT.json
+jq -e . backups/onagre/production-reports/apply-STARTED_AT.json > /dev/null
 ```
 
-Keep them in ignored storage: they name projects and people. Read in each report:
+Run them from the root of the repository: `backups/` is ignored by git, and the reports name
+projects and people. `jq` fails if the CLI mixed anything into the JSON. Read in each report:
 
 - the duplicate candidates: `failures[].reconciliation[].candidates`, which give the Pitchou
   `dossierId`, `reference`, `name` and match `reasons` of each look-alike dossier;
@@ -226,12 +255,12 @@ return 0:
 SELECT table_name, count(*) FROM onagre_import.identity
 WHERE table_name IN ('dossier_projet', 'dossier', 'dossier_demande') GROUP BY table_name;
 
-SELECT count(*) FROM onagre_import.identity i LEFT JOIN dossier d ON d.id::text = i.target_id
-WHERE i.table_name = 'dossier' AND (d.id IS NULL OR d.source <> 'onagre');
+SELECT count(*) FROM onagre_import.identity i JOIN dossier d ON d.id::text = i.target_id
+WHERE i.table_name = 'dossier' AND d.source <> 'onagre';
 
-SELECT count(*) FROM onagre_import.identity i
+SELECT count(*) FROM onagre_import.identity i JOIN dossier d ON d.id::text = i.target_id
 WHERE i.table_name = 'dossier'
-  AND NOT EXISTS (SELECT 1 FROM dossier_demande m WHERE m.dossier::text = i.target_id);
+  AND NOT EXISTS (SELECT 1 FROM dossier_demande m WHERE m.dossier = d.id);
 
 SELECT count(*) FROM notification_arrival n
 JOIN onagre_import.identity i ON i.table_name = 'dossier' AND i.target_id = n.dossier::text;
@@ -273,9 +302,10 @@ Then open a few imported projects in both apps, and resume the scheduled tasks:
 
 The import never deletes anything, and a replay cannot remove what an earlier apply created:
 leaving a project out of a new bundle leaves its dossiers in place. The group overrides it
-created are permanent too, and may apply to an existing Démarche Numérique dossier of the same
-project ([LOCAL-IMPORT.md](LOCAL-IMPORT.md#compatibility-after-the-group-assignment-merge)).
+created stay too; they apply only to the imported dossiers of the project.
 
+- **Remove a wrong group** in the « Affectations aux groupes instructeurs » section of the
+  dossier in the admin app: a replay never recreates an override an admin removed.
 - **Replay an amended bundle** when imported data is wrong but should exist: a field, a record,
   a porteur, a missing project. See [Corrections after the import](#corrections-after-the-import).
 - **Restore the database** when the apply created what must not exist: dossiers that should not
@@ -293,21 +323,30 @@ the backup; tell the team before, and say what they must redo. Emails sent since
 The CLI used to write this runbook (1.35.1) has no restore command: restore from the database
 dashboard of the add-on. This step has not been tried. In order:
 
-1. Keep the scheduled tasks paused on both apps.
-2. Restore the backup, or the point in time noted before the first apply.
-3. Restart `pitchou`, then `pitchou-admin-new`: `scalingo --region osc-secnum-fr1 --app pitchou restart`, then the same with `--app pitchou-admin-new`.
-4. Check that `public` and `onagre_import` came back together: both queries must return 0, and
-   the last one must be earlier than the restore point.
+1. Keep the scheduled tasks paused on both apps. Stop the web containers of both apps, so that
+   nobody writes during the restore: note the count `scalingo --region osc-secnum-fr1 --app pitchou ps`
+   gives, then `scalingo --region osc-secnum-fr1 --app pitchou scale web:0`, and the same with
+   `--app pitchou-admin-new`.
+2. Note the last dossier id: `SELECT max(id) FROM dossier;`.
+3. Restore the backup, or the time noted after it.
+4. Move the dossier id sequence forward to the id noted, so that no new dossier, from the
+   catch-up for instance, reuses the id of a removed dossier that a report or a shared link names:
 
    ```sql
-   SELECT count(*) FROM onagre_import.identity i LEFT JOIN dossier d ON d.id::text = i.target_id
-   WHERE i.table_name = 'dossier' AND d.id IS NULL;
-   SELECT count(*) FROM dossier d WHERE d.source = 'onagre' AND NOT EXISTS (
-     SELECT 1 FROM onagre_import.identity i WHERE i.table_name = 'dossier' AND i.target_id = d.id::text);
+   SELECT setval(pg_get_serial_sequence('dossier', 'id'), NOTED_ID);
+   ```
+
+5. Scale the web containers of `pitchou`, then of `pitchou-admin-new`, back to the counts noted.
+6. Check the values noted after the backup. The first query must give the same
+   `onagre_dossiers` and `registry`. If `registry` was empty, it is empty again and the check
+   is done. Otherwise, the second query of [Commands](#commands) must give the same values, and
+   this one a time earlier than the restore point:
+
+   ```sql
    SELECT max(completed_at) FROM onagre_import.import_progress;
    ```
 
-5. Resume the scheduled tasks, then run the Démarche Numérique catch-up of
+7. Resume the scheduled tasks, then run the Démarche Numérique catch-up of
    [After the import](#after-the-import), from the time noted before pausing.
 
 ## Corrections after the import

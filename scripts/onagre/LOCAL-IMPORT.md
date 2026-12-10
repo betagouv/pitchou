@@ -19,7 +19,7 @@ Review edits now belong in the project files. To rerun legacy preparation helper
 
 The importer now uses the shared application routing and access services in the same Knex transaction as its prepared SQL writes. It acquires the access lock before resolving the reviewer, groups all selected demandes, shares their direct grants and calls `recalculateAssignments` with `silent: true` after the complete batch. It neither calls the removed `pitchou_can_instruct` function nor writes effective group edges directly.
 
-After routing, a demande left without any instructor group falls back to the group of its Onagre service: the service of the demande creator (`demandes.acteursid` → `acteurs.servicesid`), or `projet.servicecoordinateurid` for an initial demande. The owner-validated correspondence is `groupNameByService` in `local-import/serviceGroups.mjs`; it applies only to groupless demandes. The creator's type is not considered: a national administrator follows their service like any other creator. Unmapped services (DGALN, DOSE, and DREAL Bretagne whose group is archived) stay without a group; DDPP 22 uses the DDTM 22 group and TAAF the `TAAF` group. The importer creates a permanent `dossier_group_override` (`include`, `instruct`) and records it in the identity ledger as `dossier_group_override`. Groups are shared across a project, so the initial demande, then the earliest received demande, decides; its siblings inherit the group, including an existing DN record of the same project. Once created for a project, the override is never recreated, even after an admin removes it. An existing override for the same pair is left as is. A renamed source service or a missing active group stops the import. The report gives `serviceGroup` with the reason (`unmapped_service`, `override_removed`, `existing_override`…) or `inherited` for demandes left without their own group.
+After routing, a demande left without any instructor group falls back to the group of its Onagre service: the service of the demande creator (`demandes.acteursid` → `acteurs.servicesid`), or `projet.servicecoordinateurid` for an initial demande. The owner-validated correspondence is `groupNameByService` in `local-import/serviceGroups.mjs`; it applies only to groupless demandes. The creator's type is not considered: a national administrator follows their service like any other creator. Unmapped services (DGALN, DOSE, and DREAL Bretagne whose group is archived) stay without a group; DDPP 22 uses the DDTM 22 group and TAAF the `TAAF` group. The importer creates a permanent `dossier_group_override` (`include`, `instruct`) and records it in the identity ledger as `dossier_group_override`. Groups are shared across a project, so the initial demande, then the earliest received demande, decides; its imported siblings inherit the group. A project never holds a Démarche Numérique dossier: a project with any candidate is not imported. Once created for a project, the override is never recreated, even after an admin removes it. An existing override for the same pair is left as is. A renamed source service or a missing active group stops the import. The report gives `serviceGroup` with the reason (`unmapped_service`, `override_removed`, `existing_override`…) or `inherited` for demandes left without their own group.
 
 Existing group rules and overrides determine the assignment on every import. Supplying a reviewer adds a direct instruction grant for local review. Following a dossier is a separate, manual action. Replay with a reviewer refuses to recreate that reviewer's changed or revoked grant. Explicit group overrides and human edits are retained. See [the transaction contract](../../documentation/application-routing.md). Ask the owner about unresolved mapping or selection decisions.
 
@@ -239,6 +239,17 @@ COMMIT;
 
 To keep the Pitchou value, set the field of `last_fields` to the new source value instead, for example `jsonb_set(i.last_fields, '{description}', '"Source text"')`: the next replay reports it as preserved.
 
+An `entreprise` row is shared, by its SIRET, with every dossier whose porteur it is. Before letting the source win on one, list these dossiers; if any has another source than `onagre`, keep the Pitchou value, which that dossier's next Démarche Numérique sync may rewrite anyway:
+
+<!-- recipe: entreprise-dossiers -->
+
+```sql
+\set siret '12345678900012'
+SELECT d.id, d.source FROM public.dossier d
+JOIN public.porteur_de_projet p ON p.id = d.porteur_de_projet
+WHERE p.personne_morale = :'siret';
+```
+
 #### Species impacts changed in Pitchou
 
 For an edited species impact, realign every field of its `impact_espece` entry, as above. For unowned impacts next to imported ones, delete the rows of the list that loses: the unowned ones (the source wins), or the imported ones, after which the local list wins and replays report the source impacts as `deleted`:
@@ -255,7 +266,7 @@ COMMIT;
 
 #### A species impact removed from the source
 
-The source no longer lists an impact that an earlier import wrote: a description now linked to its activity (`…:activites:unspecified` becomes `…:activites:<id>`), or a wrongly matched taxon removed. Deleting the `impact_espece` row is not enough: its identity stays, and the error comes back. Delete both in one transaction; the next replay creates the impacts the source now lists. A local edit of the removed impact is lost: check it first with [the query above](#listing-what-changed-in-pitchou-since-the-import).
+The source no longer lists an impact that an earlier import wrote: a description now linked to its activity (`…:activites:unspecified` becomes `…:activites:<id>`), or a wrongly matched taxon removed. The error ends with the keys of the removed impacts; run the recipe once for each. Deleting the `impact_espece` row is not enough: its identity stays, and the error comes back. Delete both in one transaction; the next replay creates the impacts the source now lists. A local edit of the removed impact is lost: check it first with [the query above](#listing-what-changed-in-pitchou-since-the-import).
 
 <!-- recipe: species-removal -->
 
@@ -345,7 +356,18 @@ SELECT dossier, personne_physique, involvement FROM released;
 COMMIT;
 ```
 
-To let the source win, restore the imported link. Its involvement is `beneficiaire` for a `…:beneficiaire` contact, `personne_contact` otherwise:
+To let the source win, restore the imported link. First check what it replaces: the query returns one row, the link as Pitchou has it now.
+
+<!-- recipe: contact-source-preview -->
+
+```sql
+SELECT t.id, t.dossier, t.personne_physique, t.involvement
+FROM public.dossier_acteur t JOIN onagre_import.identity a ON t.id::text = a.target_id
+WHERE a.table_name = 'dossier_acteur'
+  AND a.dossier_key = :'demande' AND a.source_key = :'contact' || ':contact';
+```
+
+Its involvement is `beneficiaire` for a `…:beneficiaire` contact, `personne_contact` otherwise:
 
 <!-- recipe: contact-source-wins -->
 
