@@ -3,6 +3,7 @@
   import {
     WITHOUT_INSTRUCTEUR,
     buildDossiersSearchParams,
+    clearFilters,
     copyDossiersQuery,
     countActiveFilters,
     toggleQuickFilter,
@@ -12,6 +13,7 @@
   import DossiersToolbar from "./DossiersToolbar.svelte";
   import DossiersFilterModal from "./DossiersFilterModal.svelte";
   import DossiersLoadState from "./DossiersLoadState.svelte";
+  import DossiersLoadErrorActions from "./DossiersLoadErrorActions.svelte";
   import { tick } from "svelte";
   let props: ListDossiersProps = $props();
   let {
@@ -41,6 +43,11 @@
   function retry() {
     focusAfterRetry = true;
     onRetry?.();
+  }
+  // The list's address carries filters the server rejects; the reset replaces that entry.
+  function resetFilters() {
+    focusAfterRetry = true;
+    void controls.navigate(clearFilters(controls.query), true);
   }
   $effect(() => {
     if (server.busy || !focusAfterRetry) return;
@@ -113,22 +120,23 @@
 {/if}
 
 {#if unavailable}
-  <DossiersLoadState {loading} {loadError} onRetry={onRetry && retry} />
+  <DossiersLoadState
+    {loading}
+    {loadError}
+    onRetry={onRetry && retry}
+    onResetFilters={resetFilters}
+  />
 {:else}
   {#if loadError}
     <div class="fr-alert fr-alert--error fr-alert--sm fr-my-2w" role="alert">
       {#key loadError}<p>{loadError.message} Les résultats précédents restent affichés.</p>{/key}
-      <button
-        type="button"
-        class="fr-btn fr-btn--secondary fr-btn--sm fr-mt-1w"
-        aria-disabled={server.busy}
-        onclick={() => {
-          if (!server.busy) retry();
-        }}>Réessayer</button
-      >
-      {#if loadError.sessionExpired}
-        <a class="fr-link fr-ml-2w" href="/auth/login">Se reconnecter</a>
-      {/if}
+      <DossiersLoadErrorActions
+        {loadError}
+        busy={server.busy}
+        small
+        onRetry={retry}
+        onResetFilters={resetFilters}
+      />
     </div>
   {/if}
   <PaginatedDossiers

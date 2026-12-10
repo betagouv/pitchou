@@ -17,6 +17,19 @@ const lastPages = new Map<DossiersListScope, ShownPage>();
 
 export const forgetLastDossiersPages = () => lastPages.clear();
 
+function loadError(status: number | undefined): LoadError {
+  if (status === 401 || status === 403)
+    return {
+      kind: "sessionExpired",
+      message:
+        "Votre lien de connexion n’est plus valide. Reconnectez-vous pour charger vos dossiers.",
+    };
+  // The server rejects impossible dates and too many values of a filter: retrying cannot help.
+  if (status === 400)
+    return { kind: "invalidQuery", message: "Certains filtres de l’adresse ne sont pas valides." };
+  return { kind: "failed", message: "Le chargement des dossiers a échoué. Veuillez réessayer." };
+}
+
 export function createServerDossiers(initial: { scope: DossiersListScope; query: string }) {
   const last = lastPages.get(initial.scope);
   const shown = last?.query === initial.query ? last : undefined;
@@ -57,14 +70,7 @@ export function createServerDossiers(initial: { scope: DossiersListScope; query:
     } catch (cause) {
       if (version !== requestVersion) return;
       controller.abort();
-      const sessionExpired =
-        cause instanceof RequestError && (cause.status === 401 || cause.status === 403);
-      error = {
-        sessionExpired,
-        message: sessionExpired
-          ? "Votre lien de connexion n’est plus valide. Reconnectez-vous pour charger vos dossiers."
-          : "Le chargement des dossiers a échoué. Veuillez réessayer.",
-      };
+      error = loadError(cause instanceof RequestError ? cause.status : undefined);
     } finally {
       if (version === requestVersion) busy = false;
     }

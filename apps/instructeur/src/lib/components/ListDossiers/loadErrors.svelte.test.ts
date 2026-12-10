@@ -108,6 +108,16 @@ test("a failure is told apart by its status, not by its status text", async () =
   expect(screen.queryByRole("link", { name: "Se reconnecter" })).toBeNull();
 });
 
+test("a refresh the server rejects offers to reset the filters rather than to retry", async () => {
+  const alert = await failRefresh(400);
+  expect(alert.textContent).toContain(
+    "Certains filtres de l’adresse ne sont pas valides. Les résultats précédents restent affichés.",
+  );
+  expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Réinitialiser les filtres" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Se reconnecter" })).toBeNull();
+});
+
 const counterStatus = () => within(screen.getByTestId("compteur-dossier")).queryByRole("status");
 
 async function failFirstLoad() {

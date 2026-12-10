@@ -4,8 +4,11 @@ import type { Snippet } from "svelte";
 import type { DossiersQuery, FilterChip, SortKey, SortOrder, Localisation } from "./listModel.ts";
 import type { DossiersListOptions, DossiersListPage } from "@pitchou/types/dossierList.ts";
 
-/** A failed list request; an expired session needs the user to sign in again */
-export type LoadError = { message: string; sessionExpired: boolean };
+/**
+ * A failed list request: an expired session needs the user to sign in again, an invalid query
+ * other filters; any other failure may succeed on a retry.
+ */
+export type LoadError = { message: string; kind: "failed" | "sessionExpired" | "invalidQuery" };
 
 type ServerListState = {
   result?: DossiersListPage;

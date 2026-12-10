@@ -84,3 +84,30 @@ test("a server list search is saved with the current filters and replaces the hi
   expect(saved.get("q")).toBe("marais");
   expect(saved.get("phase")).toBe("Instruction");
 });
+
+test("a saved query the server rejects is forgotten, and its filters can be reset", async () => {
+  localStorage.setItem(storageKey, "q=marais&from=2026-02-30");
+  const fetcher = mockRequests();
+  const answer = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation((url) =>
+    url.startsWith("/dossiers/page") && url.includes("from=")
+      ? Promise.resolve(new Response("Date invalide", { status: 400 }))
+      : answer(url),
+  );
+  render(TousPage);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Certains filtres de l’adresse ne sont pas valides.");
+  expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+  expect(localStorage.getItem(storageKey)).toBeNull();
+
+  const reset = screen.getByRole("button", { name: "Réinitialiser les filtres" });
+  reset.focus();
+  await fireEvent.click(reset);
+  await screen.findByText("Representative");
+  expect(state.url.search).toBe("?q=marais");
+  expect(vi.mocked(goto).mock.lastCall?.[1]).toMatchObject({ replace: true });
+  expect(localStorage.getItem(storageKey)).toBe("q=marais");
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(screen.getByRole("region", { name: "Résultats de recherche pour «marais»" }));
+});

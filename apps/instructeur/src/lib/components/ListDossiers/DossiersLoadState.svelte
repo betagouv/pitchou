@@ -1,14 +1,17 @@
 <script lang="ts">
   import type { LoadError } from "./props.ts";
+  import DossiersLoadErrorActions from "./DossiersLoadErrorActions.svelte";
 
   let {
     loading,
     loadError,
     onRetry,
+    onResetFilters,
   }: {
     loading: boolean;
     loadError?: LoadError;
     onRetry?: () => void;
+    onResetFilters: () => void;
   } = $props();
 </script>
 
@@ -18,19 +21,7 @@
     <div class="fr-alert fr-alert--error" role="alert">
       <h2 class="fr-alert__title">Impossible de charger les dossiers</h2>
       {#key loadError}<p>{loadError.message}</p>{/key}
-      {#if onRetry}
-        <button
-          type="button"
-          class="fr-btn fr-btn--secondary fr-mt-2w"
-          aria-disabled={loading}
-          onclick={() => {
-            if (!loading) onRetry();
-          }}>Réessayer</button
-        >
-      {/if}
-      {#if loadError.sessionExpired}
-        <a class="fr-link fr-ml-2w" href="/auth/login">Se reconnecter</a>
-      {/if}
+      <DossiersLoadErrorActions {loadError} busy={loading} {onRetry} {onResetFilters} />
     </div>
   {:else if loading}
     <div aria-hidden="true" class="flex flex-col gap-2 fr-mt-3w">

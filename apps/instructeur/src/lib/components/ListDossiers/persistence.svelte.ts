@@ -49,6 +49,18 @@ function saveDossiersQuery(email: string, pathname: string, query: DossiersQuery
   }
 }
 
+/** Forgets a list's saved query, such as one the server rejected, so a bare URL stays bare. */
+export function forgetDossiersQuery(email: string, pathname: string): void {
+  const key = storageKey(email, pathname);
+  if (!key) return;
+  try {
+    localStorage.removeItem(key);
+    unsavedQueries.delete(key);
+  } catch {
+    unsavedQueries.set(key, "");
+  }
+}
+
 /**
  * Restore bare list URLs, leaving explicit URL queries in charge of the current view. A history
  * traversal shows its entry as it was, even one without any query.

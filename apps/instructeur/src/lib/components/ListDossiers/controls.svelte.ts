@@ -12,7 +12,7 @@ import { sendDossierSearchEvent } from "#lib/shared/aarri.ts";
 import { navigating, page } from "$app/state";
 import { goto } from "$app/navigation";
 import { untrack, onDestroy } from "svelte";
-import { rememberDossiersQuery } from "./persistence.svelte.ts";
+import { forgetDossiersQuery, rememberDossiersQuery } from "./persistence.svelte.ts";
 import { especeLabelByCD_REF } from "./filterOptions.ts";
 import { loadFilterSpecies } from "./species.svelte.ts";
 import { store } from "#lib/state/store.svelte.ts";
@@ -61,6 +61,11 @@ class DossiersControls {
       goto,
       () => navigating.type === "popstate",
     );
+    // A query the server rejected would fail again once restored on a bare list URL.
+    $effect(() => {
+      if (this.props.loadError?.kind === "invalidQuery")
+        untrack(() => forgetDossiersQuery(this.props.email ?? "", page.url.pathname));
+    });
     this.trackQuery();
     this.trackFilters();
     this.trackFeedback();
