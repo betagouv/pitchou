@@ -12,12 +12,13 @@
   import DossiersToolbar from "./DossiersToolbar.svelte";
   import DossiersFilterModal from "./DossiersFilterModal.svelte";
   import DossiersLoadState from "./DossiersLoadState.svelte";
+  import { tick } from "svelte";
   let props: ListDossiersProps = $props();
   let {
     title,
     server,
     loading = false,
-    loadError = "",
+    loadError,
     onRetry,
     email = "",
     followRelations,
@@ -32,12 +33,30 @@
   }: ListDossiersProps = $derived(props);
 
   const controls = createListControls(() => props);
+  // Until a first list arrives, search, filters and sort have nothing to act on.
+  const unavailable = $derived(loading || (!!loadError && !server.result));
+
+  let paginated: ReturnType<typeof PaginatedDossiers> | undefined = $state();
+  let focusAfterRetry = false;
+  function retry() {
+    focusAfterRetry = true;
+    onRetry?.();
+  }
+  $effect(() => {
+    if (server.busy || !focusAfterRetry) return;
+    focusAfterRetry = false;
+    // A failed retry keeps its button focused; a successful one removes it with its alert.
+    void tick().then(() => {
+      if (document.activeElement === document.body) paginated?.focusResults();
+    });
+  });
 </script>
 
 <div class="flex flex-col fr-mt-2w">
   <DossiersToolbar
     {title}
     {loading}
+    controlsDisabled={unavailable}
     {loadError}
     searchText={controls.query.text}
     {recentSearches}
@@ -92,16 +111,27 @@
   />
 {/if}
 
-{#if loading || (loadError && !server.result)}
-  <DossiersLoadState {loading} {loadError} {onRetry} />
+{#if unavailable}
+  <DossiersLoadState {loading} {loadError} onRetry={onRetry && retry} />
 {:else}
   {#if loadError}
-    <div class="fr-alert fr-alert--error fr-my-2w" role="alert">
-      <p>{loadError} Les résultats précédents restent affichés.</p>
-      <button type="button" class="fr-btn fr-btn--secondary" onclick={onRetry}>Réessayer</button>
+    <div class="fr-alert fr-alert--error fr-alert--sm fr-my-2w" role="alert">
+      {#key loadError}<p>{loadError.message} Les résultats précédents restent affichés.</p>{/key}
+      <button
+        type="button"
+        class="fr-btn fr-btn--secondary fr-btn--sm fr-mt-1w"
+        aria-disabled={server.busy}
+        onclick={() => {
+          if (!server.busy) retry();
+        }}>Réessayer</button
+      >
+      {#if loadError.sessionExpired}
+        <a class="fr-link fr-ml-2w" href="/auth/login">Se reconnecter</a>
+      {/if}
     </div>
   {/if}
   <PaginatedDossiers
+    bind:this={paginated}
     readOnly={controls.query.localisation === "france"}
     dossiers={server.result?.items ?? []}
     total={server.result?.total ?? 0}

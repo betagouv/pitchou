@@ -1,0 +1,129 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+
+vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
+vi.mock("$app/state", async () => {
+  const { reactive } = await import("../../../../tests/helpers/reactive.svelte.ts");
+  return {
+    page: reactive({ url: new URL("http://localhost/tous-les-dossiers") }),
+    navigating: reactive({ type: null }),
+  };
+});
+vi.mock("#lib/shared/aarri.ts", () => ({
+  sendEvenement: vi.fn(),
+  sendDossierSearchEvent: vi.fn(),
+}));
+import { page as route } from "$app/state";
+import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
+import { store } from "#lib/state/store.svelte.ts";
+import { makeDossier, makeServerPage } from "./testHelpers.ts";
+import { forgetLastDossiersPages } from "./requests.svelte.ts";
+
+const state: Pick<typeof route, "url"> = route;
+const origin = "http://localhost/tous-les-dossiers";
+const options = { activites: [], assignedDepartments: [], instructeurs: [] };
+/** Status of the next page responses, which wait for `gate` when it is set */
+let status: number;
+let gate: Promise<void> | undefined;
+
+beforeEach(() => {
+  status = 200;
+  gate = undefined;
+  state.url = new URL(origin);
+  store.capabilities = { exporterDossiers: vi.fn() };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (!url.startsWith("/dossiers/page")) return Response.json(options);
+      await gate;
+      if (status !== 200) return new Response("Error", { status });
+      return Response.json(
+        makeServerPage({ items: [makeDossier({ name: "Shown" })], total: 1, scopeTotal: 1 }),
+      );
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  forgetLastDossiersPages();
+  store.capabilities = {};
+  store.dossierSummaries.clear();
+  vi.unstubAllGlobals();
+});
+
+async function failRefresh(withStatus: number) {
+  render(TousPage);
+  await screen.findByText("Shown");
+  status = withStatus;
+  state.url = new URL(`${origin}?q=nouveau`);
+  return screen.findByRole("alert");
+}
+
+test("a failed refresh leaves search, filters and sort usable, but not the export", async () => {
+  const alert = await failRefresh(503);
+  expect(alert).toHaveClass("fr-alert", "fr-alert--error", "fr-alert--sm");
+  expect(screen.getByText("Shown")).toBeTruthy();
+  expect(screen.getByRole("searchbox")).not.toBeDisabled();
+  expect(screen.getByRole("button", { name: "Filtres" })).not.toBeDisabled();
+  expect(screen.getByRole("button", { name: /^Tri :/u })).not.toBeDisabled();
+  expect(screen.getByRole("button", { name: "Exporter les dossiers" })).toBeDisabled();
+});
+
+test.each([401, 403])(
+  "a %i offers to sign in again, on a first load and on a refresh",
+  async (code) => {
+    status = code;
+    render(TousPage);
+    await screen.findByRole("alert");
+    expect(screen.getByRole("link", { name: "Se reconnecter" })).toHaveAttribute(
+      "href",
+      "/auth/login",
+    );
+    cleanup();
+    status = 200;
+    await failRefresh(code);
+    expect(screen.getByRole("link", { name: "Se reconnecter" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Votre lien de connexion n’est plus");
+  },
+);
+
+test("other failures do not offer to sign in again", async () => {
+  status = 500;
+  render(TousPage);
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("link", { name: "Se reconnecter" })).toBeNull();
+  cleanup();
+  status = 200;
+  await failRefresh(503);
+  expect(screen.queryByRole("link", { name: "Se reconnecter" })).toBeNull();
+});
+
+async function failFirstLoad() {
+  status = 503;
+  render(TousPage);
+  return screen.findByRole("alert");
+}
+
+test.each([
+  ["a first load", failFirstLoad],
+  ["a refresh", () => failRefresh(503)],
+])("« Réessayer » after %s keeps the focus until the list arrives", async (_, fail) => {
+  await fail();
+  status = 503;
+  const retry = screen.getByRole("button", { name: "Réessayer" });
+  retry.focus();
+  const held = Promise.withResolvers<void>();
+  gate = held.promise;
+  await fireEvent.click(retry);
+  await expect.poll(() => retry.getAttribute("aria-disabled")).toBe("true");
+  expect(retry).toHaveFocus();
+  held.resolve();
+  await expect.poll(() => retry.getAttribute("aria-disabled")).toBe("false");
+  expect(retry).toHaveFocus();
+
+  status = 200;
+  await fireEvent.click(retry);
+  await expect.poll(() => screen.queryByRole("alert")).toBeNull();
+  const results = screen.getByRole("region", { name: /^(Liste|Résultats de recherche)/u });
+  await expect.poll(() => document.activeElement).toBe(results);
+});

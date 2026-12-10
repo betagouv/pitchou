@@ -1,6 +1,13 @@
-import { expect, test, beforeEach, afterEach } from "vitest";
+import { expect, test, beforeEach, afterEach, vi } from "vitest";
 import { page } from "vitest/browser";
-import { render, cleanup } from "@testing-library/svelte";
+import { render, cleanup, fireEvent, screen } from "@testing-library/svelte";
+
+vi.mock("#lib/especes/activitesMethodesMoyensDePoursuite.ts", () => ({
+  loadEspecesProtegeesList: vi.fn(async () => {
+    throw new Error("Référentiel non fourni par le test");
+  }),
+}));
+import { loadEspecesProtegeesList } from "#lib/especes/activitesMethodesMoyensDePoursuite.ts";
 
 import type { EspeceProtegee } from "@pitchou/types/especes.d.ts";
 import { store } from "#lib/state/store.svelte.ts";
@@ -149,4 +156,30 @@ test("le bouton Filtres affiche le nombre de valeurs sélectionnées", async () 
   await page.getByRole("button", { name: /Oiseau/u }).click();
 
   await expect.element(page.getByLabelText("2 filtre(s) actif(s)")).toBeVisible();
+});
+
+test("« Réessayer » garde le focus tant que le référentiel échoue, puis le passe à la recherche", async () => {
+  store.espèceByCD_REF = undefined;
+  const held = Promise.withResolvers<never>();
+  vi.mocked(loadEspecesProtegeesList)
+    .mockRejectedValueOnce(new Error("Indisponible"))
+    .mockReturnValueOnce(held.promise)
+    .mockImplementationOnce(async () => {
+      store.espèceByCD_REF = new Map(especes.map((espece) => [espece.CD_REF, espece]));
+      const classification = { oiseau: [], "faune non-oiseau": [], flore: [] };
+      return {
+        espèceByCD_REF: store.espèceByCD_REF,
+        espècesProtégéesParClassification: classification,
+      };
+    });
+  renderPanel();
+  const retry = await screen.findByRole("button", { name: "Réessayer" });
+  retry.focus();
+  await fireEvent.click(retry);
+  expect(retry).toHaveAttribute("aria-disabled", "true");
+  held.reject(new Error("Toujours indisponible"));
+  await expect.poll(() => retry.getAttribute("aria-disabled")).toBe("false");
+  expect(retry).toHaveFocus();
+  await fireEvent.click(retry);
+  await expect.poll(() => document.activeElement).toBe(screen.getByRole("searchbox"));
 });

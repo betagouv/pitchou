@@ -4,6 +4,9 @@ import type { Snippet } from "svelte";
 import type { DossiersQuery, FilterChip, SortKey, SortOrder, Localisation } from "./listModel.ts";
 import type { DossiersListOptions, DossiersListPage } from "@pitchou/types/dossierList.ts";
 
+/** A failed list request; an expired session needs the user to sign in again */
+export type LoadError = { message: string; sessionExpired: boolean };
+
 export type ServerListState = {
   result?: DossiersListPage;
   options?: DossiersListOptions;
@@ -16,7 +19,7 @@ export type ServerListState = {
 export type ListDossiersProps = {
   title: string;
   loading?: boolean;
-  loadError?: string;
+  loadError?: LoadError;
   onRetry?: () => void;
   server: ServerListState;
   email?: string;
@@ -37,7 +40,9 @@ export type ListDossiersProps = {
 export type DossiersToolbarProps = {
   title: string;
   loading?: boolean;
-  loadError?: string;
+  /** Search, filters and sort wait for a first list */
+  controlsDisabled?: boolean;
+  loadError?: LoadError;
   busy?: boolean;
   searchDebounce?: number;
   exportQuery: string;

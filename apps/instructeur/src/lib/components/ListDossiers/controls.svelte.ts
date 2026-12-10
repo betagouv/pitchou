@@ -78,7 +78,7 @@ class DossiersControls {
   applySearch = async (next: DossiersQuery, replace = false) => {
     const version = ++this.searchVersion;
     await this.navigate(next, replace);
-    if (version !== this.searchVersion || this.props.loading || this.props.loadError) return;
+    if (version !== this.searchVersion || this.props.loading) return;
     this.pendingSearch = next;
   };
 

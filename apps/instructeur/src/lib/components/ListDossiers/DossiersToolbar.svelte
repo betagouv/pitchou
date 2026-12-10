@@ -9,7 +9,8 @@
   let {
     title,
     loading = false,
-    loadError = "",
+    controlsDisabled = false,
+    loadError,
     busy = false,
     searchDebounce = 0,
     exportQuery,
@@ -56,7 +57,7 @@
   </div>
 
   <fieldset
-    disabled={loading || !!loadError}
+    disabled={controlsDisabled}
     aria-label="Recherche et filtres des dossiers"
     class="dossiers-toolbar-controls flex flex-wrap items-center gap-4 border-0 p-0 m-0 min-w-0"
   >

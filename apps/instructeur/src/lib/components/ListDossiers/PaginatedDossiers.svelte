@@ -58,6 +58,10 @@
   // The refresh rebuilds the cards, so focus moves back once the new page arrives.
   let focusAfterRefresh: { id: DossierSummary["id"]; before: DossierSummary[] } | undefined;
 
+  export function focusResults() {
+    results?.focus();
+  }
+
   function focusActionsTrigger(id: DossierSummary["id"] | undefined) {
     const trigger = document.querySelector<HTMLButtonElement>(
       `button[aria-controls="dossier-actions-menu-${id}"]`,

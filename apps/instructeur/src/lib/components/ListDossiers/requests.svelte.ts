@@ -4,6 +4,7 @@ import type {
   DossiersListScope,
 } from "@pitchou/types/dossierList.ts";
 import { loadDossiersOptions, loadDossiersPage } from "./transport.ts";
+import type { LoadError } from "./props.ts";
 
 type ShownPage = { query: string; result: DossiersListPage; options: DossiersListOptions };
 
@@ -21,7 +22,8 @@ export function createServerDossiers(initial: { scope: DossiersListScope; query:
   let result = $state<DossiersListPage | undefined>(shown?.result);
   let options = $state<DossiersListOptions | undefined>(shown?.options);
   let busy = $state(true);
-  let error = $state("");
+  // Kept while the next request runs, so a retry leaves its alert, and its focus, in place.
+  let error = $state<LoadError>();
   let controller: AbortController | undefined;
   let version = 0;
   // Shown options are reloaded with the page, as they may have changed since.
@@ -37,7 +39,6 @@ export function createServerDossiers(initial: { scope: DossiersListScope; query:
     const requestVersion = version;
     controller = new AbortController();
     busy = true;
-    error = "";
     try {
       const [next, nextOptions] = await Promise.all([
         loadDossiersPage(scope, query, controller.signal),
@@ -49,14 +50,19 @@ export function createServerDossiers(initial: { scope: DossiersListScope; query:
       options = nextOptions;
       optionsScope = scope;
       result = next;
+      error = undefined;
       lastPages.set(scope, { query, result: next, options: nextOptions });
       return next;
     } catch (cause) {
       if (version !== requestVersion) return;
       controller.abort();
-      error = /\b(401|403)\b/u.test(String(cause))
-        ? "Votre lien de connexion n'est plus valide. Reconnectez-vous pour charger vos dossiers."
-        : "Le chargement des dossiers a échoué. Veuillez réessayer.";
+      const sessionExpired = /\b(401|403)\b/u.test(String(cause));
+      error = {
+        sessionExpired,
+        message: sessionExpired
+          ? "Votre lien de connexion n’est plus valide. Reconnectez-vous pour charger vos dossiers."
+          : "Le chargement des dossiers a échoué. Veuillez réessayer.",
+      };
     } finally {
       if (version === requestVersion) busy = false;
     }

@@ -24,6 +24,7 @@
   // Search and attribute filters are panel-local: they steer the browsing, not the applied
   // dossiers filter, so they never reach the URL.
   let searchText = $state("");
+  let searchInput: HTMLInputElement | undefined = $state();
   let filters = $state(emptyEspecesFilters());
   let filterPanelOpen = $state(false);
   let shownCount = $state(PAGE_SIZE);
@@ -72,6 +73,7 @@
           Rechercher une espèce protégée
         </label>
         <input
+          bind:this={searchInput}
           bind:value={searchText}
           class="fr-input"
           id="recherche-espece-dossiers"
@@ -109,8 +111,13 @@
   {/if}
 
   {#if species.error}
-    <p role="alert">Le chargement des espèces protégées a échoué.</p>
-    <button type="button" class="fr-btn fr-btn--secondary" onclick={species.load}>Réessayer</button>
+    {#key species.failures}<p role="alert">Le chargement des espèces protégées a échoué.</p>{/key}
+    <button
+      type="button"
+      class="fr-btn fr-btn--secondary"
+      aria-disabled={species.loading}
+      onclick={() => species.retry(() => searchInput)}>Réessayer</button
+    >
   {:else if !especeByCD_REF}
     <p class="fr-mb-0"><Loader />Chargement des espèces protégées…</p>
   {:else}
