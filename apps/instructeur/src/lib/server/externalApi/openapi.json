@@ -1698,6 +1698,17 @@
                   "region": { "type": ["string", "null"] }
                 }
               },
+              {
+                "type": "object",
+                "description": "Personne morale whose SIRET is unknown, for instance an association imported from Onagre.",
+                "required": ["type", "name", "address", "siren"],
+                "properties": {
+                  "type": { "const": "personne_morale_sans_siret" },
+                  "name": { "type": "string" },
+                  "address": { "type": ["string", "null"] },
+                  "siren": { "type": ["string", "null"] }
+                }
+              },
               { "type": "null" }
             ]
           },
@@ -1875,7 +1886,11 @@
         "required": ["status", "status_changed_at"],
         "properties": {
           "status": { "$ref": "#/components/schemas/DossierStatus" },
-          "status_changed_at": { "type": "string", "format": "date-time" },
+          "status_changed_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Null when the date of the transition is unknown, as for some phases imported from Onagre."
+          },
           "demarche_numerique_reason": { "type": ["string", "null"] },
           "author_email": {
             "type": ["string", "null"],
