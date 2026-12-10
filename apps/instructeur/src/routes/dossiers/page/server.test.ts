@@ -22,7 +22,12 @@ function load(handler: typeof page | typeof options, search = "", user = true) {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.page.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10 });
-  mocks.options.mockResolvedValue({ activites: [], assignedDepartments: [], instructeurs: [] });
+  mocks.options.mockResolvedValue({
+    activites: [],
+    assignedDepartments: [],
+    unofficialDepartments: [],
+    instructeurs: [],
+  });
 });
 
 test("passes filters and scope to the authenticated page query with private caching", async () => {

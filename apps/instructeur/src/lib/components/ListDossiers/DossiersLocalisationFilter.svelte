@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { store } from "#lib/state/store.svelte.ts";
   import MultiSelectFilter from "@pitchou/ui/MultiSelectFilter.svelte";
-  import { listAssignedDepartements, listAvailableDepartements } from "./filterOptions.ts";
+  import { departements } from "@pitchou/common/departements.ts";
+  import { listAssignedDepartements } from "./filterOptions.ts";
   import { changeLocalisation, LOCALISATION_LABEL, type Localisation } from "./localisation.ts";
   import type { DossiersQuery } from "./query.ts";
 
@@ -9,13 +9,25 @@
     draft = $bindable(),
     showScope = true,
     assignedDepartmentCodes,
-  }: { draft: DossiersQuery; showScope?: boolean; assignedDepartmentCodes: string[] } = $props();
+    unofficialDepartmentCodes = [],
+  }: {
+    draft: DossiersQuery;
+    showScope?: boolean;
+    assignedDepartmentCodes: string[];
+    /** Codes outside the official list that France entière dossiers use, from the list options. */
+    unofficialDepartmentCodes?: string[];
+  } = $props();
   const scopes: Localisation[] = $derived(showScope ? ["assigned", "france"] : ["assigned"]);
+  const departementCodes = $derived(
+    !showScope || draft.localisation === "assigned"
+      ? assignedDepartmentCodes
+      : [...departements.map(({ code }) => code), ...unofficialDepartmentCodes],
+  );
   const departementOptions = $derived(
-    (!showScope || draft.localisation === "assigned"
-      ? listAssignedDepartements(new Set(assignedDepartmentCodes))
-      : listAvailableDepartements([...store.dossierSummaries.values()])
-    ).map(({ code, name }) => ({ value: code, label: `${code} — ${name}` })),
+    listAssignedDepartements(new Set(departementCodes)).map(({ code, name }) => ({
+      value: code,
+      label: `${code} — ${name}`,
+    })),
   );
 </script>
 

@@ -87,6 +87,8 @@ test("options span the scope and page payloads keep complete visible notificatio
     { code: "autre", label: "Autre" },
   ]);
   expect(options.assignedDepartments).toEqual(["24", "33", "47"]);
+  // Only France entière shows 32, read-only, whose former Corsica code is not an official one.
+  expect(options.unofficialDepartments).toEqual(["20"]);
   expect(
     (await getDossiersListOptions(data.user, "followed", fixture.db)).assignedDepartments,
   ).toEqual(options.assignedDepartments);

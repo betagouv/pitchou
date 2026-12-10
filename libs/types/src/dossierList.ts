@@ -18,5 +18,7 @@ export type DossiersListPage = {
 export type DossiersListOptions = {
   activites: { code: string; label: string }[];
   assignedDepartments: string[];
+  /** Codes outside the official list that accessible dossiers use, offered with France entière. */
+  unofficialDepartments: string[];
   instructeurs: string[];
 };

@@ -18,11 +18,12 @@ function nextAction(index: number) {
 }
 
 /**
- * 16 spans two départements, 18 has none and 24 holds a JSON null; the others alternate between
- * Dordogne (odd) and Gironde (even).
+ * 16 spans two départements, 18 has none and 24 holds a JSON null; the read-only 32 keeps
+ * Corsica's former code. The others alternate between Dordogne (odd) and Gironde (even).
  */
 function departments(index: number) {
   if (index === 16) return JSON.stringify(["33", "47"]);
+  if (index === 32) return JSON.stringify(["20"]);
   if (index === 18) return null;
   if (index === 24) return JSON.stringify(null);
   return JSON.stringify([index % 2 ? "24" : "33"]);
