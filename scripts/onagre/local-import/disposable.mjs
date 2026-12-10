@@ -7,6 +7,19 @@ export async function disposableClient() {
   return databaseClient(fixture.db, fixture.close);
 }
 
+/**
+ * Database tests run with `RUN_ONAGRE_DATABASE_TESTS=disposable` on a random database of the test
+ * server, or with `RUN_ONAGRE_DATABASE_TESTS=1` on the local development database.
+ */
+export const databaseTestsSkipped = !["1", "disposable"].includes(
+  process.env.RUN_ONAGRE_DATABASE_TESTS,
+);
+export function databaseTestClient() {
+  return process.env.RUN_ONAGRE_DATABASE_TESTS === "disposable"
+    ? disposableClient()
+    : connect({ ...process.env, NODE_ENV: "development" });
+}
+
 export async function seedReviewer(client, email) {
   const [reviewer] = await client.trx("auth_user").insert({ email, active: true }).returning("id");
   await client.trx("auth_permission").insert(

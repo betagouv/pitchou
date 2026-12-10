@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { connect, initialize } from "./connection.mjs";
+import { initialize } from "./connection.mjs";
+import { databaseTestClient, databaseTestsSkipped } from "./disposable.mjs";
 import { recalculateAssignments } from "../../../libs/server/src/dossierRouting.ts";
 import {
   assignServiceGroups,
@@ -105,12 +106,19 @@ test("an equal reception date falls back to the initial demande then the source 
 
 test(
   "service groups are assigned once per project and never recreated after removal",
-  { skip: process.env.RUN_ONAGRE_DATABASE_TESTS !== "1" },
+  { skip: databaseTestsSkipped },
   async () => {
-    const c = await connect(process.env);
+    const c = await databaseTestClient();
     try {
       await c.begin();
       await initialize(c);
+      // A disposable database has no instructor groups; the development one has the real ones.
+      if (
+        !(
+          await c.query("SELECT 1 FROM groupe_instructeurs WHERE name='DREAL Occitanie' AND active")
+        ).rowCount
+      )
+        await c.trx("groupe_instructeurs").insert({ name: "DREAL Occitanie" });
       const dossiers = await c
         .trx("dossier")
         .insert(

@@ -1,13 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { connect } from "./connection.mjs";
+import { databaseTestClient, databaseTestsSkipped } from "./disposable.mjs";
 
 test(
   "commit failures are reported and a later transaction can still commit",
-  { skip: process.env.RUN_ONAGRE_DATABASE_TESTS !== "1" },
+  { skip: databaseTestsSkipped },
   async () => {
-    // connect() rejects every target except the pinned local development database.
-    const client = await connect({ ...process.env, NODE_ENV: "development" });
+    const client = await databaseTestClient();
     try {
       await client.begin();
       await client.query(`CREATE TEMP TABLE import_commit_check (

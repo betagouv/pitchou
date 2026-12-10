@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { connect, initialize } from "./connection.mjs";
+import { initialize } from "./connection.mjs";
+import { databaseTestClient, databaseTestsSkipped } from "./disposable.mjs";
 import { writeRecord } from "./writer.mjs";
 import { creatorRecords, moveImportedComment, relatedRecordTarget } from "./notes.mjs";
 
@@ -124,9 +125,9 @@ test("initial demandes and demandes without a known creator get no note", () => 
 
 test(
   "an imported species comment moves to the admin notes and is never duplicated",
-  { skip: process.env.RUN_ONAGRE_DATABASE_TESTS !== "1" },
+  { skip: databaseTestsSkipped },
   async () => {
-    const c = await connect(process.env);
+    const c = await databaseTestClient();
     try {
       await c.begin();
       await initialize(c);

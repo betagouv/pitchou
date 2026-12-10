@@ -5,7 +5,8 @@ import {
   createOnagreMatcher,
 } from "../../../libs/server/src/onagre/reconciliation.ts";
 import { reconciliationSource, assertNoUnreviewedDuplicates } from "./reconciliation.mjs";
-import { connect, initialize } from "./connection.mjs";
+import { initialize } from "./connection.mjs";
+import { databaseTestClient, databaseTestsSkipped } from "./disposable.mjs";
 import { groupPreparedDemandes } from "./projects.mjs";
 import { importSamples } from "./run.mjs";
 
@@ -118,10 +119,10 @@ test("an omitted sibling reference still blocks a partial project import", () =>
 test(
   "database preflight rejects before business writes and preserves registered ownership",
   {
-    skip: process.env.RUN_ONAGRE_DATABASE_TESTS !== "1",
+    skip: databaseTestsSkipped,
   },
   async () => {
-    const client = await connect(process.env);
+    const client = await databaseTestClient();
     const fixture = project();
     fixture.demandes[0].source.rows.projet[0].codeprojet = "2099-regression-local-project";
     fixture.demandes[0].source.relatedDemandes = [];
