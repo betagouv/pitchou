@@ -70,11 +70,11 @@
         },
       });
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      statusMessage = "L'export des dossiers a été téléchargé.";
+      statusMessage = "L’export des dossiers a été téléchargé.";
       dialog.close();
     } catch (error) {
       console.error("Erreur lors de l'export des dossiers :", error);
-      errorMessage = "L'export des dossiers a échoué. Veuillez réessayer.";
+      errorMessage = "L’export des dossiers a échoué. Veuillez réessayer.";
     } finally {
       exporting = false;
     }
@@ -118,8 +118,8 @@
   </div>
   <h2 id="export-dossiers-title">Exporter les dossiers</h2>
   <p>
-    Vous allez exporter <strong>{total} demande{total > 1 ? "s" : ""}</strong>
-    de la page "{followedOnly ? "Mes dossiers" : "Tous les dossiers"}". L'export prend en compte les
+    Vous allez exporter <strong>{total} dossier{total > 1 ? "s" : ""}</strong>
+    de la page « {followedOnly ? "Mes dossiers" : "Tous les dossiers"} ». L’export prend en compte les
     filtres actifs et inclut toutes les pages de résultats.
   </p>
   {#if chips.length > 0}
@@ -152,7 +152,7 @@
     type="button"
     class="fr-btn fr-icon-download-line fr-btn--icon-left"
     disabled={exporting || total === 0}
-    onclick={download}>{exporting ? "Export en cours…" : "Télécharger l'export"}</button
+    onclick={download}>{exporting ? "Export en cours…" : "Télécharger l’export"}</button
   >
   <p class="fr-sr-only" role="status">{exporting ? "Export en cours." : ""}</p>
 </dialog>

@@ -124,5 +124,5 @@ test("the header has no demande selector, and the actions menu omits demande cha
     "Ajouter une pièce jointe",
     "Voir le dossier en lecture seule",
   ]);
-  expect(screen.queryByRole("button", { name: /Autres dossiers liés au projet/u })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Demandes du projet/u })).toBeNull();
 });

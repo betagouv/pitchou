@@ -58,7 +58,7 @@ describe("buildActiveFilterChips", () => {
 
   test("emits one chip per selected source and removes only that value", () => {
     const chips = buildActiveFilterChips(makeQuery({ source: ["demarche_numerique", "onagre"] }));
-    expect(chips.map((c) => c.label)).toEqual(["Source : Démarche Numérique", "Source : Onagre"]);
+    expect(chips.map((c) => c.label)).toEqual(["Source : Démarches Numériques", "Source : Onagre"]);
     expect(chips[1].next.source).toEqual(["demarche_numerique"]);
     expect(countActiveFilters(makeQuery({ source: ["demarche_numerique", "onagre"] }))).toBe(2);
   });

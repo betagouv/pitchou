@@ -39,7 +39,7 @@
   <div class={ROW_CLASS}>
     <label id="active-demande-label" class={LABEL_CLASS} for="active-demande">
       <span class="fr-icon-links-line {ICON_CLASS}" aria-hidden="true"></span>
-      Autres dossiers liés au projet
+      Demandes du projet
     </label>
     <DemandeSwitcher {demandes} {dossierId} onSelect={select} labelId="active-demande-label" />
   </div>

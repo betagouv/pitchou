@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 test.each([false, true])(
-  "downloads the filtered demandes and tracks the export click, followed=%s",
+  "downloads the filtered dossiers and tracks the export click, followed=%s",
   async (followedOnly) => {
     const exporterDossiers = vi.fn().mockResolvedValue(new Blob(["export"]));
     const creerEvenementMetrique = vi.fn().mockResolvedValue(undefined);
@@ -33,11 +33,11 @@ test.each([false, true])(
       details: { page: followedOnly ? "mes-dossiers" : "tous-les-dossiers" },
     });
     await expect.element(page.getByRole("dialog")).toBeVisible();
-    await expect.element(page.getByText("2 demandes", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("2 dossiers", { exact: true })).toBeVisible();
     await expect.element(page.getByText("Instruction", { exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Format du fichier" }).click();
     await page.getByRole("option", { name: "CSV, compatible avec Grist" }).click();
-    await page.getByRole("button", { name: "Télécharger l'export" }).click();
+    await page.getByRole("button", { name: "Télécharger l’export" }).click();
     await expect.element(page.getByRole("dialog", { includeHidden: true })).not.toBeVisible();
     expect(exporterDossiers).toHaveBeenCalledWith(
       followedOnly ? "followed" : "service",
@@ -72,14 +72,14 @@ test("prevents duplicate exports and allows retry after failure", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   render(DossiersExportButton, { query: "", total: 1 });
   await page.getByRole("button", { name: "Exporter les dossiers", exact: true }).click();
-  await page.getByRole("button", { name: "Télécharger l'export" }).click();
+  await page.getByRole("button", { name: "Télécharger l’export" }).click();
   await expect.element(page.getByRole("button", { name: "Export en cours…" })).toBeDisabled();
   reject(new Error("Network failed"));
   await expect
     .element(page.getByRole("alert"))
-    .toMatchTextContent("L'export des dossiers a échoué. Veuillez réessayer.");
+    .toMatchTextContent("L’export des dossiers a échoué. Veuillez réessayer.");
   expect(creerEvenementMetrique).toHaveBeenCalledOnce();
-  await page.getByRole("button", { name: "Télécharger l'export" }).click();
+  await page.getByRole("button", { name: "Télécharger l’export" }).click();
   expect(exporterDossiers).toHaveBeenCalledTimes(2);
   expect(exporterDossiers).toHaveBeenLastCalledWith("service", "ods", undefined, "");
   await expect.poll(() => creerEvenementMetrique.mock.calls.length).toBe(2);
@@ -93,11 +93,11 @@ test("shows an empty result count and disables downloading", async () => {
   store.capabilities = { exporterDossiers: vi.fn() };
   render(DossiersExportButton, { query: "" });
   await page.getByRole("button", { name: "Exporter les dossiers", exact: true }).click();
-  await expect.element(page.getByText("0 demande", { exact: true })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Télécharger l'export" })).toBeDisabled();
+  await expect.element(page.getByText("0 dossier", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Télécharger l’export" })).toBeDisabled();
 });
 
-test("server export sends the full query with no visible-page ids and announces matching demandes", async () => {
+test("server export sends the full query with no visible-page ids and announces matching dossiers", async () => {
   const exporterDossiers = vi.fn().mockResolvedValue(new Blob(["export"]));
   store.capabilities = { exporterDossiers };
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
@@ -107,7 +107,7 @@ test("server export sends the full query with no visible-page ids and announces 
     total: 32,
   });
   await page.getByRole("button", { name: "Exporter les dossiers", exact: true }).click();
-  await expect.element(page.getByText("32 demandes", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Télécharger l'export" }).click();
+  await expect.element(page.getByText("32 dossiers", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Télécharger l’export" }).click();
   expect(exporterDossiers).toHaveBeenCalledWith("france", "ods", undefined, "q=marais&page=3");
 });

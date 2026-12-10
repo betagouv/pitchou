@@ -110,7 +110,7 @@ test("les sources cochées alimentent le brouillon de filtres", async () => {
 
   await expect.element(page.getByRole("group", { name: "Source" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Onagre" }).click();
-  await page.getByRole("checkbox", { name: "Démarche Numérique" }).click();
+  await page.getByRole("checkbox", { name: "Démarches Numériques" }).click();
 
   expect(draft.source).toEqual(["demarche_numerique", "onagre"]);
 });

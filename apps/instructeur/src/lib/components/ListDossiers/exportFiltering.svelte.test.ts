@@ -51,11 +51,11 @@ test.each([false, true])(
     await screen.findByText("Projet 11");
     expect(screen.getAllByTestId("card-dossier")).toHaveLength(10);
     await page.getByRole("button", { name: "Exporter les dossiers", exact: true }).click();
-    await expect.element(page.getByText("22 demandes", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("22 dossiers", { exact: true })).toBeVisible();
     await expect
       .element(page.getByRole("dialog").getByText("À enjeu", { exact: true }))
       .toBeVisible();
-    await page.getByRole("button", { name: "Télécharger l'export" }).click();
+    await page.getByRole("button", { name: "Télécharger l’export" }).click();
     expect(exporterDossiers).toHaveBeenCalledWith(
       followedOnly ? "followed" : "service",
       "ods",

@@ -16,7 +16,7 @@ export const filterableDossierSources = ["demarche_numerique", "onagre"] as cons
 export type FilterableDossierSource = (typeof filterableDossierSources)[number];
 
 export const FILTERABLE_DOSSIER_SOURCE_LABEL: Record<FilterableDossierSource, string> = {
-  demarche_numerique: "Démarche Numérique",
+  demarche_numerique: "Démarches Numériques",
   onagre: "Onagre",
 };
 

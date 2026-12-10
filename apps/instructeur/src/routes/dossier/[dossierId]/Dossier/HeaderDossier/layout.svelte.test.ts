@@ -96,7 +96,7 @@ test.each([390, 1024, 1440])(
     const title = screen.getByRole("heading", { level: 2, name: dossier.name! });
     expect(title.tagName).toBe("H2");
     const switcher = await screen.findByRole("button", {
-      name: "Autres dossiers liés au projet Demande initiale",
+      name: "Demandes du projet Demande initiale",
     });
     expect(header.contains(switcher)).toBe(false);
     expect(screen.getByRole("tabpanel", { name: "Instruction" }).contains(switcher)).toBe(true);

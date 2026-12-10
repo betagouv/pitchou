@@ -95,7 +95,7 @@
       id="demande-switcher-menu"
       bind:this={menu}
       role="menu"
-      aria-label="Demandes du dossier"
+      aria-label="Demandes du projet"
       class="absolute left-0 top-[calc(100%+0.5rem)] z-30 max-h-80 w-[28rem] max-w-[calc(100vw-4rem)] overflow-y-auto rounded border border-[var(--border-default-grey)] bg-[var(--background-default-grey)] p-1 shadow-lg"
     >
       {#each demandes as demande (demande.id)}

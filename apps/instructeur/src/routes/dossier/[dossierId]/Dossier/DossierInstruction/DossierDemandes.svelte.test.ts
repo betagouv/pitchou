@@ -24,15 +24,16 @@ const workspace = (labels: string[]): DossierWorkspace => ({
   })),
 });
 
-test("a project with several demandes lists them all next to « Autres dossiers liés au projet »", async () => {
+test("a project with several demandes lists them all next to « Demandes du projet »", async () => {
   vi.mocked(fetchDossierWorkspace).mockResolvedValue(
     workspace(["2021-01158-041-001 — Cannes (06)", "2021-01158-041-005 — Nice (06)"]),
   );
   render(DossierDemandes, { dossierId: 123 });
   const switcher = await screen.findByRole("button", {
-    name: "Autres dossiers liés au projet 2021-01158-041-001 — Cannes (06)",
+    name: "Demandes du projet 2021-01158-041-001 — Cannes (06)",
   });
   await fireEvent.click(switcher);
+  expect(screen.getByRole("menu", { name: "Demandes du projet" })).toBeTruthy();
   const options = screen.getAllByRole("menuitemradio");
   expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false"]);
   expect(options[1].textContent).toContain("2021-01158-041-005 — Nice (06)");
@@ -44,5 +45,5 @@ test("a demande alone in its project shows no row", async () => {
   await waitFor(() => expect(fetchDossierWorkspace).toHaveBeenCalled());
   await vi.mocked(fetchDossierWorkspace).mock.results[0].value;
   await tick();
-  expect(screen.queryByText("Autres dossiers liés au projet")).toBeNull();
+  expect(screen.queryByText("Demandes du projet")).toBeNull();
 });
