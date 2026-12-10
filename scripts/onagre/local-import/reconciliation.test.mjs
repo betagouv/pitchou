@@ -1,9 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  findOnagreCandidates,
-  createOnagreMatcher,
-} from "../../../libs/server/src/onagre/reconciliation.ts";
+import { findOnagreCandidates, createOnagreMatcher } from "./matcher.mjs";
 import { reconciliationSource, assertNoUnreviewedDuplicates } from "./reconciliation.mjs";
 import { initialize } from "./connection.mjs";
 import { databaseTestClient, databaseTestsSkipped } from "./disposable.mjs";

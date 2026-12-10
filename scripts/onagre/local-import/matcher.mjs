@@ -1,33 +1,29 @@
-export type ReconciliationSource = {
-  projectId: string;
-  projectCode?: string | null;
-  name?: string | null;
-  departments: string[];
-  demandes: { id: string; code?: string | null }[];
-};
+/**
+ * @typedef {{
+ *   projectId: string;
+ *   projectCode?: string | null;
+ *   name?: string | null;
+ *   departments: string[];
+ *   demandes: { id: string; code?: string | null }[];
+ * }} ReconciliationSource
+ * @typedef {{
+ *   id: number;
+ *   name?: string | null;
+ *   onagre_demande_identifier?: string | null;
+ *   departments?: unknown;
+ *   primary_department?: string | null;
+ * }} ReconciliationTarget
+ * @typedef {{
+ *   dossierId: number;
+ *   reasons: ("demande_reference" | "project_reference" | "same_name_and_department" | "similar_name_and_department")[];
+ *   demandeIds: string[];
+ *   reference: string | null;
+ *   name: string | null;
+ * }} ReconciliationCandidate
+ */
 
-export type ReconciliationTarget = {
-  id: number;
-  name?: string | null;
-  onagre_demande_identifier?: string | null;
-  departments?: unknown;
-  primary_department?: string | null;
-};
-
-export type ReconciliationCandidate = {
-  dossierId: number;
-  reasons: (
-    | "demande_reference"
-    | "project_reference"
-    | "same_name_and_department"
-    | "similar_name_and_department"
-  )[];
-  demandeIds: string[];
-  reference: string | null;
-  name: string | null;
-};
-
-function normalizeOnagreReference(value: string | null | undefined): string {
+/** @param {string | null | undefined} value */
+function normalizeOnagreReference(value) {
   return (value ?? "")
     .normalize("NFKC")
     .replaceAll(/[‐‑‒–—−]/gu, "-")
@@ -36,8 +32,11 @@ function normalizeOnagreReference(value: string | null | undefined): string {
     .toLowerCase();
 }
 
-/** Extract complete codes without accepting numeric prefixes of longer references. */
-function onagreReferences(value: string | null | undefined): Set<string> {
+/**
+ * Extract complete codes without accepting numeric prefixes of longer references.
+ * @param {string | null | undefined} value
+ */
+function onagreReferences(value) {
   const normalized = normalizeOnagreReference(value);
   return new Set([
     ...(normalized ? [normalized] : []),
@@ -45,7 +44,8 @@ function onagreReferences(value: string | null | undefined): Set<string> {
   ]);
 }
 
-const normalizeName = (value: string | null | undefined) =>
+/** @param {string | null | undefined} value */
+const normalizeName = (value) =>
   (value ?? "")
     .normalize("NFD")
     .replaceAll(/\p{Diacritic}/gu, "")
@@ -57,29 +57,39 @@ const stopWords = new Set(
     " ",
   ),
 );
-const words = (name: string) =>
+/** @param {string} name */
+const words = (name) =>
   new Set(name.split(" ").filter((word) => word.length > 2 && !stopWords.has(word)));
 
-/** Candidates require review; even a code can refer to a related or older demande. */
-export function findOnagreCandidates(
-  source: ReconciliationSource,
-  targets: ReconciliationTarget[],
-): ReconciliationCandidate[] {
+/**
+ * Candidates require review; even a code can refer to a related or older demande.
+ * @param {ReconciliationSource} source
+ * @param {ReconciliationTarget[]} targets
+ * @returns {ReconciliationCandidate[]}
+ */
+export function findOnagreCandidates(source, targets) {
   return createOnagreMatcher(targets)(source);
 }
 
-/** Index existing records once for a full-dump reconciliation. */
-export function createOnagreMatcher(targets: ReconciliationTarget[]) {
-  const references = new Map<string, Set<ReconciliationTarget>>();
-  const departments = new Map<string, Set<ReconciliationTarget>>();
-  const names = new Map<number, string>();
-  function index(
-    map: Map<string, Set<ReconciliationTarget>>,
-    key: string,
-    target: ReconciliationTarget,
-  ) {
+/**
+ * Index existing records once for a full-dump reconciliation.
+ * @param {ReconciliationTarget[]} targets
+ */
+export function createOnagreMatcher(targets) {
+  /** @type {Map<string, Set<ReconciliationTarget>>} */
+  const references = new Map();
+  /** @type {Map<string, Set<ReconciliationTarget>>} */
+  const departments = new Map();
+  /** @type {Map<number, string>} */
+  const names = new Map();
+  /**
+   * @param {Map<string, Set<ReconciliationTarget>>} map
+   * @param {string} key
+   * @param {ReconciliationTarget} target
+   */
+  function index(map, key, target) {
     if (!map.has(key)) map.set(key, new Set());
-    map.get(key)!.add(target);
+    map.get(key).add(target);
   }
   for (const target of targets) {
     for (const reference of onagreReferences(target.onagre_demande_identifier))
@@ -91,18 +101,25 @@ export function createOnagreMatcher(targets: ReconciliationTarget[]) {
       if (typeof department === "string") index(departments, department, target);
     names.set(target.id, normalizeName(target.name));
   }
-  return (source: ReconciliationSource): ReconciliationCandidate[] => {
+  /**
+   * @param {ReconciliationSource} source
+   * @returns {ReconciliationCandidate[]}
+   */
+  return (source) => {
     const projectCode = normalizeOnagreReference(source.projectCode);
     const name = normalizeName(source.name);
     const tokens = words(name);
-    const candidates: ReconciliationCandidate[] = [];
-    const possible = new Set<ReconciliationTarget>();
+    /** @type {ReconciliationCandidate[]} */
+    const candidates = [];
+    /** @type {Set<ReconciliationTarget>} */
+    const possible = new Set();
     for (const reference of [
       projectCode,
       ...source.demandes.map((d) => normalizeOnagreReference(d.code)),
     ])
       for (const target of references.get(reference) ?? []) possible.add(target);
-    const sameDepartmentTargets = new Set<ReconciliationTarget>();
+    /** @type {Set<ReconciliationTarget>} */
+    const sameDepartmentTargets = new Set();
     for (const department of source.departments)
       for (const target of departments.get(department) ?? []) {
         possible.add(target);
@@ -116,12 +133,13 @@ export function createOnagreMatcher(targets: ReconciliationTarget[]) {
             .map((d) => d.id),
         ),
       ];
-      const reasons: ReconciliationCandidate["reasons"] = [];
+      /** @type {ReconciliationCandidate["reasons"]} */
+      const reasons = [];
       if (demandeIds.length > 0) reasons.push("demande_reference");
       if (projectCode && references.get(projectCode)?.has(target))
         reasons.push("project_reference");
       const sameDepartment = sameDepartmentTargets.has(target);
-      const otherName = names.get(target.id)!;
+      const otherName = names.get(target.id);
       if (sameDepartment && name && name === otherName) reasons.push("same_name_and_department");
       else if (sameDepartment && tokens.size >= 3) {
         const other = words(otherName);
