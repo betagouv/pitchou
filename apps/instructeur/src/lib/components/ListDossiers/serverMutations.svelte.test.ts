@@ -132,7 +132,9 @@ test("a follow change clicked without focusing the star leaves the focus alone",
   (document.activeElement as HTMLElement | null)?.blur();
   await fireEvent.click(screen.getByRole("button", { name: "Ne plus suivre" }));
   await screen.findByText(/Vous ne suivez aucun dossier/u);
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 50);
+  });
   expect(document.activeElement).toBe(document.body);
 });
 
