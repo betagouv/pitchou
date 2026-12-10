@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import {
-  updatePorteurFromAdmin,
-  type AdminPorteurUpdate,
-} from "@pitchou/server/database/dossier_admin/porteur.ts";
+import { updatePorteurFromAdmin } from "@pitchou/server/database/dossier_admin/porteur.ts";
+import type { AdminPorteurUpdate } from "@pitchou/types/porteurDeProjet.ts";
 import { savePorteursDeProjet } from "@pitchou/server/database/porteur_de_projet.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { EntrepriseSiret } from "@pitchou/types/database/public/Entreprise.ts";
@@ -104,14 +102,8 @@ test("Onagre personne morale sans SIRET edits and SIRET upgrades preserve contac
   expect(audit[1].data.before).toEqual(verified);
 });
 
-test("Pitchou dossiers can use the same narrow porteur update", async () => {
-  const actor = await administrator();
-  const dossier = await createDossier(fixture.db, { source: "pitchou" });
-  await save(dossier.id, declared, actor);
-  expect(await fixture.db("personne_morale_sans_siret")).toHaveLength(1);
-});
-
-test.each(["demarche_numerique", "unknown", "gunenv", "import_fichier"])(
+// Pitchou dossiers change their porteur with their other relations, never through this route.
+test.each(["pitchou", "demarche_numerique", "unknown", "gunenv", "import_fichier"])(
   "rejects source %s without changing its porteur, contacts or audit",
   async (source) => {
     const { db } = fixture;

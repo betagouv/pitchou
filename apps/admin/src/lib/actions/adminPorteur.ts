@@ -1,10 +1,6 @@
-import type { PorteurDeProjetPersonneMoraleSansSiret } from "@pitchou/types/porteurDeProjet.ts";
+import type { AdminPorteurUpdate } from "@pitchou/types/porteurDeProjet.ts";
 import type { AdminDossierDetail } from "./adminDossierTypes.ts";
 import { checkResponse } from "./adminResponse.ts";
-
-export type AdminPorteurUpdate =
-  | PorteurDeProjetPersonneMoraleSansSiret
-  | { type: "entreprise"; siret: string };
 
 export async function updateDossierPorteur(
   dossierId: number,
@@ -15,6 +11,6 @@ export async function updateDossierPorteur(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ porteur_de_projet: porteur }),
   });
-  await checkResponse(response, "de l'enregistrement du porteur de projet");
+  await checkResponse(response, "de l’enregistrement du porteur de projet");
   return (await response.json()) as AdminDossierDetail;
 }

@@ -2,10 +2,7 @@ import type { Knex } from "knex";
 import { isPersonneMoraleSansSiret } from "@pitchou/common/personneMoraleSansSiret.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
-import type {
-  PorteurDeProjetPersonneMoraleSansSiret,
-  PorteurDeProjetEntreprise,
-} from "@pitchou/types/porteurDeProjet.ts";
+import type { AdminPorteurUpdate } from "@pitchou/types/porteurDeProjet.ts";
 import { audit } from "../../administration/audit.ts";
 import { savePorteursDeProjet } from "../porteur_de_projet.ts";
 import {
@@ -15,18 +12,17 @@ import {
 } from "../dossier/porteur.ts";
 import { DossierManagedByDnError, DossierNotFoundError } from "./errors.ts";
 
-export type AdminPorteurUpdate =
-  | PorteurDeProjetPersonneMoraleSansSiret
-  | Pick<PorteurDeProjetEntreprise, "type" | "siret">;
-
 export class DossierPorteurReadOnlyError extends Error {
   constructor(dossierId: DossierId) {
-    super(`Le porteur du dossier ${dossierId} ne peut pas être modifié depuis l'administration.`);
+    super(`Le porteur du dossier ${dossierId} ne peut pas être modifié depuis l’administration.`);
     this.name = "DossierPorteurReadOnlyError";
   }
 }
 
-/** Changes only the porteur. Imported contacts and legacy identities remain attached. */
+/**
+ * Changes only the porteur of an Onagre dossier. Imported contacts and legacy identities remain
+ * attached. Pitchou dossiers change their porteur with their other relations.
+ */
 export async function updatePorteurFromAdmin(
   dossierId: DossierId,
   porteur: AdminPorteurUpdate,
@@ -37,8 +33,7 @@ export async function updatePorteurFromAdmin(
   if (!dossier) throw new DossierNotFoundError(dossierId);
   if (dossier.source === "demarche_numerique")
     throw new DossierManagedByDnError(dossierId, ["porteur_de_projet"]);
-  if (dossier.source !== "onagre" && dossier.source !== "pitchou")
-    throw new DossierPorteurReadOnlyError(dossierId);
+  if (dossier.source !== "onagre") throw new DossierPorteurReadOnlyError(dossierId);
   if (
     !(
       isPersonneMoraleSansSiret(porteur) ||

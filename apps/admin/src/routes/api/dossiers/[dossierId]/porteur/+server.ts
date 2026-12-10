@@ -6,8 +6,8 @@ import { readJsonObject, rejectUnknownProperties } from "#lib/server/requestVali
 import {
   DossierPorteurReadOnlyError,
   updatePorteurFromAdmin,
-  type AdminPorteurUpdate,
 } from "@pitchou/server/database/dossier_admin/porteur.ts";
+import type { AdminPorteurUpdate } from "@pitchou/types/porteurDeProjet.ts";
 import { getDossierDetailForAdmin } from "@pitchou/server/database/dossier_admin_list.ts";
 import type { EntrepriseSiret } from "@pitchou/types/database/public/Entreprise.ts";
 import type { RequestHandler } from "./$types";

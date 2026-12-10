@@ -4,6 +4,7 @@
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import type { AdminDossierDetail } from "#lib/actions/adminDossiers.ts";
   import { updateDossierPorteur } from "#lib/actions/adminPorteur.ts";
+  import type { EntrepriseSiret } from "@pitchou/types/database/public/Entreprise.ts";
   import {
     personneMoraleSansSiretErrors,
     personneMoraleSansSiretForm,
@@ -57,7 +58,7 @@
         detail.dossier.id,
         type === "personne_morale_sans_siret"
           ? { type, ...personneMoraleSansSiretPayload(personneMorale) }
-          : { type, siret: siret.replaceAll(" ", "") },
+          : { type, siret: siret.replaceAll(" ", "") as EntrepriseSiret },
       );
       await onSaved(updated);
       confirmSaved();

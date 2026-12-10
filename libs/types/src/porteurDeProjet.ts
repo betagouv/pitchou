@@ -20,6 +20,11 @@ export type PorteurDeProjet =
   | PorteurDeProjetEntreprise
   | PorteurDeProjetPersonneMoraleSansSiret;
 
+/** The porteur an administrator may set on an Onagre dossier: a personne morale only. */
+export type AdminPorteurUpdate =
+  | PorteurDeProjetPersonneMoraleSansSiret
+  | Pick<PorteurDeProjetEntreprise, "type" | "siret">;
+
 export type PorteurDeProjetSummary =
   | Pick<PorteurDeProjetPersonnePhysique, "type" | "first_names" | "last_name">
   | Pick<PorteurDeProjetEntreprise, "type" | "siret" | "legal_name">
