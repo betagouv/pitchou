@@ -38,6 +38,7 @@ export async function loadOptions(
       `cross join lateral json_array_elements_text(${jsonArraySql("d.departments")}) as dep(code)`,
     )
     .select("dep.code", db.raw("bool_or(access.access <> 'lecture') as assigned"))
+    .whereNotNull("dep.code")
     .groupBy("dep.code");
   const followers: { email: string }[] = await scopedQuery(db, userId, scope)
     .from("scoped_dossiers as access")

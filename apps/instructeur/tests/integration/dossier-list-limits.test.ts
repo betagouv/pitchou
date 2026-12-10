@@ -39,6 +39,24 @@ test("date bounds reach the calendar's ends but impossible dates are refused", a
   }
 });
 
+test("options skip a null element of a dossier's départements", async () => {
+  const id = data.dossiers[16]!.id;
+  await fixture
+    .db("dossier")
+    .where({ id })
+    .update({ departments: JSON.stringify(["33", null, "47"]) });
+  try {
+    const options = await getDossiersListOptions(data.user, "all", fixture.db);
+    expect(options.assignedDepartments).toEqual(["24", "33", "47"]);
+    expect(options.unofficialDepartments).toEqual(["20"]);
+  } finally {
+    await fixture
+      .db("dossier")
+      .where({ id })
+      .update({ departments: JSON.stringify(["33", "47"]) });
+  }
+});
+
 test("list, options and export reads run under a statement timeout", async () => {
   const sql: string[] = [];
   const record = ({ sql: statement }: { sql: string }) => sql.push(statement);

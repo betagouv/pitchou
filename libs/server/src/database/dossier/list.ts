@@ -13,7 +13,7 @@ import { readParams } from "./list/params.ts";
 import { filteredQuery, pageQuery, scopedQuery } from "./list/query.ts";
 import { loadOptions } from "./list/options.ts";
 
-/** A list, options or export read never holds a connection longer than this. */
+/** Each SQL statement of a list, options or export read is cancelled past this duration. */
 const STATEMENT_TIMEOUT = "15s";
 
 function readSnapshot<T>(
