@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 import { buildDossiersSearchParams, readDossiersQuery, type DossiersQuery } from "./query.ts";
-import { navigateDossiers } from "./navigation.ts";
+import { navigateDossiers, type ListGoto } from "./navigation.ts";
 
 const unsavedQueries = new Map<string, string>();
 
@@ -49,18 +49,22 @@ function saveDossiersQuery(email: string, pathname: string, query: DossiersQuery
   }
 }
 
-/** Restore bare list URLs, leaving explicit URL queries in charge of the current view. */
+/**
+ * Restore bare list URLs, leaving explicit URL queries in charge of the current view. A history
+ * traversal shows its entry as it was, even one without any query.
+ */
 export function rememberDossiersQuery(
   getEmail: () => string,
   route: { url: { href: string } },
-  goto: (url: string | URL, options: { replace: boolean; reset: boolean }) => unknown,
-): (next: DossiersQuery) => unknown {
+  goto: ListGoto,
+  isHistoryTraversal: () => boolean,
+): (next: DossiersQuery, replace?: boolean) => Promise<boolean> {
   $effect(() => {
     const email = getEmail();
     const url = new URL(route.url.href);
     const key = storageKey(email, url.pathname);
     if (!key) return;
-    if (QUERY_PARAMS.some((param) => url.searchParams.has(param))) {
+    if (QUERY_PARAMS.some((param) => url.searchParams.has(param)) || untrack(isHistoryTraversal)) {
       saveDossiersQuery(email, url.pathname, readDossiersQuery(url.searchParams));
       return;
     }
@@ -71,15 +75,15 @@ export function rememberDossiersQuery(
       if (params.size === 0) return;
       const restored = new URL(url.href);
       for (const [name, value] of params) restored.searchParams.append(name, value);
-      untrack(() => goto(restored, { replace: true, reset: false }));
+      untrack(() => goto(restored.href, { replace: true, reset: false }));
     } catch {
       // Keep the URL usable when stored preferences cannot be read.
     }
   });
 
-  return (next) => {
+  return (next, replace) => {
     const url = new URL(route.url.href);
     saveDossiersQuery(getEmail(), url.pathname, next);
-    return navigateDossiers(goto, url.pathname, next);
+    return navigateDossiers(goto, url, next, replace);
   };
 }

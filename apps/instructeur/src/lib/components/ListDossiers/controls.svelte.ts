@@ -9,7 +9,7 @@ import {
   serviceLabel,
 } from "./listModel.ts";
 import { sendDossierSearchEvent } from "#lib/shared/aarri.ts";
-import { page } from "$app/state";
+import { navigating, page } from "$app/state";
 import { goto } from "$app/navigation";
 import { untrack, onDestroy } from "svelte";
 import { rememberDossiersQuery } from "./persistence.svelte.ts";
@@ -31,6 +31,8 @@ class DossiersControls {
   private filterParamsAtOpening = "";
   /** Search params this drawer session navigated to, so their late landing keeps it open */
   private drawerTargets = new Set<string>();
+  /** Whether this drawer session added its history entry, which its later changes replace */
+  private drawerEntryAdded = false;
   private searchVersion = 0;
   private statusTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingSearch = $state<DossiersQuery>();
@@ -46,7 +48,12 @@ class DossiersControls {
   constructor(getProps: () => ListDossiersProps) {
     this.getProps = getProps;
     // Saved preferences restore bare list URLs; the URL owns the applied query.
-    this.persistedNavigate = rememberDossiersQuery(() => this.props.email ?? "", page, goto);
+    this.persistedNavigate = rememberDossiersQuery(
+      () => this.props.email ?? "",
+      page,
+      goto,
+      () => navigating.type === "popstate",
+    );
     this.trackQuery();
     this.trackFilters();
     this.trackFeedback();
@@ -56,13 +63,14 @@ class DossiersControls {
     });
   }
 
-  navigate = (next: DossiersQuery) => this.persistedNavigate(next);
+  /** Validated changes add a history entry; `replace` keeps live ones, like typing, in place. */
+  navigate = (next: DossiersQuery, replace = false) => this.persistedNavigate(next, replace);
   onSort = (sort: SortKey, order: SortOrder) =>
     this.navigate({ ...copyDossiersQuery(this.query), sort, order });
 
-  applySearch = async (next: DossiersQuery) => {
+  applySearch = async (next: DossiersQuery, replace = false) => {
     const version = ++this.searchVersion;
-    await this.navigate(next);
+    await this.navigate(next, replace);
     if (version !== this.searchVersion || this.props.loading || this.props.loadError) return;
     this.pendingSearch = next;
   };
@@ -77,6 +85,7 @@ class DossiersControls {
     this.draft = copyDossiersQuery(this.query);
     this.filterParamsAtOpening = buildDossiersSearchParams({ ...this.query, page: 1 }).toString();
     this.drawerTargets.clear();
+    this.drawerEntryAdded = false;
     this.modalOpen = true;
   };
 
@@ -87,9 +96,9 @@ class DossiersControls {
     return { ...copyDossiersQuery(this.draft), page: unchanged ? this.draft.page : 1 };
   }
 
-  private navigateToDraft(target = this.filterTarget()) {
+  private async navigateToDraft(target = this.filterTarget()) {
     this.drawerTargets.add(buildDossiersSearchParams(target).toString());
-    return this.navigate(target);
+    if (await this.navigate(target, this.drawerEntryAdded)) this.drawerEntryAdded = true;
   }
 
   closeFilters = () => {
@@ -100,7 +109,7 @@ class DossiersControls {
 
   applyFilters = () => {
     this.modalOpen = false;
-    void this.applySearch({ ...copyDossiersQuery(this.draft), page: 1 });
+    void this.applySearch({ ...copyDossiersQuery(this.draft), page: 1 }, this.drawerEntryAdded);
   };
 
   private trackQuery() {

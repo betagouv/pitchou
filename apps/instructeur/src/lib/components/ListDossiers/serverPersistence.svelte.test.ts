@@ -4,7 +4,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", async () => {
   const { reactive } = await import("../../../../tests/helpers/reactive.svelte.ts");
-  return { page: reactive({ url: new URL("http://localhost/tous-les-dossiers") }) };
+  return {
+    page: reactive({ url: new URL("http://localhost/tous-les-dossiers") }),
+    navigating: reactive({ type: null }),
+  };
 });
 vi.mock("#lib/shared/aarri.ts", () => ({
   sendEvenement: vi.fn(),
@@ -66,7 +69,7 @@ test("a bare server list URL restores the saved query and requests it", async ()
     .toBe(true);
 });
 
-test("a server list search is saved with the current filters and adds a history entry", async () => {
+test("a server list search is saved with the current filters and replaces the history entry", async () => {
   state.url = new URL(`${origin}?phase=Instruction`);
   mockRequests();
   render(TousPage);
@@ -74,7 +77,7 @@ test("a server list search is saved with the current filters and adds a history 
   await fireEvent.input(screen.getByRole("searchbox"), { target: { value: "marais" } });
   await expect.poll(() => state.url.searchParams.get("q")).toBe("marais");
   expect(state.url.searchParams.get("phase")).toBe("Instruction");
-  expect(vi.mocked(goto).mock.lastCall?.[1]).toMatchObject({ replace: false });
+  expect(vi.mocked(goto).mock.lastCall?.[1]).toMatchObject({ replace: true });
   const saved = new URLSearchParams(localStorage.getItem(storageKey) ?? "");
   expect(saved.get("q")).toBe("marais");
   expect(saved.get("phase")).toBe("Instruction");

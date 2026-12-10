@@ -87,15 +87,22 @@ describe("localisation URL and reset", () => {
     });
   });
 
-  test("navigation persists national none, returns to the path on reset and adds history", () => {
+  test("navigation persists national none, returns to the path on reset and only adds history for validated changes", async () => {
     const goto = vi.fn();
-    navigateDossiers(goto, "/tous-les-dossiers", { ...france, departementSelection: "none" });
+    const list = new URL("http://localhost/tous-les-dossiers");
+    const none = { ...france, departementSelection: "none" as const };
+    expect(await navigateDossiers(goto, list, none)).toBe(true);
     expect(goto.mock.lastCall).toEqual([
       "?localisation=france&departements=none",
       { replace: false, reset: false },
     ]);
-    navigateDossiers(goto, "/tous-les-dossiers", assigned);
-    expect(goto.mock.lastCall?.[0]).toBe("/tous-les-dossiers");
+    const nationalNone = new URL("?localisation=france&departements=none", list);
+    await navigateDossiers(goto, nationalNone, assigned, true);
+    expect(goto.mock.lastCall).toEqual(["/tous-les-dossiers", { replace: true, reset: false }]);
+    goto.mockClear();
+    expect(await navigateDossiers(goto, nationalNone, none)).toBe(false);
+    expect(await navigateDossiers(goto, list, assigned)).toBe(false);
+    expect(goto).not.toHaveBeenCalled();
   });
 });
 

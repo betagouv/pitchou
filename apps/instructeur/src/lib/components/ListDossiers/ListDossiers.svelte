@@ -61,7 +61,7 @@
     sortKey={controls.query.sort}
     sortOrder={controls.query.order}
     onSearch={(text) =>
-      controls.applySearch({ ...copyDossiersQuery(controls.query), text, page: 1 })}
+      controls.applySearch({ ...copyDossiersQuery(controls.query), text, page: 1 }, true)}
     onToggleWithoutInstructeur={() =>
       controls.applySearch(toggleQuickFilter(controls.query, "withoutInstructeur"))}
     onToggleEnjeu={() => controls.applySearch(toggleQuickFilter(controls.query, "enjeu"))}
@@ -110,7 +110,7 @@
     requestedPage={server.result?.page ?? controls.query.page}
     pageSize={controls.query.pageSize}
     onPageSizeChange={(pageSize) =>
-      controls.navigate({ ...copyDossiersQuery(controls.query), pageSize, page: 1 })}
+      controls.navigate({ ...copyDossiersQuery(controls.query), pageSize, page: 1 }, true)}
     searchText={controls.query.text}
     wholeListEmpty={server.result?.scopeTotal === 0}
     followedIds={followRelations?.get(email) ?? new Set()}

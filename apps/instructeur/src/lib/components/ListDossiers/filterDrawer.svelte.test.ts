@@ -5,7 +5,10 @@ import { userEvent } from "vitest/browser";
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", async () => {
   const { reactive } = await import("../../../../tests/helpers/reactive.svelte.ts");
-  return { page: reactive({ url: new URL("http://localhost/tous-les-dossiers") }) };
+  return {
+    page: reactive({ url: new URL("http://localhost/tous-les-dossiers") }),
+    navigating: reactive({ type: null }),
+  };
 });
 vi.mock("#lib/shared/aarri.ts", () => ({
   sendEvenement: vi.fn(),
