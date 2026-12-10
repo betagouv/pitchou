@@ -5,13 +5,34 @@ import type { DossierCreationModel } from "./state.ts";
 const nullable = (value: string) => value.trim() || null;
 
 export function buildCreationRelations(model: DossierCreationModel): AdminDossierRelationsPayload {
+  const email = nullable(model.contactEmail);
+  const phone = nullable(model.contactPhone);
+  if (model.demandeurType === "personne_morale_sans_siret") {
+    // Only the contact phone and email are shown: the personne contact fields of a SIRET porteur
+    // stay hidden and are never sent.
+    const contact = {
+      type: "representant" as const,
+      last_name: "",
+      first_names: "",
+      email,
+      phone,
+      role: null,
+    };
+    return {
+      demandeur_type: "personne_morale_sans_siret",
+      demandeur_personne_morale_sans_siret: personneMoraleSansSiretPayload(
+        model.personneMoraleSansSiret,
+      ),
+      demandeur_personne_physique: null,
+      demandeur_personne_morale: null,
+      identites: email || phone ? [contact] : [],
+    };
+  }
   const isPhysical = model.demandeurType === "personne_physique";
   const lastName = (isPhysical ? model.physicalLastName : model.personneContactLastName).trim();
   const firstNames = (
     isPhysical ? model.physicalFirstNames : model.personneContactFirstNames
   ).trim();
-  const email = nullable(model.contactEmail);
-  const phone = nullable(model.contactPhone);
   const role = nullable(isPhysical ? model.physicalQualification : model.personneContactRole);
   const identity = {
     type: isPhysical ? ("demandeur" as const) : ("representant" as const),
@@ -21,17 +42,6 @@ export function buildCreationRelations(model: DossierCreationModel): AdminDossie
     phone,
     role,
   };
-  if (model.demandeurType === "personne_morale_sans_siret") {
-    return {
-      demandeur_type: "personne_morale_sans_siret",
-      demandeur_personne_morale_sans_siret: personneMoraleSansSiretPayload(
-        model.personneMoraleSansSiret,
-      ),
-      demandeur_personne_physique: null,
-      demandeur_personne_morale: null,
-      identites: lastName || firstNames || email || phone || role ? [identity] : [],
-    };
-  }
   if (isPhysical) {
     return {
       demandeur_type: "personne_physique",

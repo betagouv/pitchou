@@ -75,6 +75,33 @@ describe("dossier creation model", () => {
       expect.objectContaining({ type: "representant", role: "Directrice" }),
     ]);
   });
+  it("never sends the hidden personne contact of a personne morale sans SIRET", () => {
+    const model = createDossierCreationModel();
+    // Typed for a SIRET porteur before switching to a personne morale sans SIRET.
+    Object.assign(model, {
+      demandeurType: "personne_morale_sans_siret",
+      personneMoraleSansSiret: { name: "Association du lac", address: "", siren: "" },
+      personneContactLastName: "Durand",
+      personneContactFirstNames: "Lou",
+      personneContactRole: "Directrice",
+    } satisfies Partial<typeof model>);
+    expect(buildCreationPayload(model).relations.identites).toEqual([]);
+    model.contactEmail = "contact@example.org";
+    expect(buildCreationPayload(model).relations).toMatchObject({
+      demandeur_type: "personne_morale_sans_siret",
+      demandeur_personne_morale_sans_siret: { name: "Association du lac" },
+      identites: [
+        {
+          type: "representant",
+          last_name: "",
+          first_names: "",
+          email: "contact@example.org",
+          phone: null,
+          role: null,
+        },
+      ],
+    });
+  });
   it("builds a physical demandeur without an identity name and formats a manual address", () => {
     const model = createDossierCreationModel();
     Object.assign(model, {
