@@ -17,13 +17,17 @@ export async function writeContacts(client, sample, dossierId, contacts) {
       const current = (
         await client.query("SELECT * FROM dossier_acteur WHERE id=$1 FOR UPDATE", [actor.target_id])
       ).rows[0];
+      // A contact removed from the dossier in Pitchou stays removed, like a local edit.
+      if (!current) {
+        results.push(...removedContact(person, actor));
+        continue;
+      }
       if (
-        !current ||
         String(current.personne_physique) !== person.target_id ||
         current.dossier !== dossierId ||
         current.involvement !== involvement
       )
-        throw new Error("Imported contact was deleted or reassigned; reconcile before importing");
+        throw new Error("Imported contact was reassigned; reconcile before importing");
       await assertPrivatePerson(client, person.target_id, dossierId);
     }
     const saved = await writeRecord(
@@ -51,4 +55,15 @@ export async function writeContacts(client, sample, dossierId, contacts) {
     );
   }
   return results;
+}
+
+/** The person and contact outcomes of an imported contact deleted in Pitchou. */
+export function removedContact(person, actor) {
+  return [person, actor].map((identity) => ({
+    sourceKey: identity.source_key,
+    table: identity.table_name,
+    targetId: identity.target_id,
+    status: "deleted",
+    preserved: [],
+  }));
 }

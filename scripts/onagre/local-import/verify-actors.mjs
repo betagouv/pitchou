@@ -130,10 +130,33 @@ try {
   const conflict = structuredClone(sample);
   conflict.proposal.contacts[0].values.role = "Conflicting role";
   await rejected(conflict, /Conflict/u);
-  await rejected(sample, /deleted or reassigned/u, () =>
-    client.query("DELETE FROM dossier_acteur WHERE id=$1", [actorId]),
+  // A contact deleted in Pitchou stays deleted and is reported, even when the source changes.
+  await client.query("SAVEPOINT deleted_contact");
+  await client.query("DELETE FROM dossier_acteur WHERE id=$1", [actorId]);
+  const changedSource = structuredClone(sample);
+  changedSource.proposal.contacts[0].values.phone = "0607080910";
+  const afterDeletion = await run(changedSource);
+  assert.deepEqual(
+    afterDeletion.outcomes
+      .filter((x) => x.status === "deleted")
+      .map((x) => [x.sourceKey, x.targetId]),
+    [
+      [`${key}:applicant:person`, personId],
+      [`${key}:applicant:contact`, actorId],
+    ],
   );
-  await rejected(sample, /deleted or reassigned/u, () =>
+  assert.deepEqual(afterDeletion.retainedRemovedRecords, []);
+  assert.equal(
+    (
+      await client.query("SELECT 1 FROM dossier_acteur WHERE dossier=$1 AND personne_physique=$2", [
+        first.dossierId,
+        personId,
+      ])
+    ).rowCount,
+    0,
+  );
+  await client.query("ROLLBACK TO SAVEPOINT deleted_contact");
+  await rejected(sample, /reassigned/u, () =>
     client.query("UPDATE dossier_acteur SET dossier=$2 WHERE id=$1", [actorId, other.dossierId]),
   );
   await rejected(sample, /shared/u, () =>

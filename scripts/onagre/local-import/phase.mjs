@@ -19,7 +19,9 @@ export async function writePhase(client, dossierKey, record, dossierId) {
         [dossierId, oldPhase, oldTimestamp],
       )
     ).rows[0];
-    if (!live) throw new Error(`Imported phase was edited or deleted: ${sourceKey}`);
+    // A phase event deleted locally (or changed, which looks the same) is never recreated.
+    if (!live)
+      return { sourceKey, table, targetId: identity.target_id, status: "deleted", preserved: [] };
     const current = { ...live, timestamp: live.timestamp?.toISOString() ?? null };
     const result = mergeFields(identity.last_fields, current, values);
     if (result.conflicts.length > 0 || result.preserved.length > 0)

@@ -45,15 +45,26 @@ export async function writeAttachments(client, sample, dossierId, options) {
     const sourceKey = `onagre-national:piecesjointes:${sourceId}`;
     const replay = recorded.get(`${sourceKey}:attachment`);
     const entry = options.attachments?.get(sourceId);
-    if (!entry && replay) {
-      const stored = await client
-        .trx("other_attachment")
-        .where({ id: replay.target_id, dossier: dossierId })
-        .first();
-      if (!stored || stored.fichier !== replay.last_fields.fichier)
-        throw new Error(`Imported Onagre attachment changed: ${sourceId}`);
-      ids.set(sourceId, stored.fichier);
-      continue;
+    if (replay) {
+      const stored = await client.trx("other_attachment").where({ id: replay.target_id }).first();
+      // An attachment deleted in Pitchou stays deleted, even when the manifest supplies it again.
+      if (!stored) {
+        outcomes.push({
+          sourceKey: `${sourceKey}:attachment`,
+          table: "other_attachment",
+          targetId: replay.target_id,
+          status: "deleted",
+          preserved: [],
+        });
+        ids.set(sourceId, replay.last_fields.fichier);
+        continue;
+      }
+      if (!entry) {
+        if (stored.dossier !== dossierId || stored.fichier !== replay.last_fields.fichier)
+          throw new Error(`Imported Onagre attachment changed: ${sourceId}`);
+        ids.set(sourceId, stored.fichier);
+        continue;
+      }
     }
     if (!entry || !name) {
       unavailable.push({ sourceId, name });

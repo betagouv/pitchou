@@ -71,23 +71,23 @@ export function relatedRecordTarget(record) {
 
 /**
  * Moves a note previously imported as an instructor comment, keeping its creation date.
- * An edited comment stops the move for reconciliation. Returns whether a move happened.
+ * An edited comment stops the move for reconciliation; a deleted one stays deleted, without a
+ * note. Returns `"moved"`, `"deleted"`, or null when there is nothing to move.
  */
 export async function moveImportedComment(client, dossierKey, record) {
   const target = relatedRecordTarget(record);
-  if (target.table !== "onagre_dossier_note") return false;
+  if (target.table !== "onagre_dossier_note") return null;
   const identity = (
     await client.query(
       "SELECT * FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$2 FOR UPDATE",
       [dossierKey, record.sourceKey],
     )
   ).rows[0];
-  if (identity?.table_name !== "commentaire") return false;
+  if (identity?.table_name !== "commentaire") return null;
   const comment = (
     await client.query("SELECT * FROM commentaire WHERE id=$1 FOR UPDATE", [identity.target_id])
   ).rows[0];
-  if (!comment)
-    throw new Error(`Imported record was deleted: ${record.sourceKey}. Restore it before moving.`);
+  if (!comment) return "deleted";
   if (
     comment.content !== identity.last_fields.content ||
     comment.personne !== null ||
@@ -108,5 +108,5 @@ export async function moveImportedComment(client, dossierKey, record) {
      WHERE dossier_key=$1 AND source_key=$2`,
     [dossierKey, record.sourceKey, note.id, JSON.stringify(values)],
   );
-  return true;
+  return "moved";
 }

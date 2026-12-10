@@ -169,6 +169,48 @@ try {
     ),
     2,
   );
+  // Records deleted in Pitchou stay deleted: replay reports them, even when the source changes, and
+  // never recreates them. Deleting a decision also deletes its prescriptions, new ones included.
+  await client.query("SAVEPOINT deleted_records");
+  const imported = Object.fromEntries(first.outcomes.map((o) => [o.table, o.targetId]));
+  await client.query("DELETE FROM decision_administrative WHERE id=$1", [
+    imported.decision_administrative,
+  ]);
+  await client.query("DELETE FROM commentaire WHERE id=$1", [imported.commentaire]);
+  await client.query("DELETE FROM evenement_phase_dossier WHERE dossier=$1", [first.dossierId]);
+  const amended = structuredClone(sample);
+  amended.proposal.records[0].values.signature_date = "2020-03-05";
+  amended.proposal.records[2].values.content = "Corrected source comment";
+  amended.proposal.records.push({
+    table: "prescription",
+    sourceKey: key + ":new-prescription",
+    parentSourceKey: key + ":decision",
+    values: { description: "New prescription", due_date: null },
+  });
+  for (const replay of [await run(amended), await run(amended)]) {
+    assert.deepEqual(
+      replay.outcomes
+        .filter((o) => o.status === "deleted")
+        .map((o) => o.sourceKey)
+        .sort(),
+      ["comment", "decision", "new-prescription", "phase", "prescription"].map(
+        (suffix) => `${key}:${suffix}`,
+      ),
+    );
+    assert.deepEqual(replay.retainedRemovedRecords, []);
+  }
+  assert.deepEqual(
+    (
+      await client.query(
+        `SELECT (SELECT count(*)::int FROM decision_administrative WHERE dossier=$1) AS decisions,
+           (SELECT count(*)::int FROM commentaire WHERE dossier=$1 AND content LIKE '%source comment') AS comments,
+           (SELECT count(*)::int FROM evenement_phase_dossier WHERE dossier=$1) AS phases`,
+        [first.dossierId],
+      )
+    ).rows,
+    [{ decisions: 0, comments: 0, phases: 0 }],
+  );
+  await client.query("ROLLBACK TO SAVEPOINT deleted_records");
   // A look-alike DN dossier created after the import (same Onagre code, project name and
   // department) neither blocks a correction replay nor is adopted by it.
   const lookAlike = (

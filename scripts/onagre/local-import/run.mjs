@@ -134,16 +134,21 @@ async function importDemandes(client, samples, reviewer, options, projectName) {
 
 async function writeRelatedRecords(client, sample, dossierId, targets) {
   const outcomes = [];
+  const deleted = new Set();
   for (const record of sample.proposal.records ?? []) {
     const parent =
       record.table === "prescription"
         ? { decision_administrative: targets.get(record.parentSourceKey) }
         : { dossier: Number(dossierId) };
     const key = sample.identity.key;
-    const result =
-      record.table === "evenement_phase_dossier"
-        ? await writePhase(client, key, record, dossierId)
-        : await writeRelatedRecord(client, key, record, parent);
+    let result;
+    // Deleting a decision deletes its prescriptions; none is recreated or added under it.
+    if (record.table === "prescription" && deleted.has(record.parentSourceKey))
+      result = deletedOutcome(record.sourceKey, record.table);
+    else if (record.table === "evenement_phase_dossier")
+      result = await writePhase(client, key, record, dossierId);
+    else result = await writeRelatedRecord(client, key, record, parent);
+    if (result.status === "deleted") deleted.add(record.sourceKey);
     targets.set(record.sourceKey, result.targetId);
     outcomes.push(result);
   }
@@ -162,8 +167,17 @@ async function writeRelatedRecords(client, sample, dossierId, targets) {
   return outcomes;
 }
 
+const deletedOutcome = (sourceKey, table) => ({
+  sourceKey,
+  table,
+  targetId: null,
+  status: "deleted",
+  preserved: [],
+});
+
 async function writeRelatedRecord(client, key, record, parent) {
   const moved = await moveImportedComment(client, key, record);
+  if (moved === "deleted") return deletedOutcome(record.sourceKey, "commentaire");
   const target = relatedRecordTarget(record);
   const result = await writeRecord(
     client,
@@ -173,7 +187,9 @@ async function writeRelatedRecord(client, key, record, parent) {
     target.values,
     parent,
   );
-  return moved && result.status === "unchanged" ? { ...result, status: "moved" } : result;
+  return moved === "moved" && result.status === "unchanged"
+    ? { ...result, status: "moved" }
+    : result;
 }
 
 async function prepareDossier(client, sample, projectName) {

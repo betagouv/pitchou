@@ -129,6 +129,32 @@ try {
     ]);
     await run();
   }, /Unowned species/u);
+  // A species file uploaded in Pitchou replaces every impact: the local list wins, and replay
+  // reports the imported impacts as deleted without recreating them, even after source changes.
+  await c.query("SAVEPOINT replaced_species");
+  await c.query("DELETE FROM impact_espece WHERE dossier=$1", [initial.dossierId]);
+  await c.query("INSERT INTO impact_espece (dossier,cd_ref,classification) VALUES ($1,$2,$3)", [
+    initial.dossierId,
+    species.cd_ref,
+    species.classification,
+  ]);
+  const amended = structuredClone(sample);
+  amended.proposal.speciesImpacts[0].values.nombre_individus = "1-10";
+  const afterUpload = await run(amended);
+  assert.deepEqual(
+    afterUpload.outcomes.filter((row) => row.table === "impact_espece").map((row) => row.status),
+    ["deleted"],
+  );
+  assert.deepEqual(afterUpload.retainedRemovedRecords, []);
+  assert.deepEqual(
+    (
+      await c.query("SELECT nombre_individus FROM impact_espece WHERE dossier=$1", [
+        initial.dossierId,
+      ])
+    ).rows,
+    [{ nombre_individus: null }],
+  );
+  await c.query("ROLLBACK TO SAVEPOINT replaced_species");
   await rejected(async () => {
     const wrong = structuredClone(sample);
     wrong.proposal.speciesImpacts[0].values.classification = "oiseau";

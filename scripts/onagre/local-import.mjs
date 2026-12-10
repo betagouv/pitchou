@@ -65,6 +65,7 @@ try {
             updated: outcomes.filter((o) => o.status === "updated").length,
             moved: outcomes.filter((o) => o.status === "moved").length,
             preservedLocalEdits: outcomes.flatMap((o) => o.preserved),
+            deletedLocally: outcomes.filter((o) => o.status === "deleted").map((o) => o.sourceKey),
             retainedRemovedRecords,
             enrichment,
           }),

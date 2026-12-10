@@ -68,10 +68,22 @@ export async function writeSpecies(client, sample, dossierId) {
   );
   const existing = (
     await client.query(
-      "SELECT source_key FROM onagre_import.identity WHERE dossier_key=$1 AND table_name='impact_espece'",
+      `SELECT l.source_key, l.target_id, i.id IS NOT NULL AS live FROM onagre_import.identity l
+       LEFT JOIN impact_espece i ON i.id::text=l.target_id
+       WHERE l.dossier_key=$1 AND l.table_name='impact_espece'`,
       [sample.identity.key],
     )
   ).rows;
+  // A species file uploaded in Pitchou replaces every impact: the local list then wins, and the
+  // imported impacts stay deleted. Removed source impacts are listed as retained removals.
+  if (existing.length > 0 && !existing.some((row) => row.live))
+    return impacts.map((row) => ({
+      sourceKey: row.sourceKey,
+      table: "impact_espece",
+      targetId: existing.find((entry) => entry.source_key === row.sourceKey)?.target_id ?? null,
+      status: "deleted",
+      preserved: [],
+    }));
   const keys = new Set(impacts.map((row) => row.sourceKey));
   if (existing.some((row) => !keys.has(row.source_key)))
     throw new Error("Species impact removal requires explicit reconciliation");

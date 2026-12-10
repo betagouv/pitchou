@@ -15,6 +15,18 @@ const writableTables = new Set([
   "other_attachment",
   "impact_espece",
 ]);
+// Imported rows that people may delete in Pitchou. Replay keeps such a deletion like a local
+// edit: it reports the record as `deleted` and never recreates it.
+const locallyDeletableTables = new Set([
+  "decision_administrative",
+  "prescription",
+  "avis_expert",
+  "commentaire",
+  "onagre_dossier_note",
+  "dossier_acteur",
+  "other_attachment",
+  "impact_espece",
+]);
 const quote = (value) => `"${value.replaceAll('"', '""')}"`;
 // pg encodes arrays as PostgreSQL arrays unless JSON columns are serialized explicitly.
 const parameter = (value) => (Array.isArray(value) ? JSON.stringify(value) : value);
@@ -47,10 +59,13 @@ export async function writeRecord(client, dossierKey, sourceKey, table, values, 
         [targetId],
       )
     ).rows[0];
-    if (!current)
+    if (!current) {
+      if (locallyDeletableTables.has(table))
+        return { sourceKey, table, targetId, status: "deleted", preserved: [] };
       throw new Error(
         `Imported record was deleted: ${sourceKey}. Restore or explicitly resolve it before reimporting.`,
       );
+    }
     if (
       (table === "dossier" && current.source !== "onagre") ||
       Object.entries(parent).some(([key, value]) => String(current[key]) !== String(value))

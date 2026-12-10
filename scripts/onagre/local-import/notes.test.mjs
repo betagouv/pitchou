@@ -144,8 +144,8 @@ test(
         await c.query("SELECT created_at FROM commentaire WHERE id=$1", [created.targetId])
       ).rows[0].created_at;
 
-      assert.equal(await moveImportedComment(c, key, record), true);
-      assert.equal(await moveImportedComment(c, key, record), false);
+      assert.equal(await moveImportedComment(c, key, record), "moved");
+      assert.equal(await moveImportedComment(c, key, record), null);
       assert.equal(
         (await c.query("SELECT 1 FROM commentaire WHERE dossier=$1", [dossier.id])).rowCount,
         0,
@@ -181,6 +181,23 @@ test(
         second.targetId,
       ]);
       await assert.rejects(() => moveImportedComment(c, key, edited), /was edited/u);
+
+      // A comment deleted locally stays deleted: no admin note replaces it.
+      const removed = speciesRecord("Removed");
+      removed.sourceKey = "onagre-national:demandes:990003:species-review";
+      const third = await writeRecord(c, key, removed.sourceKey, "commentaire", removed.values, {
+        dossier: dossier.id,
+      });
+      await c.query("DELETE FROM commentaire WHERE id=$1", [third.targetId]);
+      assert.equal(await moveImportedComment(c, key, removed), "deleted");
+      assert.equal(
+        (
+          await c.query("SELECT 1 FROM onagre_dossier_note WHERE source_key=$1", [
+            removed.sourceKey,
+          ])
+        ).rowCount,
+        0,
+      );
       await c.finish(false);
     } finally {
       await c.end();

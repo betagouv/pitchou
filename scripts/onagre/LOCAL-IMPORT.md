@@ -99,7 +99,7 @@ The owner approved importing identifiable people as `personne_contact`, without 
 - `proposal.porteur` is optional, or null to clear an imported porteur. For `type: "personne_physique"`, `values` uses the same person fields. For `type: "personne_morale"`, provide `siret`, `values` (`legal_name`, `address`, `postal_code`, `insee_code`, explicitly nullable), and `verification: { status: "verified", reason, sources: [httpsUrl] }`.
 - For a personne morale without a verified SIRET, the prepared files use `type: "organisation"` and `values: { name, address, siren, verification_status, source, source_reference, verification_evidence }`. All seven fields are required, with explicit nulls for absent nullable values. The importer writes only `name` (nonblank), `address` and `siren` (null or nine digits) to `personne_morale_sans_siret`; the other fields are ignored. Each demande owns its personne morale sans SIRET, even when another demande has the same name or SIREN.
 - Research SIRETs using reliable organisation and establishment evidence, including historical addresses. Do not substitute the current headquarters for a verified historical establishment. Cache registry results and evidence privately for reuse across projects. Keep declarations, missing and ambiguous identifiers explicit in the private preparation decisions. Once a SIRET is verified, replace the prepared organisation porteur with `type: "personne_morale"` and its establishment evidence. Replay replaces the imported porteur relationship; the database then deletes the former personne morale sans SIRET record, and the importer forgets its identity, so a later return to an organisation creates a new record. Sample success is not a full-dump coverage estimate.
-- The same SIRET reuses the canonical porteur. Existing unowned enterprises are reused without changing their metadata. Importer-owned enterprises, personnes morales sans SIRET and people use three-way field reconciliation, preserving local edits and rejecting conflicts. A manually replaced porteur survives unchanged replay. Deleted/reassigned contact links, changed porteur relationships and newly shared imported people or personnes morales sans SIRET require reconciliation. Removing a contact from a JSON retains it and reports it, rather than silently deleting it.
+- The same SIRET reuses the canonical porteur. Existing unowned enterprises are reused without changing their metadata. Importer-owned enterprises, personnes morales sans SIRET and people use three-way field reconciliation, preserving local edits and rejecting conflicts. A manually replaced porteur survives unchanged replay. A contact removed from the dossier in Pitchou stays removed: replay reports its person and contact as `deleted` and never recreates them. Reassigned contact links, changed porteur relationships and newly shared imported people or personnes morales sans SIRET require reconciliation. Removing a contact from a JSON retains it and reports it, rather than silently deleting it.
 
 No new business tables, UI fields or account privileges are introduced by this mapping.
 
@@ -123,7 +123,7 @@ Each species entry has a stable `sourceKey` derived from its source description 
 
 Only `--apply` uploads Onagre attachment bytes, exclusively to local storage on port 9000 in `pitchou-dev`, after all database checks and before commit. A failed commit can leave an unused local object. Missing objects can be restored by rerunning.
 
-Species imports reject edited or unowned impacts and removed impact identities until explicitly reconciled. This is stricter than ordinary fields, whose unchanged proposals preserve local edits.
+Species imports reject edited impacts, unowned impacts next to imported ones and removed impact identities until explicitly reconciled. This is stricter than ordinary fields, whose unchanged proposals preserve local edits. A species file uploaded in Pitchou replaces every impact of the dossier: once no imported impact remains, the local list wins and replay reports the proposed impacts as `deleted`.
 
 A private `onagre_import.identity` table records project, demande, membership, local review grant and child identities, target IDs and previous imported values in the same transaction as the business records. Demande and child keys remain unchanged from version 1, so grouping existing owned imports does not require recreating them. Existing unowned group memberships are rejected.
 
@@ -134,7 +134,33 @@ A private `onagre_import.identity` table records project, demande, membership, l
 - A missing managed field is rejected. Use an explicit null to clear it.
 - Related records removed from the JSON are retained and listed in the report. No implicit deletions occur.
 - A demande omitted from a later project file keeps its data and membership. Changed or deleted memberships require explicit reconciliation.
-- Deleted or reassigned imported records require explicit resolution. Existing unowned dossiers with the same Onagre code are not automatically adopted.
+- An imported record deleted in Pitchou is a local edit: a decision (with its prescriptions, including ones the source adds later), a prescription, an expert opinion, a comment, an admin note, a contact, an attachment, a species impact or a phase event stays deleted, even when the source changes. Replay reports it with the status `deleted` and keeps its identity, so it is never recreated. A phase event whose date was changed in Pitchou counts as deleted. Reassigned records, and deleted dossiers, projects, people or enterprises, still require explicit resolution.
+- Existing unowned dossiers with the same Onagre code are not automatically adopted. A look-alike dossier created after the import never blocks the replay of an imported demande; a project that would create a new demande is still checked against it.
+
+### Resolving a conflict
+
+A replay stops with `Conflict for <sourceKey>: <fields>` when both the source and Pitchou changed a field since the last import, and with `Species impacts were edited locally` or `Unowned species impacts exist` for species. `onagre_import.identity.last_fields` holds the values the import last wrote. Decide with the owner which value wins, then change only that entry, in a reviewed transaction on the target database. This is the only manual change the registry accepts.
+
+To let the source win, realign `last_fields` with the current Pitchou value; the next replay writes the source value. Replace the table, the field and the keys (`dossier_demande` rows are keyed by `t.dossier`, `entreprise` rows by `t.siret`):
+
+```sql
+BEGIN;
+UPDATE onagre_import.identity i
+SET last_fields = jsonb_set(i.last_fields, '{description}', to_jsonb(t) -> 'description')
+FROM public.prescription t
+WHERE i.table_name = 'prescription' AND t.id::text = i.target_id
+  AND i.dossier_key = 'onagre-national:demandes:123'
+  AND i.source_key = 'onagre-national:demandes:123:prescription';
+COMMIT;
+```
+
+To keep the Pitchou value, set the field of `last_fields` to the new source value instead, for example `jsonb_set(i.last_fields, '{description}', '"Source text"')`: the next replay reports it as preserved. For an edited species impact, realign every field of its `impact_espece` entry. For unowned impacts next to imported ones, delete the rows of the list that loses: the unowned ones (the source wins), or the imported ones, after which the local list wins:
+
+```sql
+DELETE FROM impact_espece WHERE id::text IN (
+  SELECT target_id FROM onagre_import.identity
+  WHERE dossier_key = 'onagre-national:demandes:123' AND table_name = 'impact_espece');
+```
 
 Imports establish notification baselines without queuing arrival emails. No mail delivery or synchronization workers are started. Source phase events remain business data, not fabricated past revisions.
 
@@ -147,22 +173,16 @@ Comments without source dates retain an explicit note in their prepared content;
 ## Validation
 
 ```sh
-node --test scripts/onagre/local-import/merge.test.mjs scripts/onagre/local-import/projects.test.mjs
-RUN_ONAGRE_DATABASE_TESTS=1 node --env-file=.env --import tsx --test \
-  scripts/onagre/local-import/reconciliation.test.mjs
-node --test scripts/onagre/local-import/actors.test.mjs
-node --import tsx scripts/onagre/local-import/verify-actors.mjs --disposable
-node --env-file=.env --import tsx scripts/onagre/local-import/verify-actors.mjs reviewer@example.test
-node --env-file=.env --import tsx scripts/onagre/local-import/verify.mjs reviewer@example.test
-node --env-file=.env --import tsx scripts/onagre/local-import/verify-projects.mjs reviewer@example.test
-node --env-file=.env --import tsx scripts/onagre/local-import/verify-species.mjs reviewer@example.test
+node_modules/.bin/just test-onagre
+RUN_ONAGRE_DATABASE_TESTS=disposable node --import tsx --test 'scripts/onagre/**/*.test.mjs'
+for check in verify verify-projects verify-species verify-actors verify-attachments; do
+  node --import tsx scripts/onagre/local-import/$check.mjs --disposable
+done
 ```
 
-The database verification scripts use synthetic records and roll back. They check replay, changes, stable IDs, local edits, conflicts, retained removals, refusal to adopt existing dossiers, shared group routing, silent notifications, explicit exclusions, manual follows and unfollows, and preservation of reviewer-grant revocations.
+`--disposable` and `RUN_ONAGRE_DATABASE_TESTS=disposable` create a random database on the test PostgreSQL server, run all migrations, seed a synthetic reviewer (and, for species, one synthetic protected species), and drop the database afterwards. They use `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` and `TEST_DB_PASSWORD`, with the same defaults as the application integration tests, and never use the development database or change the public importer's target restrictions. To run them on the local development database instead, pass the email of a local reviewer instead of `--disposable` and set `RUN_ONAGRE_DATABASE_TESTS=1`, with `node --env-file=.env`.
 
-`verify-actors.mjs --disposable` creates a random database on the test PostgreSQL server, runs all migrations, seeds a synthetic reviewer, and drops the database after verification. It uses `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER` and `TEST_DB_PASSWORD`, with the same defaults as the application integration tests. It checks personnes morales sans SIRET, isolation despite matching names or SIRENs, ownership and local-edit protection, and an upgrade to a verified SIRET that retains contacts and the former record. It does not use the development database or change the public importer's target restrictions.
-
-The species verification also rolls back and never uploads files. It checks that impacts are imported without a species file, impact updates, reference validation, refusal of local edits or removed impacts, and the detachment of a workbook generated by an earlier import.
+The database verification scripts use synthetic records and roll back. They check replay, changes, stable IDs, local edits, conflicts, retained removals, locally deleted records, refusal to adopt existing dossiers and replay despite later look-alikes, shared group routing, silent notifications, explicit exclusions, manual follows and unfollows, and preservation of reviewer-grant revocations. `verify-actors.mjs` checks personnes morales sans SIRET, isolation despite matching names or SIRENs, ownership and local-edit protection, and an upgrade to a verified SIRET that retains contacts and the former record. `verify-species.mjs` never uploads files; it checks that impacts are imported without a species file, impact updates, reference validation, refusal of local edits or removed impacts, a species list replaced locally, and the detachment of a workbook generated by an earlier import. `verify-attachments.mjs` checks that missing originals are reported, linked later without duplicates, and that a deleted attachment stays deleted.
 
 Keep all real sample JSON, mapping exports, screenshots, backups and reports in the ignored `.fleet` workspace. Only reusable code, synthetic tests and this documentation belong in Git.
 

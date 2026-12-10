@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { comparable } from "../merge.mjs";
 import { identity, assertPrivatePerson } from "./identity.mjs";
+import { removedContact } from "./contacts.mjs";
 
 function unchanged(lastFields, current) {
   return Object.entries(lastFields).every(([key, value]) =>
@@ -25,13 +26,17 @@ export async function removeLegacyContacts(client, sample, dossierId) {
     const currentActor = (
       await client.query("SELECT * FROM dossier_acteur WHERE id=$1 FOR UPDATE", [actor.target_id])
     ).rows[0];
+    // Already removed from the dossier in Pitchou: nothing left to remove.
+    if (!currentActor) {
+      results.push(...removedContact(person, actor));
+      continue;
+    }
     const currentPerson = (
       await client.query("SELECT * FROM personne_physique WHERE id=$1 FOR UPDATE", [
         person.target_id,
       ])
     ).rows[0];
     if (
-      !currentActor ||
       !currentPerson ||
       currentActor.dossier !== dossierId ||
       String(currentActor.personne_physique) !== person.target_id ||
@@ -39,7 +44,7 @@ export async function removeLegacyContacts(client, sample, dossierId) {
       !unchanged(person.last_fields, currentPerson)
     )
       throw new Error(
-        `Former contact ${contact.sourceKey} was edited, deleted or reassigned; reconcile before importing`,
+        `Former contact ${contact.sourceKey} was edited or reassigned; reconcile before importing`,
       );
     await assertPrivatePerson(client, person.target_id, dossierId);
     const otherUses = await client.query(
