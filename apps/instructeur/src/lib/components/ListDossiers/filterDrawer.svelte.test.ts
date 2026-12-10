@@ -99,3 +99,25 @@ test.each([
   await expect.poll(drawer).toBeNull();
   expect(opener).toHaveFocus();
 });
+
+test("the results button waits for the draft's results before showing their count", async () => {
+  const phaseResults = Promise.withResolvers<void>();
+  const fetcher = stubListRequests((params) => ({
+    items: [makeDossier()],
+    total: params.has("phase") ? 7 : 40,
+  }));
+  const answer = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (url) => {
+    if (url.includes("phase=")) await phaseResults.promise;
+    return answer(url);
+  });
+  await openDrawer();
+  expect(screen.getByRole("button", { name: "Voir 40 résultats" })).toBeTruthy();
+  await fireEvent.click(screen.getByRole("checkbox", { name: /^Instruction$/u }));
+  expect(screen.getByRole("button", { name: "Calcul des résultats…" })).toBeTruthy();
+  await debounce();
+  expect(state.url.searchParams.get("phase")).toBe("Instruction");
+  expect(screen.getByRole("button", { name: "Calcul des résultats…" })).toBeTruthy();
+  phaseResults.resolve();
+  await screen.findByRole("button", { name: "Voir 7 résultats" });
+});

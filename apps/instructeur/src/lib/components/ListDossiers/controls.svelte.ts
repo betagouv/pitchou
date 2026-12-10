@@ -37,6 +37,13 @@ class DossiersControls {
   private statusTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingSearch = $state<DossiersQuery>();
   numberFiltered = $derived(this.props.server.result?.total ?? 0);
+  /** The drawer's count lags behind its draft until the list it reflects has loaded */
+  resultsPending = $derived(
+    this.props.server.busy ||
+      (this.modalOpen &&
+        buildDossiersSearchParams(this.filterTarget()).toString() !==
+          buildDossiersSearchParams(this.query).toString()),
+  );
   private activiteLabels = $derived(
     new Map(this.props.server.options?.activites.map(({ code, label }) => [code, label])),
   );

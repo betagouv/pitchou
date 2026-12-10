@@ -14,6 +14,8 @@
     showLocalisationScope?: boolean;
     /** Live count of dossiers matching the current draft, shown on the footer button */
     numberResults: number;
+    /** The draft's results are still loading, so `numberResults` is not theirs yet */
+    resultsPending?: boolean;
     onApply: () => void;
     onClose: () => void;
   };
@@ -25,11 +27,16 @@
     showFilterInstructeurice,
     showLocalisationScope = true,
     numberResults,
+    resultsPending = false,
     onApply,
     onClose,
   }: Props = $props();
 
-  const resultsLabel = $derived(`Voir ${numberResults} résultat${numberResults > 1 ? "s" : ""}`);
+  const resultsLabel = $derived(
+    resultsPending
+      ? "Calcul des résultats…"
+      : `Voir ${numberResults} résultat${numberResults > 1 ? "s" : ""}`,
+  );
 
   let dialogElement: HTMLDialogElement | undefined = $state();
 

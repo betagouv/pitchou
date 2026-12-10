@@ -86,6 +86,7 @@
     {showFilterInstructeurice}
     options={server.options}
     numberResults={controls.numberFiltered}
+    resultsPending={controls.resultsPending}
     onApply={controls.applyFilters}
     onClose={controls.closeFilters}
   />
