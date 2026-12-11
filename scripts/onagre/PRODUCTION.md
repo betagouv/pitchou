@@ -368,7 +368,7 @@ dashboard of the add-on. This step has not been tried. In order:
    ```
 
 6. Scale the web containers of `pitchou`, then of `pitchou-admin-new`, back to the counts noted.
-7. Resume the scheduled tasks on `pitchou` only, as in [After the import](#after-the-import), then run the Démarche Numérique catch-up of
+7. Resume the scheduled tasks on `pitchou` only, then run the Démarche Numérique catch-up of
    [After the import](#after-the-import), from the time noted before the pause during which the
    restored backup was taken, minus an hour: the restored database holds the Démarche Numérique
    changes up to that pause only. A pause noted at step 1 comes later, and is not the start.
