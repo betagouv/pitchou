@@ -323,36 +323,50 @@ the backup; tell the team before, and say what they must redo. Emails sent since
 The CLI used to write this runbook (1.35.1) has no restore command: restore from the database
 dashboard of the add-on. This step has not been tried. In order:
 
-1. Keep the scheduled tasks paused on both apps. Stop the web containers of both apps, so that
+1. Pause the scheduled tasks on both apps if they run, as in
+   [Before the import](#before-the-import). Stop the web containers of both apps, so that
    nobody writes during the restore: note the count `scalingo --region osc-secnum-fr1 --app pitchou ps`
    gives, then `scalingo --region osc-secnum-fr1 --app pitchou scale web:0`, and the same with
    `--app pitchou-admin-new`.
-2. Note the last dossier id: `SELECT max(id) FROM dossier;`.
-3. Restore the backup, or the time noted after it.
-4. Move the dossier id sequence forward to the id noted, so that no new dossier, from the
-   catch-up for instance, reuses the id of a removed dossier that a report or a shared link names:
+2. Note the last value of the dossier id sequence:
 
    ```sql
-   SELECT setval(pg_get_serial_sequence('dossier', 'id'), NOTED_ID);
+   SELECT pg_sequence_last_value(pg_get_serial_sequence('dossier', 'id')::regclass);
    ```
 
-5. Scale the web containers of `pitchou`, then of `pitchou-admin-new`, back to the counts noted.
-6. Check the values noted after the backup. The first query must give the same
-   `onagre_dossiers` and `registry`. If `registry` was empty, it is empty again and the check
-   is done. Otherwise, the second query of [Commands](#commands) must give the same values, and
-   this one a time earlier than the restore point:
+3. Restore the backup, or the time noted after it.
+4. Move the dossier id sequence past every id used before the restore, so that no new dossier,
+   from the catch-up for instance, reuses the id of a removed dossier that a report or a shared
+   link names. The sequence never moves back:
+
+   ```sql
+   SELECT setval(pg_get_serial_sequence('dossier', 'id'), GREATEST(
+     NOTED_VALUE,
+     pg_sequence_last_value(pg_get_serial_sequence('dossier', 'id')::regclass),
+     (SELECT max(id) FROM dossier)));
+   ```
+
+5. Check the values noted after the backup, before anyone writes again. The first query must
+   give the same `onagre_dossiers` and `registry`. If `registry` was empty, it is empty again
+   and the check is done. Otherwise, the second query of [Commands](#commands) must give the
+   same values, and this one a time earlier than the restore point:
 
    ```sql
    SELECT max(completed_at) FROM onagre_import.import_progress;
    ```
 
+6. Scale the web containers of `pitchou`, then of `pitchou-admin-new`, back to the counts noted.
 7. Resume the scheduled tasks, then run the Démarche Numérique catch-up of
-   [After the import](#after-the-import), from the time noted before pausing.
+   [After the import](#after-the-import), from the earlier of the time noted before pausing and
+   the restore point, minus an hour.
 
 ## Corrections after the import
 
-Correct the reviewed project files, write a new production bundle and import it with a dry run,
-then apply. Its new SHA256 imports every project again: the importer updates the fields the
+Correct the reviewed project files, write a new production bundle and import it in the same
+window as the first import: [note the time and pause the scheduled tasks](#before-the-import),
+ask the admins not to start a sync, run the dry runs, take a backup and note the time and both
+queries of [Commands](#commands), apply, check [After the import](#after-the-import), then
+resume the scheduled tasks and run the catch-up. Its new SHA256 imports every project again: the importer updates the fields the
 source changed and Pitchou did not, keeps the fields edited in Pitchou (reported as preserved),
 keeps the records deleted in Pitchou deleted, and stops on a conflict.
 [LOCAL-IMPORT.md](LOCAL-IMPORT.md#listing-what-changed-in-pitchou-since-the-import) gives the
