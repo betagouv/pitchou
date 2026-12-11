@@ -19,6 +19,7 @@ test("le retour arrière ferme le panneau des filtres sans annuler ce retour", a
 
   await page.goBack();
   await expect(modal).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Filtres\b/u })).toBeFocused();
   await expect(page).toHaveURL(before);
   // The drawer closes without navigating to its draft, which would undo the user's Back.
   await page.waitForTimeout(500);
