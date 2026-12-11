@@ -102,19 +102,26 @@ few minutes, until the instructeur has migrated.
    variable: run the same command with that name in place of `DATABASE_URL`. If it prints
    nothing, the value is not a URL: stop and check the app's configuration.
 
-4. Note the UTC time (`date -u +%Y-%m-%dT%H:%M:%SZ`), then pause the scheduled tasks on both
-   apps, which share `cron.json`: `scalingo --region osc-secnum-fr1 --app pitchou env-set DISABLE_SCHEDULED_TASKS=true`,
-   then the same with `--app pitchou-admin-new`. The Démarche Numérique sync and the
-   notification emails stop; the purge jobs go on. Within ten minutes, each app's logs must show
-   `Scheduled tasks disabled for this application`:
+4. Note the UTC time (`date -u +%Y-%m-%dT%H:%M:%SZ`), then pause the Démarche Numérique sync and
+   the notification emails on both apps, which share `cron.json`:
+   `scalingo --region osc-secnum-fr1 --app pitchou env-set PAUSE_DN_SYNC_AND_EMAILS=true`, then
+   the same with `--app pitchou-admin-new`. The value must be exactly `true`; the purge jobs go
+   on. The variable should apply only to jobs that start after it is set (not verified): with
+   `scalingo --region osc-secnum-fr1 --app pitchou ps`, then the same with
+   `--app pitchou-admin-new`, check that no scheduled job is still running; if a sync is running,
+   wait for it to end and check again. After the next ten-minute run, each app's logs must show
+   the two jobs starting
+   (`started with the command 'test "$PAUSE_DN_SYNC_AND_EMAILS"…`) and stopping at once, with no
+   `Synchronisation des dossiers` line and no e-mail result such as `{"sent":0,"failed":0}`:
 
    ```sh
-   scalingo --region osc-secnum-fr1 --app pitchou logs -n 1000 | grep "Scheduled tasks disabled"
+   scalingo --region osc-secnum-fr1 --app pitchou logs -n 1000 | grep -E "one-off|Synchronisation des dossiers|\"sent\""
    ```
 
-   If they do not, restart the app (`scalingo --region osc-secnum-fr1 --app pitchou restart`)
-   and check again: whether `env-set` restarts the app, and whether the scheduler reads a changed
-   variable without a restart, has not been verified.
+   Run it again with `--app pitchou-admin-new`. The `one-off` lines also show the purge jobs and
+   manual runs. If a `Synchronisation des dossiers` line or an e-mail result still appears after
+   the variable was set, restart the app (`scalingo --region osc-secnum-fr1 --app pitchou restart`)
+   and check again.
 
 ## SQL console
 
@@ -282,9 +289,9 @@ WHERE i.table_name = 'dossier'
 
 Then open a few imported projects in both apps, and resume the scheduled tasks:
 
-1. Set `DISABLE_SCHEDULED_TASKS=false` on `pitchou` and `pitchou-admin-new` with `env-set`. The
-   logs must stop showing `Scheduled tasks disabled for this application`; restart the app if
-   they do not.
+1. Set `PAUSE_DN_SYNC_AND_EMAILS=false` on `pitchou` and `pitchou-admin-new` with `env-set`.
+   After the next ten-minute run, the logs must show `Synchronisation des dossiers` and the
+   e-mail result again; restart the app if they do not.
 2. Catch up the Démarche Numérique sync. A scheduled sync reads only the dossiers modified in
    the last 12 hours, so the changes made during a longer pause would never be read. Run one sync
    from the time noted before pausing, minus an hour:

@@ -293,7 +293,7 @@ COMMIT;
 
 #### A porteur changed on both sides
 
-The porteur was replaced in Pitchou, for example by a SIRET from the admin ([ADR 0005](../../documentation/adr/0005-personnes-morales-sans-siret.md)), and the source porteur changed too. The `last_fields` of the demande's `…:porteur` identity is nested: `proposal` is the porteur last imported, and `porteurId`, `personId`, `siret` and `personneMoraleSansSiretId` describe the `porteur_de_projet` it set.
+The porteur was replaced in Pitchou, for example by a SIRET from the admin, and the source porteur changed too. The `last_fields` of the demande's `…:porteur` identity is nested: `proposal` is the porteur last imported, and `porteurId`, `personId`, `siret` and `personneMoraleSansSiretId` describe the `porteur_de_projet` it set.
 
 To keep the Pitchou porteur, record the new source porteur as already imported: replays then report `porteur_de_projet` as preserved, until the source porteur changes again. Print that porteur from the bundle part about to be imported (a bundle harmonises company metadata), or locally from the project file:
 
