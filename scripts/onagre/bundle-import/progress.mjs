@@ -49,7 +49,7 @@ export async function loadProgress(client, progressSha256) {
   ).rows;
   if (lost.length > 0)
     throw new Error(
-      `${lost.length} project(s) recorded as imported by this bundle no longer have their projet (first: ${lost[0].project_key}). The database was probably reset or restored without the onagre_import schema, and resuming would skip them: stop and investigate. On staging, the reset (STAGING_RESET_DATA) drops onagre_import with the data.`,
+      `${lost.length} project(s) recorded as imported by this bundle no longer have their projet (first: ${lost[0].project_key}). The database was probably reset or restored without the onagre_import schema, and resuming would skip them: stop and investigate. On staging, every start of the instructeur app drops onagre_import with the data.`,
     );
   const rows = (
     await client.query(

@@ -14,7 +14,6 @@ export function assertStagingTarget(env) {
   if (
     env.PUBLIC_PITCHOU_ENV !== "staging" ||
     env.PITCHOU_APP !== "instructeur" ||
-    env.STAGING_RESET_DATA === "true" ||
     !env.STAGING_EMAIL_ALLOWLIST?.trim() ||
     url.hostname !== stagingTarget.host ||
     url.port !== stagingTarget.port ||
@@ -43,7 +42,7 @@ export function assertProductionTarget(env, confirmedDatabase) {
   const refusals = [];
   if (env.APP !== "pitchou") refusals.push("APP is not the Scalingo app pitchou");
   if (env.PITCHOU_APP !== "instructeur") refusals.push("PITCHOU_APP is not instructeur");
-  for (const name of ["PUBLIC_PITCHOU_ENV", "STAGING_RESET_DATA", "STAGING_EMAIL_ALLOWLIST"])
+  for (const name of ["PUBLIC_PITCHOU_ENV", "STAGING_EMAIL_ALLOWLIST"])
     if (env[name] !== undefined) refusals.push(`${name} is set`);
   const database = databaseName(env);
   if (!database) refusals.push("DATABASE_URL is missing or names no database");

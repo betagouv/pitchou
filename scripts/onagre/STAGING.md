@@ -2,9 +2,12 @@
 
 Deploying to regular staging and importing data requires the owner's instruction.
 
-Staging startup now preserves its database and S3 files. `STAGING_RESET_DATA=true`
-explicitly enables the old destructive reset/seed procedure, which also drops the
-`onagre_import` registry and progress; leave it unset for an imported demonstration. Both regular apps share the instructeur database.
+Every start of the instructeur staging app (deployment, restart, scaling, or an automatic
+restart after a crash) wipes its database, the `onagre_import` registry and progress, and its
+S3 files, including the import reports, then reseeds. Do not deploy, restart or scale
+`pitchou-staging` between the import and the end of its review, tell the team, and download
+the reports as soon as the run ends; after a restart, run the import again from the start.
+Starting the admin staging app resets nothing. Both regular apps share the instructeur database.
 
 Before deployment, back up the database, record the previous staging commit,
 and verify the staging email allowlist. Build staging from `main`, merge the
@@ -94,6 +97,7 @@ Each run writes its own report to the private staging bucket,
 batches, on error and at the end; a later run never overwrites it. The logs show
 only counters: one summary line per batch, then a final line with the totals,
 the number of failures and the report key. Names and messages stay in the report.
+Download the reports before any start of `pitchou-staging`, which deletes them.
 List the reports of the app's bucket, or print one, from a one-off container:
 
 ```sh

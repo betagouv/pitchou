@@ -10,7 +10,7 @@ hostname written in the code. Only `production-import.mjs` imports into producti
 before reading the bundle unless every condition holds:
 
 - `APP` is `pitchou` (set by Scalingo) and `PITCHOU_APP` is `instructeur`;
-- `PUBLIC_PITCHOU_ENV`, `STAGING_RESET_DATA` and `STAGING_EMAIL_ALLOWLIST` are absent;
+- `PUBLIC_PITCHOU_ENV` and `STAGING_EMAIL_ALLOWLIST` are absent;
 - `DATABASE_URL` is set, and the required `--confirm-database=<name>` argument repeats its
   database name (the `DATABASE_URL` path without `/`; [Before the import](#before-the-import)
   reads it);

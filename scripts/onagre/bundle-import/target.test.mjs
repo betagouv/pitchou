@@ -22,7 +22,6 @@ test("accepts only the pinned staging target with email protection", () => {
     { PUBLIC_PITCHOU_ENV: "production" },
     { PITCHOU_APP: "admin" },
     { STAGING_EMAIL_ALLOWLIST: "" },
-    { STAGING_RESET_DATA: "true" },
     { S3_BUCKET: "pitchou-production" },
     { AWS_ENDPOINT_URL_S3: "https://example.org" },
     {
@@ -60,7 +59,6 @@ test("accepts the production app only with the database name the operator confir
     [/PITCHOU_APP is not instructeur/u, set({ PITCHOU_APP: "admin" })],
     [/PUBLIC_PITCHOU_ENV is set/u, set({ PUBLIC_PITCHOU_ENV: "staging" })],
     [/PUBLIC_PITCHOU_ENV is set/u, set({ PUBLIC_PITCHOU_ENV: "" })],
-    [/STAGING_RESET_DATA is set/u, set({ STAGING_RESET_DATA: "false" })],
     [/STAGING_EMAIL_ALLOWLIST is set/u, set({ STAGING_EMAIL_ALLOWLIST: "demo@example.org" })],
     [/DATABASE_URL is missing/u, remove("DATABASE_URL")],
     [/DATABASE_URL is missing/u, set({ DATABASE_URL: "postgres://user@db.example.test/" })],
