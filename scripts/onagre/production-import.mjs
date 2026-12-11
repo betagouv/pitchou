@@ -5,7 +5,7 @@ import { run } from "./bundle-import/run.mjs";
 import { readAttachmentManifest } from "./local-import/attachments.mjs";
 import { parseArguments } from "./bundle-import/args.mjs";
 
-// The only entry point that imports into production. See PRODUCTION.md before running it.
+// The only entry point that imports into production. See RUNBOOK.md before running it.
 const { apply, path, sha256, limit, confirmDatabase } = parseArguments(
   process.argv.slice(2),
   "production",

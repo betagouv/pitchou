@@ -3,7 +3,7 @@ import { parseReportArguments } from "./args.mjs";
 import { storage } from "./storage.mjs";
 
 // Lists the run reports of the app's private bucket, or prints one, with the app's own
-// credentials and without an S3 command-line tool. See PRODUCTION.md.
+// credentials and without an S3 command-line tool. See RUNBOOK.md.
 const { environment, command, prefix, key } = parseReportArguments(process.argv.slice(2));
 const objects = storage(process.env, environment);
 try {

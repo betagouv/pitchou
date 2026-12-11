@@ -7,10 +7,9 @@ live on the `feat/onagre-workspace` branch.
 - [IMPORT-REFERENCE.md](IMPORT-REFERENCE.md): how the importer behaves on every
   environment (report, duplicate detection with `reconcile.mjs`, replays, conflict
   recipes), the prepared project format and the local import.
-- [STAGING.md](STAGING.md): bundle (`write-bundle.mjs staging`) and import on
-  staging (`staging-import.mjs`).
-- [PRODUCTION.md](PRODUCTION.md): production runbook, with its bundle
-  (`write-bundle.mjs production`) and entry point (`production-import.mjs`).
+- [RUNBOOK.md](RUNBOOK.md): the import procedure, the same on staging and in
+  production, with the bundle (`write-bundle.mjs`) and the entry points
+  (`staging-import.mjs`, `production-import.mjs`).
 
 `staging-import.mjs` and `production-import.mjs` share the bundle runner in
 `bundle-import/`; each accepts only its own environment and bundles written for

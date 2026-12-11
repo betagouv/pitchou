@@ -141,7 +141,7 @@ A private `onagre_import.identity` table records project, demande, membership, l
 
 ### Reading the import report
 
-The local report (`ONAGRE_LOCAL_REPORT`) has one entry per demande in `dossiers`, with its Pitchou `dossierId`, its `sourceKey` (`onagre-national:demandes:<id>`) and one outcome per record: `sourceKey`, `table`, `targetId`, `status`, `preserved` and `updated`. The bundle report of a staging or production run (see [STAGING.md](STAGING.md#reports)) groups the same information by demande.
+The local report (`ONAGRE_LOCAL_REPORT`) has one entry per demande in `dossiers`, with its Pitchou `dossierId`, its `sourceKey` (`onagre-national:demandes:<id>`) and one outcome per record: `sourceKey`, `table`, `targetId`, `status`, `preserved` and `updated`. The bundle report of a staging or production run (see [RUNBOOK.md](RUNBOOK.md#reports)) groups the same information by demande.
 
 - **Duplicates and duplicate candidates.** A project with look-alike Pitchou dossiers is not imported. The local report then holds `status: "reconciliation_required"` and `projects`; a bundle report has one `failures` entry per project, with `reconciliation`. Each entry gives the Onagre `projectId` and `projectName`, and `candidates`: the Pitchou `dossierId`, its `reference` and `name`, the matched Onagre `demandeIds`, and the `reasons` (`demande_reference`, `project_reference`, `same_name_and_department`, `similar_name_and_department`). `reconcile.mjs` lists the candidates of every project before an import.
 - **Updated fields.** A field the source changed and Pitchou did not is written and listed in the outcome's `updated`; a bundle report lists it as `<sourceKey>.<field>` in the demande's `updated`. The import adds no entry to the dossier's history, so this list is the record of what a correction changed.
@@ -203,7 +203,7 @@ A replay stops on a project when Pitchou and the source both changed the same da
 | `Imported contact was reassigned; reconcile before importing`          | [A reassigned contact](#a-reassigned-contact)                                         |
 | `Imported record was deleted: onagre-national:demandes:<id>. …`        | [A deleted dossier](#a-deleted-dossier)                                               |
 
-The recipes use `psql` variables (in production, open the console as [PRODUCTION.md](PRODUCTION.md#sql-console) explains). First set the key of the demande:
+The recipes use `psql` variables (on staging or in production, open the console as [RUNBOOK.md](RUNBOOK.md#sql-console) explains). First set the key of the demande:
 
 ```sql
 \set demande 'onagre-national:demandes:123'
