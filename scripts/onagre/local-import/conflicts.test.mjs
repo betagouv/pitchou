@@ -12,7 +12,8 @@ const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
 /**
  * The SQL of a recipe of LOCAL-IMPORT.md, as an operator runs it in psql: its variables bound,
- * and its transaction left to the test, which rolls everything back.
+ * its `\gset` turned into a plain query whose rows the test reads, and its transaction left to
+ * the test, which rolls everything back.
  */
 function recipe(name, variables) {
   const block = guide.match(
@@ -23,6 +24,7 @@ function recipe(name, variables) {
     .split("\n")
     .filter((line) => !/^(?:\\set |BEGIN;|COMMIT;)/u.test(line))
     .join("\n")
+    .replace(/ \\gset$/mu, ";")
     .replaceAll(/:'(\w+)'/gu, (_, variable) => {
       assert(Object.hasOwn(variables, variable), `Unbound :'${variable}' in ${name}`);
       return literal(variables[variable]);
@@ -167,7 +169,7 @@ describe("the conflict recipes of LOCAL-IMPORT.md", { skip: databaseTestsSkipped
       );
       assert.deepEqual(
         await rows(recipe("impact-demande", { impact: `${description}:unspecified` })),
-        [{ dossier_key: key }],
+        [{ demande: key }],
       );
       await c.query(
         recipe("species-removal", { demande: key, impact: `${description}:unspecified` }),
@@ -262,8 +264,14 @@ describe("the conflict recipes of LOCAL-IMPORT.md", { skip: databaseTestsSkipped
     test("the dossiers sharing an enterprise", async () => {
       const shared = company(siret());
       const { dossierId } = (await replay(project({ porteur: shared })))[0];
+      // A dossier may still name its enterprise only in the former column.
+      const [{ id: other }] = await rows(
+        "INSERT INTO dossier (source, demandeur_personne_morale) VALUES ('pitchou', $1) RETURNING id",
+        [shared.siret],
+      );
       assert.deepEqual(await rows(recipe("entreprise-dossiers", { siret: shared.siret })), [
         { id: dossierId, source: "onagre" },
+        { id: other, source: "pitchou" },
       ]);
     });
 

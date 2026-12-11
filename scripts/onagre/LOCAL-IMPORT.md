@@ -246,8 +246,9 @@ An `entreprise` row is shared, by its SIRET, with every dossier whose porteur it
 ```sql
 \set siret '12345678900012'
 SELECT d.id, d.source FROM public.dossier d
-JOIN public.porteur_de_projet p ON p.id = d.porteur_de_projet
-WHERE p.personne_morale = :'siret';
+LEFT JOIN public.porteur_de_projet p ON p.id = d.porteur_de_projet
+WHERE p.personne_morale = :'siret' OR d.demandeur_personne_morale = :'siret'
+ORDER BY d.id;
 ```
 
 #### Species impacts changed in Pitchou
@@ -268,14 +269,14 @@ COMMIT;
 
 The source no longer lists an impact that an earlier import wrote: a description now linked to its activity (`…:activites:unspecified` becomes `…:activites:<id>`), or a wrongly matched taxon removed. The error ends with the keys of the removed impacts; run the recipe once for each. Deleting the `impact_espece` row is not enough: its identity stays, and the error comes back. Delete both in one transaction; the next replay creates the impacts the source now lists. A local edit of the removed impact is lost: check it first with [the query above](#listing-what-changed-in-pitchou-since-the-import).
 
-Set the impact key, then the key of its demande, which this query gives:
+Set the impact key; this query then sets `demande` to the demande that holds it. It fails unless exactly one demande does: if several do, run it without `\gset` and set `demande` to the one among the failing project's demandes.
 
 <!-- recipe: impact-demande -->
 
 ```sql
 \set impact 'onagre-national:descriptionsespeces:456:activites:unspecified'
-SELECT dossier_key FROM onagre_import.identity
-WHERE table_name = 'impact_espece' AND source_key = :'impact';
+SELECT dossier_key AS demande FROM onagre_import.identity
+WHERE table_name = 'impact_espece' AND source_key = :'impact' \gset
 ```
 
 <!-- recipe: species-removal -->
