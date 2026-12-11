@@ -103,14 +103,16 @@ few minutes, until the instructeur has migrated.
    nothing, the value is not a URL: stop and check the app's configuration.
 
 4. Note the UTC time (`date -u +%Y-%m-%dT%H:%M:%SZ`), then pause the Démarche Numérique sync and
-   the notification emails on both apps, which share `cron.json`:
-   `scalingo --region osc-secnum-fr1 --app pitchou env-set PAUSE_DN_SYNC_AND_EMAILS=true`, then
-   the same with `--app pitchou-admin-new`. The value must be exactly `true`; the purge jobs go
-   on. The variable should apply only to jobs that start after it is set (not verified): with
-   `scalingo --region osc-secnum-fr1 --app pitchou ps`, then the same with
-   `--app pitchou-admin-new`, check that no scheduled job is still running; if a sync is running,
-   wait for it to end and check again. After the next ten-minute run, each app's logs must show
-   the two jobs starting
+   the notification emails. Both apps run `cron.json`, but `pitchou-admin-new` keeps
+   `PAUSE_DN_SYNC_AND_EMAILS=true` at all times, so only `pitchou` runs these jobs. Check it:
+   `scalingo --region osc-secnum-fr1 --app pitchou-admin-new env-get PAUSE_DN_SYNC_AND_EMAILS`
+   must print `true`; if not, set it first:
+   `scalingo --region osc-secnum-fr1 --app pitchou-admin-new env-set PAUSE_DN_SYNC_AND_EMAILS=true`. Then pause `pitchou`:
+   `scalingo --region osc-secnum-fr1 --app pitchou env-set PAUSE_DN_SYNC_AND_EMAILS=true`. The
+   value must be exactly `true`; the purge jobs go on. The variable should apply only to jobs that
+   start after it is set (not verified): with `scalingo --region osc-secnum-fr1 --app pitchou ps`,
+   check that no scheduled job is still running; if a sync is running, wait for it to end and
+   check again. After the next ten-minute run, the logs must show the two jobs starting
    (`started with the command 'test "$PAUSE_DN_SYNC_AND_EMAILS"…`) and stopping at once, with no
    `Synchronisation des dossiers` line and no e-mail result such as `{"sent":0,"failed":0}`:
 
@@ -118,10 +120,9 @@ few minutes, until the instructeur has migrated.
    scalingo --region osc-secnum-fr1 --app pitchou logs -n 1000 | grep -E "one-off|Synchronisation des dossiers|\"sent\""
    ```
 
-   Run it again with `--app pitchou-admin-new`. The `one-off` lines also show the purge jobs and
-   manual runs. If a `Synchronisation des dossiers` line or an e-mail result still appears after
-   the variable was set, restart the app (`scalingo --region osc-secnum-fr1 --app pitchou restart`)
-   and check again.
+   The `one-off` lines also show the purge jobs and manual runs. If a `Synchronisation des
+   dossiers` line or an e-mail result still appears after the variable was set, restart the app
+   (`scalingo --region osc-secnum-fr1 --app pitchou restart`) and check again.
 
 ## SQL console
 
@@ -289,9 +290,10 @@ WHERE i.table_name = 'dossier'
 
 Then open a few imported projects in both apps, and resume the scheduled tasks:
 
-1. Set `PAUSE_DN_SYNC_AND_EMAILS=false` on `pitchou` and `pitchou-admin-new` with `env-set`.
-   After the next ten-minute run, the logs must show `Synchronisation des dossiers` and the
-   e-mail result again; restart the app if they do not.
+1. Set `PAUSE_DN_SYNC_AND_EMAILS=false` on `pitchou` only, with `env-set`: `pitchou-admin-new`
+   keeps `true`, so that the admin app never runs these jobs. After the next ten-minute run, the
+   `pitchou` logs must show `Synchronisation des dossiers` and the e-mail result again; restart
+   the app if they do not.
 2. Catch up the Démarche Numérique sync. A scheduled sync reads only the dossiers modified in
    the last 12 hours, so the changes made during a longer pause would never be read. Run one sync
    from the time noted before pausing, minus an hour:
@@ -302,8 +304,7 @@ Then open a few imported projects in both apps, and resume the scheduled tasks:
 
    Its first line must name that date (« modifiés depuis le … »): an invalid date falls back to
    the last 12 hours without error. The command does not go through the pause switch, and runs
-   next to the scheduled syncs, as the two apps' scheduled syncs already do. A pause shorter
-   than 12 hours would make the catch-up unnecessary, but it costs one command and covers an
+   next to the scheduled sync of `pitchou`. A pause shorter than 12 hours would make the catch-up unnecessary, but it costs one command and covers an
    overrun or a rollback: run it every time.
 
 ## Rolling back
@@ -333,7 +334,7 @@ back as pending, and the catch-up sends the arrival emails of the dossiers it cr
 The CLI used to write this runbook (1.35.1) has no restore command: restore from the database
 dashboard of the add-on. This step has not been tried. In order:
 
-1. Pause the scheduled tasks on both apps if they run, as in
+1. Pause the Démarche Numérique sync and the e-mails on `pitchou` if they run, as in
    [Before the import](#before-the-import). Stop the web containers of both apps, so that
    nobody writes during the restore: note the count `scalingo --region osc-secnum-fr1 --app pitchou ps`
    gives, then `scalingo --region osc-secnum-fr1 --app pitchou scale web:0`, and the same with
@@ -367,7 +368,7 @@ dashboard of the add-on. This step has not been tried. In order:
    ```
 
 6. Scale the web containers of `pitchou`, then of `pitchou-admin-new`, back to the counts noted.
-7. Resume the scheduled tasks, then run the Démarche Numérique catch-up of
+7. Resume the scheduled tasks on `pitchou` only, as in [After the import](#after-the-import), then run the Démarche Numérique catch-up of
    [After the import](#after-the-import), from the time noted before the pause during which the
    restored backup was taken, minus an hour: the restored database holds the Démarche Numérique
    changes up to that pause only. A pause noted at step 1 comes later, and is not the start.
