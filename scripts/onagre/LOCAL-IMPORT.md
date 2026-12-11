@@ -192,7 +192,7 @@ A new manifest changes the progress key of a bundle, so the replay goes through 
 
 ### Resolving a conflict
 
-A replay stops on a project when Pitchou and the source both changed the same data since the last import; its batch writes nothing. `onagre_import.identity.last_fields` holds what the import last wrote. Decide with the owner which side wins, run the matching recipe below in one reviewed transaction on the target database, then replay. These recipes are the only manual changes the registry accepts. `local-import/conflicts.test.mjs` runs each SQL block of this section as written: it reproduces the error on a disposable database, applies the SQL and replays.
+A replay stops on a project when Pitchou and the source both changed the same data since the last import; its batch writes nothing. `onagre_import.identity.last_fields` holds what the import last wrote. Decide with the owner which side wins, run the matching recipe below in one reviewed transaction on the target database, then replay. These recipes are the only manual changes the registry accepts. `local-import/conflicts.test.mjs` runs each SQL block of this section as written: it reproduces the error on a disposable database, applies the SQL and replays. The CI does not run it, since it needs a test database: before running a recipe in production, run it on the deployed commit with `RUN_ONAGRE_DATABASE_TESTS=disposable node --import tsx --test scripts/onagre/local-import/conflicts.test.mjs` (see [Validation](#validation)).
 
 | Error                                                                  | Recipe                                                                                |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -209,7 +209,7 @@ The recipes use `psql` variables (in production, open the console as [PRODUCTION
 \set demande 'onagre-national:demandes:123'
 ```
 
-A report failure gives the `projectKey` and the `message`. Record keys in a message start with their demande's key. When the message names no record, the project file lists the project's demandes (`demandes[].identity.key`): [the query above](#listing-what-changed-in-pitchou-since-the-import) on `dossier_acteur` finds a reassigned contact, and this one the demandes whose porteur was replaced since the import:
+A report failure gives the `projectKey` and the `message`. Record keys in a message start with their demande's key, except species impact keys (`onagre-national:descriptionsespeces:…`): [their recipe](#a-species-impact-removed-from-the-source) finds their demande. When the message names no record, the project file lists the project's demandes (`demandes[].identity.key`): [the query above](#listing-what-changed-in-pitchou-since-the-import) on `dossier_acteur` finds a reassigned contact, and this one the demandes whose porteur was replaced since the import:
 
 <!-- recipe: porteur-changed -->
 
@@ -268,10 +268,19 @@ COMMIT;
 
 The source no longer lists an impact that an earlier import wrote: a description now linked to its activity (`…:activites:unspecified` becomes `…:activites:<id>`), or a wrongly matched taxon removed. The error ends with the keys of the removed impacts; run the recipe once for each. Deleting the `impact_espece` row is not enough: its identity stays, and the error comes back. Delete both in one transaction; the next replay creates the impacts the source now lists. A local edit of the removed impact is lost: check it first with [the query above](#listing-what-changed-in-pitchou-since-the-import).
 
-<!-- recipe: species-removal -->
+Set the impact key, then the key of its demande, which this query gives:
+
+<!-- recipe: impact-demande -->
 
 ```sql
 \set impact 'onagre-national:descriptionsespeces:456:activites:unspecified'
+SELECT dossier_key FROM onagre_import.identity
+WHERE table_name = 'impact_espece' AND source_key = :'impact';
+```
+
+<!-- recipe: species-removal -->
+
+```sql
 BEGIN;
 DELETE FROM public.impact_espece t USING onagre_import.identity i
 WHERE i.table_name = 'impact_espece' AND t.id::text = i.target_id

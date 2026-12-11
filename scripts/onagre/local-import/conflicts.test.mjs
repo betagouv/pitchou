@@ -165,6 +165,10 @@ describe("the conflict recipes of LOCAL-IMPORT.md", { skip: databaseTestsSkipped
         ),
         value,
       );
+      assert.deepEqual(
+        await rows(recipe("impact-demande", { impact: `${description}:unspecified` })),
+        [{ dossier_key: key }],
+      );
       await c.query(
         recipe("species-removal", { demande: key, impact: `${description}:unspecified` }),
       );
