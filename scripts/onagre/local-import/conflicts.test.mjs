@@ -7,11 +7,11 @@ import { databaseTestClient, databaseTestsSkipped } from "./disposable.mjs";
 import { porteurProposal } from "./actors.mjs";
 import { importSamples } from "./run.mjs";
 
-const guide = await readFile(new URL("../LOCAL-IMPORT.md", import.meta.url), "utf8");
+const guide = await readFile(new URL("../IMPORT-REFERENCE.md", import.meta.url), "utf8");
 const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
 /**
- * The SQL of a recipe of LOCAL-IMPORT.md, as an operator runs it in psql: its variables bound,
+ * The SQL of a recipe of IMPORT-REFERENCE.md, as an operator runs it in psql: its variables bound,
  * its `\gset` turned into a plain query whose rows the test reads, and its transaction left to
  * the test, which rolls everything back.
  */
@@ -86,7 +86,7 @@ async function refused(pattern, ...projects) {
 }
 const outcome = (results, table) => results[0].outcomes.find((item) => item.table === table);
 
-describe("the conflict recipes of LOCAL-IMPORT.md", { skip: databaseTestsSkipped }, () => {
+describe("the conflict recipes of IMPORT-REFERENCE.md", { skip: databaseTestsSkipped }, () => {
   before(async () => {
     c = await databaseTestClient();
     await c.begin();

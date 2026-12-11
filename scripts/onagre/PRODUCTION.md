@@ -128,7 +128,7 @@ few minutes, until the instructeur has migrated.
 
 `scalingo --region osc-secnum-fr1 --app pitchou pgsql-console --env DATABASE_URL` opens `psql` on
 the database the import uses. The queries of this runbook only read, except the reviewed
-recipes of [LOCAL-IMPORT.md](LOCAL-IMPORT.md#resolving-a-conflict).
+recipes of [IMPORT-REFERENCE.md](IMPORT-REFERENCE.md#resolving-a-conflict).
 
 ## Commands
 
@@ -249,11 +249,11 @@ name projects and people. `jq` fails if the CLI mixed anything into the JSON. Re
   `reason: "unmapped_service"`;
 - the Onagre pieces without an original file: `enrichment[].unavailableAttachments`.
 
-[LOCAL-IMPORT.md](LOCAL-IMPORT.md#reading-the-import-report) details each of them. A project
+[IMPORT-REFERENCE.md](IMPORT-REFERENCE.md#reading-the-import-report) details each of them. A project
 with duplicate candidates is not imported; it stays in the reports, the archived bundles and the
 outputs of `reconcile.mjs`. Importing it after review, or completing the matching Démarche
 Numérique dossier, is a development for after the production import
-([LOCAL-IMPORT.md](LOCAL-IMPORT.md#reconcile-existing-records-before-importing)).
+([IMPORT-REFERENCE.md](IMPORT-REFERENCE.md#reconcile-existing-records-before-importing)).
 
 ## After the import
 
@@ -382,9 +382,9 @@ queries of [Commands](#commands), apply, check [After the import](#after-the-imp
 resume the scheduled tasks and run the catch-up. Its new SHA256 imports every project again: the importer updates the fields the
 source changed and Pitchou did not, keeps the fields edited in Pitchou (reported as preserved),
 keeps the records deleted in Pitchou deleted, and stops on a conflict.
-[LOCAL-IMPORT.md](LOCAL-IMPORT.md#listing-what-changed-in-pitchou-since-the-import) gives the
+[IMPORT-REFERENCE.md](IMPORT-REFERENCE.md#listing-what-changed-in-pitchou-since-the-import) gives the
 SQL listing the fields changed in Pitchou since the import, and
-[the conflict procedure](LOCAL-IMPORT.md#resolving-a-conflict) the reviewed SQL that decides
+[the conflict procedure](IMPORT-REFERENCE.md#resolving-a-conflict) the reviewed SQL that decides
 which value wins.
 
 ## Linking Onagre files later
@@ -402,7 +402,7 @@ its file as available. What keeps a later link possible is kept on purpose:
 The manifest and its files must currently be inside the ignored workspace of a Git checkout. The
 Scalingo container is not one, and `scalingo run --file` accepts at most 100 MiB per file, so
 linking files in production waits for a post-production task that loads them from a bucket.
-[LOCAL-IMPORT.md](LOCAL-IMPORT.md#linking-onagre-files-later) details the mechanism.
+[IMPORT-REFERENCE.md](IMPORT-REFERENCE.md#linking-onagre-files-later) details the mechanism.
 
 ## Archiving
 
@@ -411,5 +411,5 @@ every run (dry runs included), the reconciliation outputs of `reconcile.mjs`, an
 project files the bundles were written from. A later correction replays them.
 
 Never drop the `onagre_import` schema, and never edit it by hand outside the reviewed recipes
-of [the conflict procedure](LOCAL-IMPORT.md#resolving-a-conflict): replaying corrections, linking
+of [the conflict procedure](IMPORT-REFERENCE.md#resolving-a-conflict): replaying corrections, linking
 Onagre files later and knowing what the import wrote all depend on it.

@@ -128,7 +128,7 @@ the JSON. The report holds:
 - `enrichment`: the attachments of each demande without an original file
   (`unavailableAttachments`) or not linked because of a filename `conflicts`.
 
-[LOCAL-IMPORT.md](LOCAL-IMPORT.md#reading-the-import-report) explains how to read
+[IMPORT-REFERENCE.md](IMPORT-REFERENCE.md#reading-the-import-report) explains how to read
 duplicates, updated and preserved fields, deletions and service groups, and gives SQL listing
 the fields changed in Pitchou since the import.
 

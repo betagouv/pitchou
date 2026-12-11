@@ -103,7 +103,7 @@ export async function initialize(client, environment = "development") {
   await client.query("SELECT pg_advisory_xact_lock(27102026)");
   await client.query("CREATE SCHEMA IF NOT EXISTS onagre_import");
   await client.query(
-    `COMMENT ON SCHEMA onagre_import IS 'Bookkeeping for the Onagre → Pitchou migration scripts (scripts/onagre). Tracks the identity of every imported record and the import progress. The application never reads it. Keep after the import: required to replay corrections, attach Onagre files later and know what the import wrote. Never drop; edit by hand only with the reviewed recipes of scripts/onagre/LOCAL-IMPORT.md.'`,
+    `COMMENT ON SCHEMA onagre_import IS 'Bookkeeping for the Onagre → Pitchou migration scripts (scripts/onagre). Tracks the identity of every imported record and the import progress. The application never reads it. Keep after the import: required to replay corrections, attach Onagre files later and know what the import wrote. Never drop; edit by hand only with the reviewed recipes of scripts/onagre/IMPORT-REFERENCE.md.'`,
   );
   await client.query(`CREATE TABLE IF NOT EXISTS onagre_import.identity (
     dossier_key text NOT NULL, source_key text NOT NULL, table_name text NOT NULL,

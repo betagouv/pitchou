@@ -3,7 +3,7 @@ import { readBundle } from "./bundle-import/bundle.mjs";
 import { porteurProposal } from "./local-import/actors.mjs";
 
 // Prints the porteur that a replay of this demande compares with the registry, for the conflict
-// procedure of LOCAL-IMPORT.md. Read it from the bundle part that will be imported: a bundle
+// procedure of IMPORT-REFERENCE.md. Read it from the bundle part that will be imported: a bundle
 // harmonises company metadata across projects.
 const usage = `Usage: porteur-proposal.mjs projet.json <demande key>
        porteur-proposal.mjs <staging|production> bundle-part.json.gz SHA256 <demande key>`;
