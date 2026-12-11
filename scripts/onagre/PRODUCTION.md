@@ -222,14 +222,15 @@ error and at the end; [STAGING.md](STAGING.md#reports) lists its fields. List th
 download one, with the app's own credentials:
 
 ```sh
+cd "$(git rev-parse --show-toplevel)"
 mkdir -p backups/onagre/production-reports
 scalingo --region osc-secnum-fr1 --app pitchou run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs production list" > backups/onagre/production-reports/reports.tsv
 scalingo --region osc-secnum-fr1 --app pitchou run --silent "pnpm --filter @pitchou/database exec node --import tsx /app/scripts/onagre/bundle-import/reports.mjs production get onagre-import/SHA256/apply-STARTED_AT.json" > backups/onagre/production-reports/apply-STARTED_AT.json
 jq -e . backups/onagre/production-reports/apply-STARTED_AT.json > /dev/null
 ```
 
-Run them from the root of the repository: `backups/` is ignored by git, and the reports name
-projects and people. `jq` fails if the CLI mixed anything into the JSON. Read in each report:
+They write under the root of the repository, whose `backups/` is ignored by git: the reports
+name projects and people. `jq` fails if the CLI mixed anything into the JSON. Read in each report:
 
 - the duplicate candidates: `failures[].reconciliation[].candidates`, which give the Pitchou
   `dossierId`, `reference`, `name` and match `reasons` of each look-alike dossier;
@@ -319,7 +320,9 @@ stopping costs nothing.
 
 Restoring returns the whole database, `public` and `onagre_import` together, to the backup or
 the point in time. Everything written since is lost: the import, and the instructors' work since
-the backup; tell the team before, and say what they must redo. Emails sent since are not undone.
+the backup; tell the team before, and say what they must redo. Emails sent since are not undone,
+and may be sent again: a restore after the scheduled tasks resumed brings their outbox rows
+back as pending, and the catch-up sends the arrival emails of the dossiers it creates again.
 The CLI used to write this runbook (1.35.1) has no restore command: restore from the database
 dashboard of the add-on. This step has not been tried. In order:
 
@@ -328,7 +331,8 @@ dashboard of the add-on. This step has not been tried. In order:
    nobody writes during the restore: note the count `scalingo --region osc-secnum-fr1 --app pitchou ps`
    gives, then `scalingo --region osc-secnum-fr1 --app pitchou scale web:0`, and the same with
    `--app pitchou-admin-new`.
-2. Note the last value of the dossier id sequence:
+2. Note the last value of the dossier id sequence. If it gives no number, stop and check the
+   rights of the database user before restoring:
 
    ```sql
    SELECT pg_sequence_last_value(pg_get_serial_sequence('dossier', 'id')::regclass);
@@ -357,8 +361,9 @@ dashboard of the add-on. This step has not been tried. In order:
 
 6. Scale the web containers of `pitchou`, then of `pitchou-admin-new`, back to the counts noted.
 7. Resume the scheduled tasks, then run the Démarche Numérique catch-up of
-   [After the import](#after-the-import), from the earlier of the time noted before pausing and
-   the restore point, minus an hour.
+   [After the import](#after-the-import), from the time noted before the pause during which the
+   restored backup was taken, minus an hour: the restored database holds the Démarche Numérique
+   changes up to that pause only. A pause noted at step 1 comes later, and is not the start.
 
 ## Corrections after the import
 
