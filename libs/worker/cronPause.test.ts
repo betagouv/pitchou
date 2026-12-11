@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { expect, test } from "vitest";
 
-const guard = '[ "$PAUSE_DN_SYNC_AND_EMAILS" = "true" ] || ';
+// `test`, not `[`: Scalingo's one-off launcher greps the command and logs "Invalid regular expression" on `[`.
+const guard = 'test "$PAUSE_DN_SYNC_AND_EMAILS" = "true" || ';
 
 async function cronCommands() {
   const cron = new URL("../../cron.json", import.meta.url);
