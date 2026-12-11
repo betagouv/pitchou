@@ -287,7 +287,9 @@ Un [crontab](cron.json) tourne régulièrement pour récupérer les dossiers ré
 
 Pour modifier le cron : https://crontab.guru/
 
-Pour mettre en pause la synchronisation DS et l'envoi des e-mails de notification, par exemple pendant une opération sur la base, mettre `PAUSE_DN_SYNC_AND_EMAILS=true` sur chaque app avec `scalingo env-set`, puis le remettre à `false` : `cron.json` est commun aux deux apps. Les tâches de nettoyage (sessions, événements) continuent de tourner. Le bouton de synchronisation de la page « Tech » de l'admin ne tient pas compte de cette variable. La variable ne s'applique qu'aux tâches qui démarrent après sa modification : avant l'opération, vérifier avec `scalingo --app <app> ps` qu'aucune tâche planifiée n'est encore en cours. Après une pause de plus de 12 heures, lancer une synchronisation avec `--lastModified <début de la pause>` (commande de la section suivante), car une synchronisation planifiée ne lit que les 12 dernières heures.
+`cron.json` est commun aux apps instructeur et admin, mais ses tâches ne tournent que sur l'app instructeur : sur l'app admin (`PITCHOU_APP=admin`), chaque tâche s'arrête sans rien faire. Les deux apps partagent la même base, et sans cette garde la synchronisation et les nettoyages y tourneraient deux fois.
+
+Pour mettre en pause la synchronisation DS et l'envoi des e-mails de notification, par exemple pendant une opération sur la base, mettre `PAUSE_DN_SYNC_AND_EMAILS=true` sur l'app instructeur (`pitchou`, ou `pitchou-staging`) avec `scalingo env-set`, puis le remettre à `false`. Les tâches de nettoyage (sessions, événements) continuent de tourner. Le bouton de synchronisation de la page « Tech » de l'admin ne tient pas compte de cette variable. La variable ne s'applique qu'aux tâches qui démarrent après sa modification : avant l'opération, vérifier avec `scalingo --app <app> ps` qu'aucune tâche planifiée n'est encore en cours. Après une pause de plus de 12 heures, lancer une synchronisation avec `--lastModified <début de la pause>` (commande de la section suivante), car une synchronisation planifiée ne lit que les 12 dernières heures.
 
 ##### Synchronisation complète ponctuelle
 

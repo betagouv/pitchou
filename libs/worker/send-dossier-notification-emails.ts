@@ -3,7 +3,7 @@ import { dispatchDossierNotificationEmails } from "@pitchou/server/dossierNotifi
 import { retryEmailIssues } from "@pitchou/server/emails/issues.ts";
 
 try {
-  // Both apps deploy the root cron.json; only instructeur owns this queue worker.
+  // Only instructeur owns this queue worker. cron.json already skips admin; this also covers manual runs.
   if (process.env.PITCHOU_APP === "admin") {
     console.log(JSON.stringify({ skipped: "admin" }));
   } else {

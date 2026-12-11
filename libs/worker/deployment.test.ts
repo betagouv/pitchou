@@ -54,7 +54,7 @@ test("admin startup does not mutate the shared database", async () => {
     calls: "node apps/admin/build/index.js\n",
   });
 });
-test("the duplicated admin scheduler never claims or sends notifications", async () => {
+test("a manual run on the admin app never claims or sends notifications", async () => {
   vi.resetModules();
   vi.stubEnv("PITCHOU_APP", "admin");
   const dispatch = vi.fn();

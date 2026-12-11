@@ -214,11 +214,12 @@ Risques applicatifs conservés pour une décision séparée :
   précédente. Il ne constitue pas un rollback de la base ni du bucket. Évaluer les migrations
   déjà appliquées et les sauvegardes avant de revenir sur une version.
 - `cron.json` est commun aux deux apps et les quatre tâches sont effectivement configurées
-  sur les apps admin. Le worker de notifications ignore explicitement `PITCHOU_APP=admin`,
-  mais les autres commandes n'ont pas cette garde. Préparer une modification séparée pour
-  réserver synchronisation, rétention et sessions à instructeur. Le
+  sur les apps admin : le
   [scheduler Scalingo](https://doc.scalingo.com/platform/app/task-scheduling/scalingo-scheduler)
-  lit automatiquement `cron.json` ; un simple réglage de dashboard ne le remplace pas.
+  lit automatiquement `cron.json` ; un simple réglage de dashboard ne le remplace pas. Chaque
+  commande commence donc par `test "$PITCHOU_APP" = "admin" ||` et s'arrête sans rien faire
+  sur les apps admin. La garde est dans `cron.json` et non dans les scripts, car le bouton de
+  synchronisation de la page « Tech » de l'admin lance le même script de synchronisation.
 
 Déplacer les migrations vers un hook et rendre le reset staging explicite demandent une
 coordination des déploiements. Ce travail reste séparé de la remise à niveau CI.
