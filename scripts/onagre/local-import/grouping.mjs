@@ -6,7 +6,7 @@ export async function writeProject(client, project) {
     client,
     project.identity.key,
     project.identity.key,
-    "dossier_projet",
+    "projet",
     project.proposal,
     {},
   );
@@ -24,14 +24,16 @@ export async function writeMembership(client, demande, dossierId, projectId) {
     )
   ).rows[0];
   const current = (
-    await client.query("SELECT * FROM dossier_demande WHERE dossier=$1 FOR UPDATE", [dossierId])
+    await client.query("SELECT * FROM edge_dossier__projet WHERE dossier=$1 FOR UPDATE", [
+      dossierId,
+    ])
   ).rows[0];
   let status = "unchanged",
     preserved = [],
     updated = [];
   if (owned) {
     if (
-      owned.table_name !== "dossier_demande" ||
+      owned.table_name !== "edge_dossier__projet" ||
       owned.target_id !== String(dossierId) ||
       !current ||
       current.projet !== projectId ||
@@ -42,7 +44,7 @@ export async function writeMembership(client, demande, dossierId, projectId) {
     if (merged.conflicts.length > 0) throw new Error(`Conflict for demande label: ${key}`);
     preserved = merged.preserved;
     if (Object.hasOwn(merged.updates, "label")) {
-      await client.query("UPDATE dossier_demande SET label=$2 WHERE dossier=$1", [
+      await client.query("UPDATE edge_dossier__projet SET label=$2 WHERE dossier=$1", [
         dossierId,
         values.label,
       ]);
@@ -55,20 +57,19 @@ export async function writeMembership(client, demande, dossierId, projectId) {
     );
   } else {
     if (current) throw new Error(`Demande already belongs to an unowned grouping: ${key}`);
-    await client.query("INSERT INTO dossier_demande (dossier,projet,label) VALUES ($1,$2,$3)", [
-      dossierId,
-      projectId,
-      demande.label,
-    ]);
     await client.query(
-      "INSERT INTO onagre_import.identity VALUES ($1,$2,'dossier_demande',$3,$4)",
+      "INSERT INTO edge_dossier__projet (dossier,projet,label) VALUES ($1,$2,$3)",
+      [dossierId, projectId, demande.label],
+    );
+    await client.query(
+      "INSERT INTO onagre_import.identity VALUES ($1,$2,'edge_dossier__projet',$3,$4)",
       [key, sourceKey, String(dossierId), JSON.stringify(values)],
     );
     status = "created";
   }
   return {
     sourceKey,
-    table: "dossier_demande",
+    table: "edge_dossier__projet",
     targetId: String(dossierId),
     status,
     preserved,

@@ -40,8 +40,8 @@ export async function deleteDossiersWithPersonnesPhysiques(
   );
   await trx("dossier").whereIn("id", ids).delete();
   if (remaining.length > 0) await recalculateAssignments(trx, { dossiers: remaining });
-  await trx("dossier_projet")
-    .whereNotExists(trx("dossier_demande").whereRaw("dossier_demande.projet = dossier_projet.id"))
+  await trx("projet")
+    .whereNotExists(trx("edge_dossier__projet").whereRaw("edge_dossier__projet.projet = projet.id"))
     .delete();
   if (personnes.length > 0) {
     await trx("personne_physique")

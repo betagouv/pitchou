@@ -20,8 +20,8 @@ beforeEach(async () => truncateAll(fixture.db));
 async function projectFixture() {
   const { db } = fixture;
   const dossiers = await Promise.all(Array.from({ length: 3 }, () => createDossier(db)));
-  const [project] = await db("dossier_projet").insert({ name: "Shared project" }).returning("id");
-  await db("dossier_demande").insert(
+  const [project] = await db("projet").insert({ name: "Shared project" }).returning("id");
+  await db("edge_dossier__projet").insert(
     dossiers.slice(0, 2).map((d, index) => ({
       dossier: d.id,
       projet: project.id,

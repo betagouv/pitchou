@@ -21,7 +21,7 @@ export async function listDossierAssignments(
   const dossier = await database("dossier").where({ id: dossierId }).first();
   if (!dossier) throw new TypeError("Dossier introuvable");
   const members = await sharedDossierIds(database, [dossierId]);
-  // Each demande of the project contributes its own matches and access; the strongest access wins.
+  // Each dossier of the project contributes its own matches and access; the strongest access wins.
   const memberAccess = database("groupe_instructeurs as g")
     .joinRaw("CROSS JOIN dossier d")
     .whereIn("d.id", members)

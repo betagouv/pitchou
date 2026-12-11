@@ -111,7 +111,7 @@ async function importDemandes(client, samples, reviewer, options, projectName) {
     if (reviewer) await grantLocalReview(client, key, Number(dossier.targetId), reviewer.id);
     const stale = (
       await client.query(
-        "SELECT source_key FROM onagre_import.identity WHERE dossier_key=$1 AND table_name NOT IN ('dossier_user_access','dossier_demande','dossier_group_override')",
+        "SELECT source_key FROM onagre_import.identity WHERE dossier_key=$1 AND table_name NOT IN ('dossier_user_access','edge_dossier__projet','dossier_group_override')",
         [key],
       )
     ).rows

@@ -13,7 +13,7 @@ const onagreCreatorNameSql = `select regexp_replace(btrim(substring(note.content
   where note.dossier = d.id and note.kind = 'demande_creator'
   order by note.created_at, note.id limit 1`;
 
-/** Build one searchable value per demande inside PostgreSQL, never transfer full summaries. */
+/** Build one searchable value per dossier inside PostgreSQL, never transfer full summaries. */
 export function applySearch(
   query: Knex.QueryBuilder,
   root: Knex.QueryBuilder,
@@ -36,7 +36,7 @@ export function applySearch(
   const departments = jsonArraySql("d.departments");
   query
     .leftJoin("species_matches", "species_matches.dossier", "d.id")
-    .leftJoin("dossier_projet as project", "project.id", "member.projet")
+    .leftJoin("projet as project", "project.id", "member.projet")
     .leftJoin("porteur_de_projet as porteur", "porteur.id", "d.porteur_de_projet")
     .leftJoin("entreprise as company", "company.siret", "porteur.personne_morale")
     .leftJoin(
@@ -72,14 +72,14 @@ export function applySearch(
       ),
     );
   query.select("searchable.text as search_text", "species_matches.terms as species_terms");
-  root.withMaterialized("searchable_demandes", query);
-  return db("searchable_demandes")
+  root.withMaterialized("searchable_dossiers", query);
+  return db("searchable_dossiers")
     .select("id", "sort_date")
     .whereNotExists(
       db("search_terms as term")
         .select(db.raw("1"))
-        .whereRaw("strpos(searchable_demandes.search_text, term.term) = 0")
-        .whereRaw("not coalesce(term.term_index = any(searchable_demandes.species_terms), false)"),
+        .whereRaw("strpos(searchable_dossiers.search_text, term.term) = 0")
+        .whereRaw("not coalesce(term.term_index = any(searchable_dossiers.species_terms), false)"),
     );
 }
 
@@ -109,7 +109,7 @@ function addSpeciesCoverage(root: Knex.QueryBuilder, db: Knex, terms: string[]) 
       .select("species.cd_ref", "term.term_index")
       .whereRaw("strpos(species.text, term.term) > 0"),
   );
-  // A single row per demande keeps both row cardinality and join planning independent of term count.
+  // A single row per dossier keeps both row cardinality and join planning independent of term count.
   root.withMaterialized(
     "species_matches",
     db("impact_espece as impact")

@@ -1,20 +1,20 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { DossierDemande } from "@pitchou/types/dossierDemandes.ts";
+  import type { ProjetDossier } from "@pitchou/types/projet.ts";
 
   let {
-    demandes,
+    dossiers,
     dossierId,
     onSelect,
     labelId,
   }: {
-    demandes: DossierDemande[];
+    dossiers: ProjetDossier[];
     dossierId: number;
     onSelect: (id: number) => void;
-    /** Id of the visible label naming the selector, read before the current demande. */
+    /** Id of the visible label naming the selector, read before the current dossier. */
     labelId: string;
   } = $props();
-  const current = $derived(demandes.find((demande) => demande.id === dossierId));
+  const current = $derived(dossiers.find((dossier) => dossier.id === dossierId));
   let open = $state(false);
   let root: HTMLDivElement;
   let trigger: HTMLButtonElement;
@@ -64,14 +64,14 @@
 
 <div class="relative w-fit max-w-full" bind:this={root}>
   <button
-    id="active-demande"
+    id="active-dossier"
     bind:this={trigger}
     type="button"
-    class="demande-trigger flex max-w-full items-center gap-2 rounded px-2 py-1 text-left"
-    aria-labelledby="{labelId} active-demande-current"
+    class="dossier-trigger flex max-w-full items-center gap-2 rounded px-2 py-1 text-left"
+    aria-labelledby="{labelId} active-dossier-current"
     aria-haspopup="menu"
     aria-expanded={open}
-    aria-controls="demande-switcher-menu"
+    aria-controls="dossier-switcher-menu"
     onclick={() => (open ? closeMenu() : openMenu())}
     onkeydown={(event) => {
       if (!open && ["ArrowDown", "ArrowUp"].includes(event.key)) {
@@ -81,7 +81,7 @@
     }}
   >
     <span class="fr-icon-file-text-line fr-icon--sm shrink-0" aria-hidden="true"></span>
-    <span id="active-demande-current" class="min-w-0 break-words">
+    <span id="active-dossier-current" class="min-w-0 break-words">
       {current?.label ?? "Demande du dossier"}
     </span>
     <span
@@ -92,29 +92,29 @@
   </button>
   {#if open}
     <div
-      id="demande-switcher-menu"
+      id="dossier-switcher-menu"
       bind:this={menu}
       role="menu"
       aria-label="Demandes du projet"
       class="absolute left-0 top-[calc(100%+0.5rem)] z-30 max-h-80 w-[28rem] max-w-[calc(100vw-4rem)] overflow-y-auto rounded border border-[var(--border-default-grey)] bg-[var(--background-default-grey)] p-1 shadow-lg"
     >
-      {#each demandes as demande (demande.id)}
+      {#each dossiers as dossier (dossier.id)}
         <button
           type="button"
           role="menuitemradio"
-          aria-checked={demande.id === dossierId}
-          tabindex={demande.id === dossierId ? 0 : -1}
-          class="demande-option flex w-full items-center gap-3 rounded p-3 text-left"
+          aria-checked={dossier.id === dossierId}
+          tabindex={dossier.id === dossierId ? 0 : -1}
+          class="dossier-option flex w-full items-center gap-3 rounded p-3 text-left"
           onclick={() => {
             closeMenu(true);
-            if (demande.id !== dossierId) onSelect(demande.id);
+            if (dossier.id !== dossierId) onSelect(dossier.id);
           }}
         >
           <span class="min-w-0 flex-1">
-            <span class="block break-words">{demande.label}</span>
-            <span class="block text-sm text-[var(--text-mention-grey)]">{demande.phase}</span>
+            <span class="block break-words">{dossier.label}</span>
+            <span class="block text-sm text-[var(--text-mention-grey)]">{dossier.phase}</span>
           </span>
-          {#if demande.id === dossierId}
+          {#if dossier.id === dossierId}
             <span class="fr-icon-check-line fr-icon--sm shrink-0" aria-hidden="true"></span>
           {/if}
         </button>
@@ -124,15 +124,15 @@
 </div>
 
 <style>
-  .demande-trigger {
+  .dossier-trigger {
     color: var(--text-action-high-blue-france);
     background: var(--background-contrast-grey);
   }
-  .demande-trigger:hover,
-  .demande-option:hover {
+  .dossier-trigger:hover,
+  .dossier-option:hover {
     background: var(--background-contrast-grey-hover);
   }
-  .demande-option[aria-checked="true"] {
+  .dossier-option[aria-checked="true"] {
     color: var(--text-action-high-blue-france);
     background: var(--background-contrast-blue-france);
   }

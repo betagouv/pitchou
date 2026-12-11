@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { listDossierAssignments } from "@pitchou/server/administration/groups/assignments.ts";
-import { createDemande } from "../helpers/demandes.ts";
+import { createProjetDossier } from "../helpers/projet.ts";
 import { recalculateAssignments } from "@pitchou/server/dossierRouting.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
@@ -14,10 +14,10 @@ const edges = (dossier: number) =>
     .orderBy("g.name")
     .select("g.name", "e.access_level");
 
-test("demandes of a project share the strongest access each demande grants", async () => {
+test("dossiers of a project share the strongest access each dossier grants", async () => {
   const actor = await createInstructeurWithDossier(db);
   const first = actor.dossier.id as DossierId;
-  const second = await createDemande(first, "Second", actor.id as UserId, db);
+  const second = await createProjetDossier(first, "Second", actor.id as UserId, db);
   const alone = await createDossier(db, { primary_department: "21" });
   const [department] = await db("groupe_instructeurs")
     .insert({ name: "A department 71", active: true })

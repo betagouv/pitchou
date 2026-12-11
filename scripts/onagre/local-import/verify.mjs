@@ -229,7 +229,7 @@ try {
       await client.query(
         `SELECT d.source, m.dossier AS member,
            (SELECT count(*)::int FROM onagre_import.identity WHERE target_id=d.id::text) AS owned
-         FROM dossier d LEFT JOIN dossier_demande m ON m.dossier=d.id WHERE d.id=$1`,
+         FROM dossier d LEFT JOIN edge_dossier__projet m ON m.dossier=d.id WHERE d.id=$1`,
         [lookAlike],
       )
     ).rows,

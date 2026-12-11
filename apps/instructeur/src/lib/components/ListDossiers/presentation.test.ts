@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { applicant, demandeTitle, dossierIsFollowed } from "./presentation.ts";
+import { applicant, dossierTitle, dossierIsFollowed } from "./presentation.ts";
 import { dossierId, makeDossier } from "./testHelpers.ts";
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import type { DossierSummaryActeur } from "@pitchou/types/dossierActeur.ts";
@@ -83,7 +83,7 @@ test("unassigned status checks every loaded follower, not only the current user"
 
 test("a card keeps the rank ending an imported demande's name apart from the project name", () => {
   const onagre = (name: string, onagre_demande_identifier?: string) =>
-    demandeTitle(makeDossier({ name, source: "onagre", onagre_demande_identifier }));
+    dossierTitle(makeDossier({ name, source: "onagre", onagre_demande_identifier }));
   expect(onagre("Effarouchement oiseaux aéroport 005", "2021-01158-041-005")).toEqual({
     name: "Effarouchement oiseaux aéroport",
     number: "005",
@@ -99,6 +99,6 @@ test("a card keeps the rank ending an imported demande's name apart from the pro
     source: "demarche_numerique",
     onagre_demande_identifier: "2021-01158-041-005",
   });
-  expect(demandeTitle(dn)).toEqual({ name: "Parc éolien 005" });
-  expect(demandeTitle(makeDossier({ name: "" })).name).toBe("(nom non renseigné)");
+  expect(dossierTitle(dn)).toEqual({ name: "Parc éolien 005" });
+  expect(dossierTitle(makeDossier({ name: "" })).name).toBe("(nom non renseigné)");
 });

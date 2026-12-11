@@ -125,11 +125,8 @@ test(
           ["A", "B", "C"].map((name) => ({ name: `Service group ${name}`, source: "onagre" })),
         )
         .returning("id");
-      const [projet] = await c
-        .trx("dossier_projet")
-        .insert({ name: "Service group" })
-        .returning("id");
-      await c.trx("dossier_demande").insert(
+      const [projet] = await c.trx("projet").insert({ name: "Service group" }).returning("id");
+      await c.trx("edge_dossier__projet").insert(
         dossiers.slice(0, 2).map(({ id }, index) => ({
           dossier: id,
           projet: projet.id,

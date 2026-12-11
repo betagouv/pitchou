@@ -23,10 +23,10 @@ export function applicant(dossier: DossierSummary): Applicant {
 }
 
 /**
- * Each card is one demande. Imported Onagre demandes are named « project name 005 »: the card
+ * Each card is one dossier. Imported Onagre demandes are named « project name 005 »: the card
  * keeps that rank apart, so a long name can be shortened without hiding it.
  */
-export function demandeTitle(dossier: DossierSummary): { name: string; number?: string } {
+export function dossierTitle(dossier: DossierSummary): { name: string; number?: string } {
   const name = dossier.name || "(nom non renseigné)";
   const rank =
     dossier.source === "onagre" ? onagreDemandeRank(dossier.onagre_demande_identifier) : undefined;

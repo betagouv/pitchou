@@ -64,7 +64,10 @@ try {
   assert.equal(first[0].projectId, first[1].projectId);
   const ids = first.map((row) => row.dossierId);
   assert.notEqual(ids[0], ids[1], "Repeated display codes must not merge distinct source IDs");
-  assert.equal((await c.trx("dossier_demande").where({ projet: first[0].projectId })).length, 2);
+  assert.equal(
+    (await c.trx("edge_dossier__projet").where({ projet: first[0].projectId })).length,
+    2,
+  );
   for (const id of ids)
     assert.equal(
       (
@@ -117,11 +120,8 @@ try {
     (await c.trx("dossier").where({ id: ids[1] }).first()).description,
     "Corrected second demande",
   );
-  await c.trx("dossier_demande").where({ dossier: ids[1] }).update({ label: "Manual label" });
-  await c
-    .trx("dossier_projet")
-    .where({ id: first[0].projectId })
-    .update({ name: "Manual project" });
+  await c.trx("edge_dossier__projet").where({ dossier: ids[1] }).update({ label: "Manual label" });
+  await c.trx("projet").where({ id: first[0].projectId }).update({ name: "Manual project" });
   await c
     .trx("edge_personne_follows_dossier")
     .where({ dossier: ids[0], personne: reviewer.id })
@@ -129,7 +129,7 @@ try {
   const preserved = await run();
   assert(
     preserved[1].outcomes
-      .find((row) => row.table === "dossier_demande")
+      .find((row) => row.table === "edge_dossier__projet")
       .preserved.includes("label"),
   );
   assert(preserved[0].projectOutcome.preserved.includes("name"));
@@ -164,7 +164,10 @@ try {
   const reduced = structuredClone(project);
   reduced.demandes.pop();
   await run(reduced);
-  assert.equal((await c.trx("dossier_demande").where({ projet: first[0].projectId })).length, 2);
+  assert.equal(
+    (await c.trx("edge_dossier__projet").where({ projet: first[0].projectId })).length,
+    2,
+  );
   await c.query("SAVEPOINT revoked_review");
   await c.trx("dossier_user_access").where({ dossier: ids[0], user_id: reviewer.id }).delete();
   await assert.rejects(() => run(), /reviewer grant was changed/u);

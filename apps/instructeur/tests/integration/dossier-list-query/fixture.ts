@@ -19,10 +19,8 @@ export async function seedList(db: Knex) {
   await db("user_groupe").insert({ user_id: user.id, groupe_instructeurs: group.id });
   const dossiers: CreatedDossier[] = [];
   for (let i = 0; i < 35; i++) dossiers.push(await createDossier(db, dossierRow(i)));
-  const [project] = await db("dossier_projet")
-    .insert({ name: "Parc éolien commun" })
-    .returning("id");
-  await db("dossier_demande").insert(
+  const [project] = await db("projet").insert({ name: "Parc éolien commun" }).returning("id");
+  await db("edge_dossier__projet").insert(
     dossiers
       .slice(0, 3)
       .map(({ id }, i) => ({ dossier: id, projet: project.id, label: `Demande éolienne ${i}` })),

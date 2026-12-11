@@ -98,8 +98,7 @@ try {
     [b.demandes[0].source.rows.projet[0].codeprojet],
   );
   const first = "a".repeat(64);
-  const projectCount = async () =>
-    Number((await sql("SELECT count(*) FROM dossier_projet"))[0].count);
+  const projectCount = async () => Number((await sql("SELECT count(*) FROM projet"))[0].count);
   const queuedEmails = async () =>
     Number((await sql("SELECT count(*) FROM email_notification_outbox"))[0].count);
   const emailsBefore = await queuedEmails();
@@ -183,17 +182,17 @@ try {
   assert.equal([...reports.values()].at(-1).resumed, 2);
   assert.equal(reports.size, 5);
 
-  // A project recorded as done whose dossier_projet disappeared stops the resume.
+  // A project recorded as done whose projet disappeared stops the resume.
   await sql(
     "INSERT INTO onagre_import.import_progress(progress_sha256,project_key) VALUES ($1,$2)",
     [progressSha256, "onagre-national:projet:0"],
   );
   await assert.rejects(
     runBundle(bundleOf(a, b, c), first, true),
-    /1 project\(s\) recorded as imported by this bundle no longer have their dossier_projet \(first: onagre-national:projet:0\)/u,
+    /1 project\(s\) recorded as imported by this bundle no longer have their projet \(first: onagre-national:projet:0\)/u,
   );
-  assert.match(stopped.at(-1).message, /no longer have their dossier_projet/u);
-  assert.match([...reports.values()].at(-1).error, /no longer have their dossier_projet/u);
+  assert.match(stopped.at(-1).message, /no longer have their projet/u);
+  assert.match([...reports.values()].at(-1).error, /no longer have their projet/u);
   console.log(
     `Passed ${environment} runner checks: dry run without lasting transaction or commit, failures with look-alike candidates, renamed progress column, no notification or email, per-demande updates, local edits and deletions, one report per run, summary-only logs, resume, refusal of lost projects. The disposable database is dropped.`,
   );

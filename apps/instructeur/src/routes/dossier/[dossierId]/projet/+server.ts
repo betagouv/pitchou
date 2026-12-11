@@ -1,7 +1,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { requireUserId } from "#lib/server/auth.ts";
-import { getDossierWorkspace } from "@pitchou/server/database/dossierDemandes.ts";
+import { getDossierWorkspace } from "@pitchou/server/database/projet.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
 export const GET: RequestHandler = async ({ params, locals }) => {

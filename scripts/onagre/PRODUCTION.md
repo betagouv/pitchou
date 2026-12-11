@@ -254,14 +254,14 @@ return 0:
 
 ```sql
 SELECT table_name, count(*) FROM onagre_import.identity
-WHERE table_name IN ('dossier_projet', 'dossier', 'dossier_demande') GROUP BY table_name;
+WHERE table_name IN ('projet', 'dossier', 'edge_dossier__projet') GROUP BY table_name;
 
 SELECT count(*) FROM onagre_import.identity i JOIN dossier d ON d.id::text = i.target_id
 WHERE i.table_name = 'dossier' AND d.source <> 'onagre';
 
 SELECT count(*) FROM onagre_import.identity i JOIN dossier d ON d.id::text = i.target_id
 WHERE i.table_name = 'dossier'
-  AND NOT EXISTS (SELECT 1 FROM dossier_demande m WHERE m.dossier = d.id);
+  AND NOT EXISTS (SELECT 1 FROM edge_dossier__projet m WHERE m.dossier = d.id);
 
 SELECT count(*) FROM notification_arrival n
 JOIN onagre_import.identity i ON i.table_name = 'dossier' AND i.target_id = n.dossier::text;

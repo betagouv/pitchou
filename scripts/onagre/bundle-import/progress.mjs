@@ -15,7 +15,7 @@ export function progressHash(sha256, attachments) {
 
 /**
  * The projects that runs with the same progress key committed. Refuses to resume when one of them
- * lost its dossier_projet, as after a database reset that kept the onagre_import schema.
+ * lost its projet, as after a database reset that kept the onagre_import schema.
  */
 export async function loadProgress(client, progressSha256) {
   // Earlier runs named the column after the bundle, though it always held the progress key.
@@ -40,16 +40,16 @@ export async function loadProgress(client, progressSha256) {
       `SELECT p.project_key FROM onagre_import.import_progress p
        WHERE p.progress_sha256=$1 AND NOT EXISTS (
          SELECT 1 FROM onagre_import.identity i
-         JOIN public.dossier_projet d ON d.id::text=i.target_id
+         JOIN public.projet d ON d.id::text=i.target_id
          WHERE i.dossier_key=p.project_key AND i.source_key=p.project_key
-           AND i.table_name='dossier_projet'
+           AND i.table_name='projet'
        ) ORDER BY p.project_key`,
       [progressSha256],
     )
   ).rows;
   if (lost.length > 0)
     throw new Error(
-      `${lost.length} project(s) recorded as imported by this bundle no longer have their dossier_projet (first: ${lost[0].project_key}). The database was probably reset or restored without the onagre_import schema, and resuming would skip them: stop and investigate. On staging, the reset (STAGING_RESET_DATA) drops onagre_import with the data.`,
+      `${lost.length} project(s) recorded as imported by this bundle no longer have their projet (first: ${lost[0].project_key}). The database was probably reset or restored without the onagre_import schema, and resuming would skip them: stop and investigate. On staging, the reset (STAGING_RESET_DATA) drops onagre_import with the data.`,
     );
   const rows = (
     await client.query(

@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import { sharedDossierIds } from "../../dossierRouting/projet.ts";
 
-/** Keep explicit user grants on every member, including newly linked demandes. */
+/** Keep explicit user grants on every member, including newly linked dossiers. */
 export async function shareDirectAccess(dossierId: number, trx: Knex.Transaction) {
   const members = await sharedDossierIds(trx, [dossierId]);
   const grants = await trx("dossier_user_access")

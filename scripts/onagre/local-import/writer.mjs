@@ -1,7 +1,7 @@
 import { mergeFields } from "./merge.mjs";
 const writableTables = new Set([
   "dossier",
-  "dossier_projet",
+  "projet",
   "decision_administrative",
   "prescription",
   "avis_expert",

@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
-import type { DossierWorkspace } from "@pitchou/types/dossierDemandes.ts";
+import type { DossierWorkspace } from "@pitchou/types/projet.ts";
 import { dossiersAccessibleToUser } from "./dossier/access.ts";
 import { orderPhaseEvents } from "./phaseHistory.ts";
 import { directDatabaseConnection } from "./connection.ts";
@@ -16,8 +16,8 @@ export async function getDossierWorkspace(
     async (trx) => {
       if (!(await dossiersAccessibleToUser(dossierId, userId, trx)).has(dossierId))
         return undefined;
-      const demandes = await trx("dossier as d")
-        .leftJoin("dossier_demande as m", "m.dossier", "d.id")
+      const dossiers = await trx("dossier as d")
+        .leftJoin("edge_dossier__projet as m", "m.dossier", "d.id")
         .whereRaw(`d.id IN (${sharedDossierIdsSql("?::integer")})`, [dossierId, dossierId])
         .select("d.id", trx.raw("coalesce(m.label, d.name, 'Demande') as label"))
         .select(
@@ -30,9 +30,9 @@ export async function getDossierWorkspace(
         )
         .orderBy("d.id");
       return {
-        demandes: demandes.map((demande) => ({
-          ...demande,
-          phase: demande.phase ?? "Accompagnement amont",
+        dossiers: dossiers.map((dossier) => ({
+          ...dossier,
+          phase: dossier.phase ?? "Accompagnement amont",
         })),
       };
     },

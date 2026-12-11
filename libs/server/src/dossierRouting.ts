@@ -71,11 +71,11 @@ export async function recalculateAssignments(
           WHERE o.dossier = d.id AND o.mode = 'include'
       ) candidates ON true WHERE (?::integer[] IS NULL OR d.id = ANY(?::integer[]))
     ), desired AS MATERIALIZED (
-      -- A demande receives every access granted to a demande of its project, including itself.
+      -- A dossier receives every access granted to a dossier of its project, including itself.
       SELECT COALESCE(sibling.dossier, l.dossier) AS dossier, l.groupe_instructeurs,
         CASE WHEN bool_or(l.access_level = 'instruct') THEN 'instruct' ELSE 'read' END AS access_level
-      FROM local l LEFT JOIN dossier_demande member ON member.dossier = l.dossier
-        LEFT JOIN dossier_demande sibling ON sibling.projet = member.projet
+      FROM local l LEFT JOIN edge_dossier__projet member ON member.dossier = l.dossier
+        LEFT JOIN edge_dossier__projet sibling ON sibling.projet = member.projet
       WHERE l.access_level IS NOT NULL GROUP BY 1, 2
     ), removed AS (
       DELETE FROM edge_groupe_instructeurs__dossier e

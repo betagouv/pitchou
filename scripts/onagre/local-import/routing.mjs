@@ -3,7 +3,7 @@ import {
   dossiersAccessibleToUser,
 } from "../../../libs/server/src/database/dossier/access.ts";
 import { recalculateAssignments } from "../../../libs/server/src/dossierRouting.ts";
-import { shareDirectAccess } from "../../../libs/server/src/database/dossierDemandes/access.ts";
+import { shareDirectAccess } from "../../../libs/server/src/database/projet/access.ts";
 import { assignServiceGroups } from "./serviceGroups.mjs";
 
 export async function getReviewer(client, email) {

@@ -128,7 +128,7 @@ test(
     try {
       await client.begin();
       await initialize(client);
-      const [{ count: before }] = (await client.query("SELECT count(*) FROM dossier_projet")).rows;
+      const [{ count: before }] = (await client.query("SELECT count(*) FROM projet")).rows;
       const [{ id }] = (
         await client.query(
           "INSERT INTO dossier(name,source,onagre_demande_identifier) VALUES ('Synthetic overlap check','demarche_numerique',$1) RETURNING id",
@@ -140,10 +140,7 @@ test(
         assert(error.reconciliation[0].candidates.some((c) => c.dossierId === id));
         return true;
       });
-      assert.equal(
-        (await client.query("SELECT count(*) FROM dossier_projet")).rows[0].count,
-        before,
-      );
+      assert.equal((await client.query("SELECT count(*) FROM projet")).rows[0].count, before);
       await client.query("UPDATE dossier SET source='onagre' WHERE id=$1", [id]);
       await assert.rejects(assertNoUnreviewedDuplicates(client, [fixture]), /reconciliation/u);
       await client.query(

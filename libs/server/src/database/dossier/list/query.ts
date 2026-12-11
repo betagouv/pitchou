@@ -24,7 +24,7 @@ export function scopedQuery(db: Knex, userId: UserId, scope: DossiersListScope) 
     .withMaterialized("scoped_dossiers", scoped);
 }
 
-/** Every filter runs before the page is cut, one row per demande. */
+/** Every filter runs before the page is cut, one row per dossier. */
 export function filteredQuery(
   db: Knex,
   userId: UserId,
@@ -51,7 +51,7 @@ export function filteredQuery(
     );
   const filtered = db("dossier as d")
     .join("scoped_dossiers as access", "access.id", "d.id")
-    .leftJoin("dossier_demande as member", "member.dossier", "d.id")
+    .leftJoin("edge_dossier__projet as member", "member.dossier", "d.id")
     .leftJoin("activite_label", (join) =>
       join
         .on("activite_label.label", "d.main_activite")
@@ -68,7 +68,7 @@ export function filteredQuery(
   else filtered.select(db.raw(`${DEPOSIT_DATE_SQL} as sort_date`, [params.timeZone]));
   applyFilters(filtered, db, userId, params);
   const searched = applySearch(filtered, root, db, userId, params.terms);
-  return root.withMaterialized("filtered_demandes", searched);
+  return root.withMaterialized("filtered_dossiers", searched);
 }
 
 export function pageQuery(db: Knex, userId: UserId, params: ListParams, scope: DossiersListScope) {
@@ -78,7 +78,7 @@ export function pageQuery(db: Knex, userId: UserId, params: ListParams, scope: D
       "counts",
       db.select(
         db.raw(`
-      (select count(*) from filtered_demandes)::integer as total,
+      (select count(*) from filtered_dossiers)::integer as total,
       (select count(*) from scoped_dossiers)::integer as "scopeTotal"`),
       ),
     )
@@ -93,7 +93,7 @@ export function pageQuery(db: Knex, userId: UserId, params: ListParams, scope: D
     .select(
       db.raw(
         `(select coalesce(jsonb_agg(to_jsonb(selected) order by ${order}), '[]'::jsonb)
-      from (select id, sort_date from filtered_demandes
+      from (select id, sort_date from filtered_dossiers
         order by ${order} limit ? offset
           ((least(?, greatest(1, ceil(counts.total::numeric / ?))) - 1) * ?)) selected) as items`,
         [params.pageSize, params.page, params.pageSize, params.pageSize],

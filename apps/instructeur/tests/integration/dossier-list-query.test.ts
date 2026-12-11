@@ -124,7 +124,7 @@ test("the page SQL limits IDs before summary hydration and retains unknown phase
   expect(
     sql.some(
       (statement) =>
-        statement.includes("filtered_demandes") && /limit\s+(?:\?|\$\d+)\s+offset/u.test(statement),
+        statement.includes("filtered_dossiers") && /limit\s+(?:\?|\$\d+)\s+offset/u.test(statement),
     ),
   ).toBe(true);
   const summarySql = sql.find((statement) => statement.includes('as "especesImpacteesCD_REF"'))!;

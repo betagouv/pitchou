@@ -11,7 +11,7 @@
   import DossierPorteurSummary from "./DossierPorteurSummary.svelte";
   import PhaseProgress from "./PhaseProgress.svelte";
   import { PROJECT_GRID, TILE_GRID } from "./rowLayout.ts";
-  import { demandeTitle, dossierIsFollowed } from "./presentation.ts";
+  import { dossierTitle, dossierIsFollowed } from "./presentation.ts";
 
   type Props = {
     dossier: DossierSummary;
@@ -35,7 +35,7 @@
     onAssignmentSaved,
   }: Props = $props();
 
-  const title = $derived(demandeTitle(dossier));
+  const title = $derived(dossierTitle(dossier));
 
   const canEdit = $derived(dossier.access === "complet" && !readOnly);
   const unread = $derived(!readOnly && notificationViewed === false);

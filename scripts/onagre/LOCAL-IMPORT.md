@@ -168,7 +168,7 @@ WHERE i.table_name = 'dossier'
 ORDER BY i.dossier_key, i.source_key, field;
 ```
 
-Replace `dossier` in both places with `dossier_projet`, `decision_administrative`, `prescription`, `avis_expert`, `commentaire`, `onagre_dossier_note`, `personne_physique`, `personne_morale_sans_siret`, `dossier_acteur`, `other_attachment` or `impact_espece`; for `entreprise`, join on `t.siret = i.target_id`. The same table name lists the imported records deleted in Pitchou:
+Replace `dossier` in both places with `projet`, `decision_administrative`, `prescription`, `avis_expert`, `commentaire`, `onagre_dossier_note`, `personne_physique`, `personne_morale_sans_siret`, `dossier_acteur`, `other_attachment` or `impact_espece`; for `entreprise`, join on `t.siret = i.target_id`. The same table name lists the imported records deleted in Pitchou:
 
 ```sql
 SELECT i.dossier_key, i.source_key, i.target_id
@@ -222,7 +222,7 @@ WHERE i.table_name = 'dossier_porteur'
 
 #### A field changed on both sides
 
-To let the source win, realign `last_fields` with the current Pitchou value; the next replay writes the source value. Set the record's source key, and replace the table and the field (`dossier_demande` rows are keyed by `t.dossier`, `entreprise` rows by `t.siret`):
+To let the source win, realign `last_fields` with the current Pitchou value; the next replay writes the source value. Set the record's source key, and replace the table and the field (`edge_dossier__projet` rows are keyed by `t.dossier`, `entreprise` rows by `t.siret`):
 
 <!-- recipe: field-source-wins -->
 
@@ -397,7 +397,7 @@ COMMIT;
 
 #### A deleted dossier
 
-An imported dossier was deleted in Pitchou. A replay never recreates a dossier, and no SQL is needed: remove the demande from the `demandes` of its project file, keep the former file in the archive, and write a new bundle. When it was the project's only demande, leave the whole project file out of the new bundle, since a project needs at least one demande; its `dossier_projet` stays, without demande. The other demandes of the project replay as before. Keep the registry entries of the deleted dossier: they record what the import wrote.
+An imported dossier was deleted in Pitchou. A replay never recreates a dossier, and no SQL is needed: remove the demande from the `demandes` of its project file, keep the former file in the archive, and write a new bundle. When it was the project's only demande, leave the whole project file out of the new bundle, since a project needs at least one demande; its `projet` stays, without demande. The other demandes of the project replay as before. Keep the registry entries of the deleted dossier: they record what the import wrote.
 
 Imports establish notification baselines without queuing arrival emails. No mail delivery or synchronization workers are started. Source phase events remain business data, not fabricated past revisions.
 

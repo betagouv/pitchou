@@ -9,10 +9,10 @@ import Dossier from "../../Dossier.svelte";
 import { fakeDossierFull } from "../../../../fakeDossier.ts";
 import { store } from "#lib/state/store.svelte.ts";
 
-vi.mock(import("../DossierInstruction/demandes.ts"), async (importOriginal) => ({
+vi.mock(import("../DossierInstruction/projet.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchDossierWorkspace: vi.fn().mockResolvedValue({
-    demandes: [
+    dossiers: [
       { id: 123, label: "Demande initiale", phase: "Instruction" },
       { id: 124, label: "Seconde demande", phase: "Instruction" },
     ],

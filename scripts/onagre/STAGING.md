@@ -80,7 +80,7 @@ importer version and the attachment manifest, so a new manifest imports every
 project again. (Earlier runs named this column `bundle_sha256`; the importer
 renames it.) Rerunning the exact bundle resumes committed projects; the
 underlying importer preserves human edits and rejects unowned conflicts. A
-project recorded as done whose `dossier_projet` disappeared, as after a database
+project recorded as done whose `projet` disappeared, as after a database
 reset that kept `onagre_import`, stops the resume with an explicit error.
 
 Onagre attachments are uploaded before their database transaction commits. A

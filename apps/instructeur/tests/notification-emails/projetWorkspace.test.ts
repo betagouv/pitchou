@@ -1,8 +1,8 @@
 import type { UserId } from "@pitchou/types/permissions.ts";
 import { expect, test } from "vitest";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
-import { getDossierWorkspace } from "@pitchou/server/database/dossierDemandes.ts";
-import { createDemande, linkDemande } from "../helpers/demandes.ts";
+import { getDossierWorkspace } from "@pitchou/server/database/projet.ts";
+import { createProjetDossier, linkToProjet } from "../helpers/projet.ts";
 import { dossiersAccessibleToUser } from "@pitchou/server/database/dossier/access.ts";
 import { dossierAccessSql } from "@pitchou/server/dossierRouting/access.ts";
 import { createInstructeurWithDossier, createPersonne } from "../factories/index.ts";
@@ -17,9 +17,9 @@ test("a new demande shares dossier access and keeps its own phase and decisions"
     timestamp: new Date(),
   });
   await db("decision_administrative").insert({ dossier: firstId, number: "Original" });
-  const secondId = await createDemande(firstId, "Deuxième demande", actor.id as UserId, db);
+  const secondId = await createProjetDossier(firstId, "Deuxième demande", actor.id as UserId, db);
   const workspace = await getDossierWorkspace(secondId, actor.id as UserId);
-  expect(workspace?.demandes).toMatchObject([
+  expect(workspace?.dossiers).toMatchObject([
     { id: firstId, phase: "Contrôle" },
     { id: secondId, phase: "Accompagnement amont" },
   ]);
@@ -45,10 +45,10 @@ test("restricted readers cannot join someone else's demande", async () => {
   });
   const ownerId = owner.dossier.id as DossierId;
   const otherId = other.dossier.id as DossierId;
-  await expect(linkDemande(ownerId, otherId, owner.id as UserId, db)).rejects.toThrow(
+  await expect(linkToProjet(ownerId, otherId, owner.id as UserId, db)).rejects.toThrow(
     "inaccessible",
   );
-  expect(await db("dossier_demande")).toEqual([]);
+  expect(await db("edge_dossier__projet")).toEqual([]);
   const stranger = await createPersonne(db, { email: "stranger@example.test" });
   expect(await getDossierWorkspace(ownerId, stranger.id as UserId)).toBeUndefined();
 });

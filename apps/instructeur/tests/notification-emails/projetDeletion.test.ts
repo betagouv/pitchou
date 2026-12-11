@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
-import { createDemande } from "../helpers/demandes.ts";
+import { createProjetDossier } from "../helpers/projet.ts";
 import { deleteDossiersWithPersonnesPhysiques } from "@pitchou/server/database/personne_physique.ts";
 import { dossiersAccessibleToUser } from "@pitchou/server/database/dossier/access.ts";
 import { recalculateAssignments } from "@pitchou/server/dossierRouting.ts";
@@ -18,7 +18,7 @@ test("deleting a demande recalculates remaining routing while preserving shared 
     user_id: reader.id,
     access_level: "read",
   });
-  const second = await createDemande(first, "Second", actor.id as UserId, db);
+  const second = await createProjetDossier(first, "Second", actor.id as UserId, db);
   const [group] = await db("groupe_instructeurs")
     .insert({ name: "Only 71", active: true })
     .returning("id");
@@ -38,9 +38,9 @@ test("deleting a demande recalculates remaining routing while preserving shared 
     await db("edge_groupe_instructeurs__dossier").where({ groupe_instructeurs: group.id }),
   ).toEqual([]);
   expect((await dossiersAccessibleToUser(second, reader.id)).get(second)).toBe("lecture_complete");
-  expect(await db("dossier_projet")).toHaveLength(1);
+  expect(await db("projet")).toHaveLength(1);
   await db.transaction((trx) =>
     deleteDossiersWithPersonnesPhysiques(trx("dossier").where({ id: second }), trx),
   );
-  expect(await db("dossier_projet")).toEqual([]);
+  expect(await db("projet")).toEqual([]);
 });

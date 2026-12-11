@@ -47,12 +47,12 @@ export function dossierAccessQuery(userId: UserId, db: Knex.Transaction | Knex) 
     .select("dossier")
     .select(db.raw("bool_or(access_level = 'instruct') as instruction"))
     .groupBy("dossier");
-  // Collapse duplicate grants before sharing them with every demande in the project.
+  // Collapse duplicate grants before sharing them with every dossier in the project.
   // The left joins also retain dossiers that do not belong to a project.
   const sharedDossier = "coalesce(sibling.dossier, assigned.dossier)";
   const grants = db(assignedGrants.as("assigned"))
-    .leftJoin("dossier_demande as member", "member.dossier", "assigned.dossier")
-    .leftJoin("dossier_demande as sibling", "sibling.projet", "member.projet")
+    .leftJoin("edge_dossier__projet as member", "member.dossier", "assigned.dossier")
+    .leftJoin("edge_dossier__projet as sibling", "sibling.projet", "member.projet")
     .select(db.raw(`${sharedDossier} as dossier`))
     .select(db.raw("bool_or(assigned.instruction) as instruction"))
     .groupByRaw(sharedDossier);
