@@ -34,6 +34,16 @@ const cases: [string, string, Permission][] = [
   ["POST", "/api/dossiers/[dossierId]/acces-utilisateurs", "groups:manage"],
   ["POST", "/groupes-instructeurs", "groups:manage"],
 ];
+
+describe("Onagre reconciliation", () => {
+  it("lets every admin record a decision and nobody else", () => {
+    expect(canAccessAdminRoute("/rapprochement-onagre/[projetId]", "POST", ["admin:access"])).toBe(
+      true,
+    );
+    expect(canAccessAdminRoute("/rapprochement-onagre/[projetId]", "POST", [])).toBe(false);
+    expect(canAccessAdminRoute("/rapprochement-onagre", "POST", ["admin:access"])).toBe(false);
+  });
+});
 describe("admin write permissions", () => {
   it.each(cases)("%s %s requires %s and admin access", (method, path, permission) => {
     expect(canAccessAdminRoute(path, method, ["admin:access", permission])).toBe(true);

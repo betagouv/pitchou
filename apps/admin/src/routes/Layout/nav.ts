@@ -9,6 +9,7 @@ export const NAV: NavItem[] = [
   { href: "/dossiers", label: "Dossiers", icon: "fr-icon-folder-2-line" },
   { href: "/utilisateurs", label: "Utilisateurs", icon: "fr-icon-user-line" },
   { href: "/groupes-instructeurs", label: "Groupes instructeurs", icon: "fr-icon-team-line" },
+  { href: "/rapprochement-onagre", label: "Rapprochement Onagre", icon: "fr-icon-links-line" },
   {
     href: "/integrations-api",
     label: "Intégrations API",
@@ -51,6 +52,9 @@ export function pageInfoFor(pathname: string, search = ""): PageInfo {
   if (pathname.startsWith("/groupes-instructeurs/"))
     return { title: "Groupe instructeur", backHref: "/groupes-instructeurs" };
   if (pathname === "/groupes-instructeurs") return { title: "Groupes instructeurs" };
+  if (pathname === "/rapprochement-onagre") return { title: "Rapprochement Onagre" };
+  if (pathname.startsWith("/rapprochement-onagre/"))
+    return { title: "Projet Onagre", backHref: "/rapprochement-onagre" };
   if (pathname === "/integrations-api") return { title: "Intégrations API" };
   if (pathname === "/aarri") return { title: "Utilisateurices et niveau AARRI" };
   if (pathname === "/especes-protegees") return { title: "Espèces protégées modifiées" };
