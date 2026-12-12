@@ -1,4 +1,5 @@
 import { PROCHAINE_ACTION_LABEL, DATE_FIELD_LABEL, type DossiersQuery } from "./query.ts";
+import { FILTERABLE_DOSSIER_SOURCE_LABEL } from "@pitchou/types/dossierSource.ts";
 import { appendAssignmentChips } from "./filterChips/assignment.ts";
 import { appendStatusChips } from "./filterChips/status.ts";
 
@@ -46,6 +47,13 @@ export function buildActiveFilterChips(
 
   if (query.text.trim()) {
     chips.push({ key: "text", label: query.text.trim(), next: withUpdates({ text: "" }) });
+  }
+  for (const source of query.source) {
+    chips.push({
+      key: `source:${source}`,
+      label: `Source : ${FILTERABLE_DOSSIER_SOURCE_LABEL[source]}`,
+      next: withUpdates({ source: query.source.filter((value) => value !== source) }),
+    });
   }
   for (const phase of query.phase) {
     chips.push({
@@ -103,6 +111,7 @@ export function buildActiveFilterChips(
  */
 export function countActiveFilters(query: DossiersQuery): number {
   return (
+    query.source.length +
     query.phase.length +
     query.activite.length +
     query.espece.length +

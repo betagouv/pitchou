@@ -8,6 +8,10 @@ export function summaryPorteurDeProjet(
     const { type, legal_name, siret } = porteur;
     return { type, legal_name, siret };
   }
+  if (porteur.type === "personne_morale_sans_siret") {
+    const { type, name } = porteur;
+    return { type, name };
+  }
   const { type, first_names, last_name } = porteur;
   return { type, first_names, last_name };
 }
@@ -16,6 +20,7 @@ export function summaryPorteurDeProjet(
 export function porteurDeProjetName(
   porteur: PorteurDeProjetSummary | null | undefined,
 ): string | null {
+  if (porteur?.type === "personne_morale_sans_siret") return porteur.name;
   if (porteur?.type === "entreprise") return porteur.legal_name || null;
   if (porteur?.type === "personne_physique") {
     return [porteur.last_name, porteur.first_names].filter(Boolean).join(" ") || null;

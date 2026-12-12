@@ -132,7 +132,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm exec just sync test-unit
+      - run: pnpm exec just sync test-unit test-onagre
 
   component:
     name: Browser component tests

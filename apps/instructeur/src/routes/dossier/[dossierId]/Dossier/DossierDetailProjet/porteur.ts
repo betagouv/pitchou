@@ -112,6 +112,29 @@ function personnePhysiqueGroups(personne: PorteurDeProjetPersonnePhysique): Port
 
 /** Every column of the porteur de projet, grouped and formatted for display. */
 export function porteurDeProjetGroups(porteur: PorteurDeProjet): PorteurGroup[] {
+  if (porteur.type === "personne_morale_sans_siret") {
+    const row = (
+      label: string,
+      property: "name" | "siren" | "address",
+      value: string | null,
+      kind: PorteurRow["kind"] = "text",
+    ): PorteurRow => ({
+      label,
+      value,
+      kind,
+      changeKey: `personne_morale_sans_siret.${property}`,
+    });
+    return [
+      {
+        title: "Identification",
+        rows: [
+          row("Nom", "name", porteur.name),
+          row("SIREN", "siren", formatSiret(porteur.siren)),
+          row("Adresse", "address", porteur.address, "address"),
+        ],
+      },
+    ];
+  }
   return porteur.type === "entreprise"
     ? entrepriseGroups(porteur)
     : personnePhysiqueGroups(porteur);

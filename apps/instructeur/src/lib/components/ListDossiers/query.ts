@@ -3,7 +3,10 @@ import type {
   DossierPhase,
   DossierNextActionExpectedFrom,
 } from "@pitchou/types/API_Pitchou.ts";
-import type { PitchouState } from "#lib/state/store.svelte.ts";
+import {
+  readDossierSourceFilter,
+  type FilterableDossierSource,
+} from "@pitchou/types/dossierSource.ts";
 import {
   readLocalisation,
   writeLocalisation,
@@ -26,7 +29,6 @@ export type DateField = "deposit" | "phaseStart" | "lastModified" | "nextDue";
 
 export type SortKey = "depositDate" | "lastModified" | "nextDueDate";
 export type SortOrder = "asc" | "desc";
-
 export const PAGE_SIZES = [10, 25, 50, 100];
 export const DEFAULT_PAGE_SIZE = 10;
 
@@ -67,23 +69,13 @@ export const DATE_FIELD_LABEL: Record<DateField, string> = {
 };
 
 /**
- * External data needed for filtering and sorting that is not carried by the URL:
- * notifications (seen / last update) and the instructeur → dossiers follow relation.
- */
-export type DossiersContext = {
-  notificationByDossier: PitchouState["notificationByDossier"];
-  followRelations?: PitchouState["followRelations"];
-  followedOnly?: boolean;
-  especeByCD_REF?: PitchouState["espèceByCD_REF"];
-};
-
-/**
  * Search / filters / sort / pagination, read from (and serialized to) the URL.
  * The categorical filters are multi-valued (OR within each filter): a dossier
  * matches when its value is among the selected ones; an empty array means « no filter ».
  * Departments instead use departementSelection to distinguish all from none within a scope.
  */
 export type DossiersQuery = {
+  source: FilterableDossierSource[];
   text: string;
   phase: DossierPhase[];
   activite: ActiviteCode[];
@@ -138,7 +130,7 @@ export function readDossiersQuery(params: URLSearchParams): DossiersQuery {
  */
 export function buildDossiersSearchParams(query: DossiersQuery): URLSearchParams {
   const params = new URLSearchParams();
-
+  for (const source of query.source) params.append("source", source);
   if (query.text.trim()) params.set("q", query.text.trim());
   for (const phase of query.phase) params.append("phase", phase);
   for (const activite of query.activite) params.append("activite", activite);
@@ -164,7 +156,6 @@ export function buildDossiersSearchParams(query: DossiersQuery): URLSearchParams
   }
   if (query.page > 1) params.set("page", String(query.page));
   if (query.pageSize !== DEFAULT_PAGE_SIZE) params.set("pageSize", String(query.pageSize));
-
   return params;
 }
 
@@ -177,6 +168,7 @@ export function parseDossiersQuery(params: URLSearchParams): DossiersQuery {
   const pageSize = Number(params.get("pageSize"));
 
   return {
+    source: readDossierSourceFilter(params.getAll("source")),
     text: params.get("q") ?? "",
     phase: params.getAll("phase") as DossierPhase[],
     activite: params.getAll("activite"),
@@ -208,24 +200,11 @@ export function defaultDossiersQuery(): DossiersQuery {
   return parseDossiersQuery(new URLSearchParams());
 }
 
-export function toggleWithoutInstructeur(query: DossiersQuery): DossiersQuery {
-  const instructeur = query.instructeur.includes(WITHOUT_INSTRUCTEUR)
-    ? query.instructeur.filter((value) => value !== WITHOUT_INSTRUCTEUR)
-    : [...query.instructeur, WITHOUT_INSTRUCTEUR];
-  return { ...copyDossiersQuery(query), instructeur, page: 1 };
-}
-
-export function toggleBooleanFilter(
-  query: DossiersQuery,
-  key: "enjeu" | "actionInstructeur",
-): DossiersQuery {
-  return { ...copyDossiersQuery(query), [key]: !query[key], page: 1 };
-}
-
 /** Copies a query, cloning its arrays so a draft never mutates the original */
 export function copyDossiersQuery(query: DossiersQuery): DossiersQuery {
   return {
     ...query,
+    source: [...query.source],
     phase: [...query.phase],
     activite: [...query.activite],
     espece: [...query.espece],

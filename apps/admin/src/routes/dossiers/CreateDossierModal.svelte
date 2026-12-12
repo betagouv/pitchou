@@ -10,10 +10,8 @@
   import CreateDossierPorteurFields from "./CreateDossierPorteurFields.svelte";
   import {
     emptyPorteurForm,
-    porteurFieldIds,
-    porteurFormErrors,
+    firstInvalidPorteurFieldId,
     porteurPayload,
-    type PorteurField,
   } from "./createDossierPorteur.ts";
 
   let { onClose }: { onClose: () => void } = $props();
@@ -31,12 +29,12 @@
 
   async function create(event: SubmitEvent) {
     event.preventDefault();
-    const [invalidField] = Object.keys(porteurFormErrors(porteur)) as PorteurField[];
-    if (invalidField) {
+    const invalidFieldId = firstInvalidPorteurFieldId(porteur);
+    if (invalidFieldId) {
       // Shown under each invalid field, with the focus on the first one.
       showPorteurErrors = true;
       await tick();
-      document.querySelector<HTMLElement>(`#${CSS.escape(porteurFieldIds[invalidField])}`)?.focus();
+      document.querySelector<HTMLElement>(`#${CSS.escape(invalidFieldId)}`)?.focus();
       return;
     }
     saving = true;

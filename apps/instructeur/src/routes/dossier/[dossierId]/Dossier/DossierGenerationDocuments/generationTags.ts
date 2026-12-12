@@ -107,6 +107,7 @@ function porteurTags(dossier: DossierFull): BalisesGenerationDocument["porteur_d
   const porteurDeProjet: BalisesGenerationDocument["porteur_de_projet"] = {
     adresse: porteur?.address ?? "",
     nom:
+      (porteur?.type === "personne_morale_sans_siret" && porteur.name) ||
       (porteur?.type === "entreprise" && (porteur.legal_name || `SIRET ${porteur.siret}`)) ||
       (porteur?.type === "personne_physique" &&
         [porteur.first_names, porteur.last_name].filter(Boolean).join(" ")) ||

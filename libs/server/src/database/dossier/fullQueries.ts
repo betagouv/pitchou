@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+import { onagreDemandeCreatorName } from "@pitchou/common/onagre/demandeCreator.ts";
 import type AvisExpert from "@pitchou/types/database/public/AvisExpert.ts";
 import type DecisionAdministrative from "@pitchou/types/database/public/DecisionAdministrative.ts";
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
@@ -75,4 +76,17 @@ export async function getPiecesJointes(
     })
     .leftJoin("file", { "file.id": "edge_dossier__fichier_pieces_jointes_petitionnaire.fichier" })
     .where({ dossier: dossierId });
+}
+/** Name of the Onagre actor who created the demande, from its admin note. */
+export async function getOnagreDemandeCreator(
+  dossierId: Dossier["id"],
+  db: Knex,
+): Promise<string | null> {
+  const note = await db("onagre_dossier_note")
+    .select("content")
+    .where({ dossier: dossierId, kind: "demande_creator" })
+    .orderBy("created_at")
+    .orderBy("id")
+    .first();
+  return onagreDemandeCreatorName(note?.content);
 }

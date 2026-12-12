@@ -1,109 +1,26 @@
 import { describe, expect, test, vi } from "vitest";
 import {
-  assignedDepartments,
-  listAssignedDepartements,
-  listAvailableDepartements,
-  filterDossiers,
+  listDepartementOptions,
   defaultDossiersQuery,
   readDossiersQuery,
   buildDossiersSearchParams,
   changeLocalisation,
   clearFilters,
-  buildClearFiltersUpdates,
   buildActiveFilterChips,
   countActiveFilters,
   buildSearchEvent,
-  WITHOUT_INSTRUCTEUR,
 } from "./listModel.ts";
 import { navigateDossiers } from "./navigation.ts";
-import { filterByLocalisation } from "./localisation.ts";
-import { dossierId, makeDossier, makeContext } from "./testHelpers.ts";
 
-const summaries = [
-  makeDossier({ id: dossierId(1), access: "complet", departments: ["44", "49"], name: "Owned" }),
-  makeDossier({
-    id: dossierId(2),
-    access: "complet",
-    departments: ["33", "44"],
-    name: "Other owned",
-  }),
-  makeDossier({ id: dossierId(3), access: "lecture", departments: ["49"], name: "Foreign nearby" }),
-  makeDossier({
-    id: dossierId(4),
-    access: "lecture",
-    departments: ["75"],
-    name: "Foreign elsewhere",
-  }),
-  makeDossier({ id: dossierId(5), access: "lecture", departments: null }),
-  makeDossier({ id: dossierId(6), access: "complet", departments: [] }),
-  makeDossier({ id: dossierId(7), access: "complet", departments: null }),
-];
-const ctx = makeContext();
 const assigned = defaultDossiersQuery();
 const france = changeLocalisation(assigned, "france");
 
-describe("localisation filtering", () => {
-  test("unions every full-access territory, including unfollowed summaries", () => {
-    const departments = assignedDepartments(summaries);
-    expect([...departments]).toEqual(["44", "49", "33"]);
-    expect(listAssignedDepartements(departments).map(({ code }) => code)).toEqual([
-      "33",
-      "44",
-      "49",
-    ]);
-  });
-
-  test("assigned scope includes only owned dossiers, even without departments", () => {
-    expect(filterByLocalisation(summaries, assigned).map(({ id }) => id)).toEqual([1, 2, 6, 7]);
-    expect(filterDossiers(summaries, assigned, ctx).map(({ id }) => id)).toEqual([1, 2, 6, 7]);
-  });
-
-  test("search and followed-only bases do not widen the assigned scope", () => {
-    expect(
-      filterDossiers(summaries, { ...assigned, text: "Foreign" }, ctx).map(({ id }) => id),
-    ).toEqual([]);
-    const followed = [summaries[0], summaries[2], summaries[3]];
-    expect(filterDossiers(followed, assigned, ctx)).toEqual([summaries[0]]);
-    expect(filterDossiers(followed, france, ctx)).toEqual(followed);
-  });
-
-  test("national all includes every dossier regardless of ownership or department", () => {
-    expect(filterDossiers(summaries, france, ctx)).toEqual(summaries);
-  });
-
-  test.each([assigned, france])("none differs from all in $localisation", (query) => {
-    expect(filterDossiers(summaries, { ...query, departementSelection: "none" }, ctx)).toEqual([]);
-    expect(
-      filterDossiers(
-        summaries,
-        { ...query, departementSelection: "custom", departement: ["49"] },
-        ctx,
-      ).map(({ id }) => id),
-    ).toEqual(query.localisation === "assigned" ? [1] : [1, 3]);
-  });
-
-  test("custom departments cannot escape the assigned scope", () => {
-    expect(
-      filterDossiers(
-        [...summaries, makeDossier({ access: "lecture", departments: ["44", "75"] })],
-        { ...assigned, departementSelection: "custom", departement: ["75"] },
-        ctx,
-      ),
-    ).toEqual([]);
-  });
-
-  test("missing foreign follow data is never treated as unassigned", () => {
-    const query = { ...france, instructeur: [WITHOUT_INSTRUCTEUR] };
-    expect(filterDossiers(summaries, query, ctx).map(({ id }) => id)).toEqual([1, 2, 6, 7]);
-  });
-
-  test("national options retain official departments and unknown codes", () => {
-    const options = listAvailableDepartements([
-      makeDossier({ access: "lecture", departments: ["unknown"] }),
-    ]);
-    expect(options).toContainEqual({ code: "75", name: "Paris" });
-    expect(options).toContainEqual({ code: "unknown", name: "unknown" });
-  });
+test("département options list the given codes, sorted, with their names", () => {
+  expect(listDepartementOptions(new Set(["49", "unknown", "33"]))).toEqual([
+    { code: "33", name: "Gironde" },
+    { code: "49", name: "Maine-et-Loire" },
+    { code: "unknown", name: "unknown" },
+  ]);
 });
 
 describe("localisation URL and reset", () => {
@@ -158,17 +75,24 @@ describe("localisation URL and reset", () => {
       ...assigned,
       text: "marais",
     });
-    const params = buildDossiersSearchParams(next);
-    for (const key of Object.keys(buildClearFiltersUpdates())) params.delete(key);
-    expect(readDossiersQuery(params)).toEqual({ ...assigned, text: "marais" });
   });
 
-  test("navigation persists national none and returns to the path on reset", () => {
+  test("navigation persists national none, returns to the path on reset and only adds history for validated changes", async () => {
     const goto = vi.fn();
-    navigateDossiers(goto, "/tous-les-dossiers", { ...france, departementSelection: "none" });
-    expect(goto.mock.lastCall?.[0]).toBe("?localisation=france&departements=none");
-    navigateDossiers(goto, "/tous-les-dossiers", assigned);
-    expect(goto.mock.lastCall?.[0]).toBe("/tous-les-dossiers");
+    const list = new URL("http://localhost/tous-les-dossiers");
+    const none = { ...france, departementSelection: "none" as const };
+    expect(await navigateDossiers(goto, list, none)).toBe(true);
+    expect(goto.mock.lastCall).toEqual([
+      "?localisation=france&departements=none",
+      { replace: false, reset: false },
+    ]);
+    const nationalNone = new URL("?localisation=france&departements=none", list);
+    await navigateDossiers(goto, nationalNone, assigned, true);
+    expect(goto.mock.lastCall).toEqual(["/tous-les-dossiers", { replace: true, reset: false }]);
+    goto.mockClear();
+    expect(await navigateDossiers(goto, nationalNone, none)).toBe(false);
+    expect(await navigateDossiers(goto, list, assigned)).toBe(false);
+    expect(goto).not.toHaveBeenCalled();
   });
 });
 

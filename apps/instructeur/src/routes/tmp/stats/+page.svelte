@@ -1,16 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { store } from "#lib/state/store.svelte.ts";
   import TmpStats from "./TmpStats.svelte";
   import { loadDossiers } from "#lib/dossier/dossier.ts";
+  import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 
-  onMount(async () => {
-    if (store.dossierSummaries.size === 0) {
-      await loadDossiers().catch((err) => console.error("Erreur chargement dossiers", err));
-    }
+  // The store may only hold a list page, so the stats always load every dossier.
+  let dossiers = $state<DossierSummary[]>([]);
+
+  onMount(() => {
+    loadDossiers()
+      .then((loaded) => (dossiers = [...loaded.values()]))
+      .catch((err) => console.error("Erreur chargement dossiers", err));
   });
-
-  const dossiers = $derived([...store.dossierSummaries.values()]);
 </script>
 
 <TmpStats {dossiers} />

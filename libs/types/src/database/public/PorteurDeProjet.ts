@@ -3,6 +3,7 @@
 
 import type { PersonnePhysiqueId } from "./PersonnePhysique";
 import type { EntrepriseSiret } from "./Entreprise";
+import type { PersonneMoraleSansSiretId } from "./PersonneMoraleSansSiret";
 
 /** Identifier type for public.porteur_de_projet */
 export type PorteurDeProjetId = number & { __brand: "public.porteur_de_projet" };
@@ -17,6 +18,9 @@ export default interface PorteurDeProjet {
   personne_physique: PersonnePhysiqueId | null;
 
   personne_morale: EntrepriseSiret | null;
+
+  /** Porteur that is a personne morale without a known SIRET, alongside personne physique and personne morale. */
+  personne_morale_sans_siret: PersonneMoraleSansSiretId | null;
 }
 
 /**
@@ -30,6 +34,9 @@ export interface PorteurDeProjetInitializer {
   personne_physique?: PersonnePhysiqueId | null;
 
   personne_morale?: EntrepriseSiret | null;
+
+  /** Porteur that is a personne morale without a known SIRET, alongside personne physique and personne morale. */
+  personne_morale_sans_siret?: PersonneMoraleSansSiretId | null;
 }
 
 /**
@@ -42,4 +49,7 @@ export interface PorteurDeProjetMutator {
   personne_physique?: PersonnePhysiqueId | null;
 
   personne_morale?: EntrepriseSiret | null;
+
+  /** Porteur that is a personne morale without a known SIRET, alongside personne physique and personne morale. */
+  personne_morale_sans_siret?: PersonneMoraleSansSiretId | null;
 }

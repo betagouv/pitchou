@@ -26,7 +26,7 @@
     </h4>
     {#if porteur}
       <p class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon fr-mb-0">
-        {porteur.type === "entreprise" ? "Personne morale" : "Personne physique"}
+        {porteur.type === "personne_physique" ? "Personne physique" : "Personne morale"}
       </p>
     {/if}
   </div>

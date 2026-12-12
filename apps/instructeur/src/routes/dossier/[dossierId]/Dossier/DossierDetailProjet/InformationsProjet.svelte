@@ -83,6 +83,13 @@
   />
 {/each}
 <Scientifique {dossier} {modifiedFields} />
+{#if dossier.onagreDemandeCreator}
+  <ProjectField
+    dossierId={dossier.id}
+    label="Créateur de la demande dans Onagre"
+    value={dossier.onagreDemandeCreator}
+  />
+{/if}
 
 <div class="dossier-review-left">
   {#if dossier.source === "demarche_numerique"}

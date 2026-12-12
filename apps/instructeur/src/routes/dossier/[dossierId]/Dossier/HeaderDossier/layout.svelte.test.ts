@@ -9,6 +9,16 @@ import Dossier from "../../Dossier.svelte";
 import { fakeDossierFull } from "../../../../fakeDossier.ts";
 import { store } from "#lib/state/store.svelte.ts";
 
+vi.mock(import("../DossierInstruction/projet.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchDossierWorkspace: vi.fn().mockResolvedValue({
+    dossiers: [
+      { id: 123, label: "Demande initiale", phase: "Instruction" },
+      { id: 124, label: "Seconde demande", phase: "Instruction" },
+    ],
+  }),
+}));
+
 vi.mock("$app/env/public", () => ({ PUBLIC_PITCHOU_ENV: "" }));
 vi.mock(import("#lib/shared/aarri.ts"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -83,6 +93,14 @@ test.each([390, 1024, 1440])(
     const header = target.querySelector("header")!;
     const title = screen.getByRole("heading", { level: 2, name: dossier.name! });
     expect(title.tagName).toBe("H2");
+    const switcher = await screen.findByRole("button", {
+      name: "Demandes du projet Demande initiale",
+    });
+    expect(header.contains(switcher)).toBe(false);
+    expect(screen.getByRole("tabpanel", { name: "Instruction" }).contains(switcher)).toBe(true);
+    expect(switcher.getBoundingClientRect().top).toBeGreaterThan(
+      screen.getByLabelText("N° de dossier Onagre").getBoundingClientRect().bottom,
+    );
     expect(getComputedStyle(title).fontSize).toBe(width < 768 ? "28px" : "32px");
     expect(getComputedStyle(document.body).backgroundColor).toBe("rgb(246, 246, 246)");
     expectNoOverflow();

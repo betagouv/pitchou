@@ -2,7 +2,7 @@ import { getMaxUploadSizeBytes } from "@pitchou/server/upload.ts";
 
 import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = ({ locals }) => {
+export const load: LayoutServerLoad = ({ locals, cookies }) => {
   const account = locals.user;
   const isAdmin = account?.permissions.includes("admin:access") ?? false;
   return {
@@ -11,5 +11,6 @@ export const load: LayoutServerLoad = ({ locals }) => {
       : null,
     isAdmin,
     maxUploadSizeBytes: getMaxUploadSizeBytes(),
+    sidebarCollapsed: cookies.get("pitchou-admin-sidebar") === "collapsed",
   };
 };

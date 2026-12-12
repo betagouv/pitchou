@@ -11,13 +11,16 @@ export default interface EvenementPhaseDossier {
 
   phase: DossierPhase;
 
-  timestamp: Date;
+  timestamp: Date | null;
 
   caused_by_personne: AuthUserId | null;
 
   demarche_numerique_agent_email: string | null;
 
   demarche_numerique_motivation: string | null;
+
+  /** When the event was recorded. Orders phases whose date is unknown, since timestamp can be null. */
+  recorded_at: Date;
 }
 
 /** Represents the initializer for the table public.evenement_phase_dossier */
@@ -26,13 +29,19 @@ export interface EvenementPhaseDossierInitializer {
 
   phase: DossierPhase;
 
-  timestamp: Date;
+  timestamp?: Date | null;
 
   caused_by_personne?: AuthUserId | null;
 
   demarche_numerique_agent_email?: string | null;
 
   demarche_numerique_motivation?: string | null;
+
+  /**
+   * When the event was recorded. Orders phases whose date is unknown, since timestamp can be null.
+   * Default value: clock_timestamp()
+   */
+  recorded_at?: Date;
 }
 
 /** Represents the mutator for the table public.evenement_phase_dossier */
@@ -41,11 +50,14 @@ export interface EvenementPhaseDossierMutator {
 
   phase?: DossierPhase;
 
-  timestamp?: Date;
+  timestamp?: Date | null;
 
   caused_by_personne?: AuthUserId | null;
 
   demarche_numerique_agent_email?: string | null;
 
   demarche_numerique_motivation?: string | null;
+
+  /** When the event was recorded. Orders phases whose date is unknown, since timestamp can be null. */
+  recorded_at?: Date;
 }

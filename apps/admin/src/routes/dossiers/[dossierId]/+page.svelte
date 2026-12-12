@@ -20,6 +20,7 @@
   import DossierAdminTabs from "./DossierAdminTabs.svelte";
   import DossierSyncSimulation from "./DossierSyncSimulation.svelte";
   import DossierAccess from "./DossierAccess.svelte";
+  import DossierOnagreNotes from "./DossierOnagreNotes.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: PageData } = $props();
@@ -37,8 +38,12 @@
   let saving = $state(false);
   let selectedTab = $state("dossier");
   const simulationAvailable = $derived(!!data.simulation && can("admin:sync:simulate"));
+  const onagreAvailable = $derived(data.onagreNotes.length > 0);
   const activeTab = $derived(
-    selectedTab === "simulation" && !simulationAvailable ? "dossier" : selectedTab,
+    (selectedTab === "simulation" && !simulationAvailable) ||
+      (selectedTab === "onagre" && !onagreAvailable)
+      ? "dossier"
+      : selectedTab,
   );
 
   onMount(async () => {
@@ -123,6 +128,7 @@
     <DossierAdminTabs
       current={activeTab}
       simulation={simulationAvailable}
+      onagre={onagreAvailable}
       onChange={(tab) => (selectedTab = tab)}
     />
     <div
@@ -158,6 +164,17 @@
         )}
       />
     </div>
+    {#if onagreAvailable}
+      <div
+        id="dossier-panel-onagre"
+        role="tabpanel"
+        aria-labelledby="dossier-tab-onagre"
+        tabindex="0"
+        hidden={activeTab !== "onagre"}
+      >
+        <DossierOnagreNotes notes={data.onagreNotes} />
+      </div>
+    {/if}
     {#if simulationAvailable && data.simulation}
       <div
         id="dossier-panel-simulation"

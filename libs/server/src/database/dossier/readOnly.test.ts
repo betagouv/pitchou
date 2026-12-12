@@ -10,6 +10,7 @@ function fakeDossier(): DossierFull {
     name: "Dossier test",
     free_comment: "Note interne de l'instructeur",
     latestCommentaire: "Dernier commentaire du service",
+    onagreDemandeCreator: "DUPONT Marie",
     cnpnEmailSentEvents: [
       {
         id: "internal-email-event",
@@ -84,6 +85,7 @@ test("un dossier en lecture seule ne contient aucun élément interne au service
   // Commentaires, including the legacy column they were migrated from.
   expect(shared.free_comment).toBe("");
   expect(shared.latestCommentaire).toBeNull();
+  expect(shared.onagreDemandeCreator).toBeUndefined();
   expect(shared.cnpnEmailSentEvents).toBeUndefined();
   expect(shared.evenementsPhase?.[0]).toMatchObject({
     caused_by_personne: null,

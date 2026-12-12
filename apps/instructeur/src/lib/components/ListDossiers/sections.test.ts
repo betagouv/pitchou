@@ -57,6 +57,17 @@ describe("groupDossiersByMonth", () => {
     expect(sections[0].title).toBe("Date de création du dossier inconnue");
   });
 
+  test("groups Onagre dossiers by their DDEP deposit date", () => {
+    const onagre = {
+      ...dossier(1, "2026-01-10"),
+      source: "onagre",
+      ddep_depot_date: new Date("2026-03-05"),
+    } as DossierSummary;
+    const sections = groupDossiersByMonth([onagre], "depositDate", noNotification);
+
+    expect(sections.map((section) => section.title)).toEqual(["Créés en mars 2026"]);
+  });
+
   test("groups by next due date with its own wording when sorted by échéance", () => {
     const sections = groupDossiersByMonth(
       [dossier(1, "2026-01-01", "2026-07-15"), dossier(2, "2026-02-01", null)],

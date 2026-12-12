@@ -1,5 +1,7 @@
 import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
+import type { PitchouState } from "#lib/state/store.svelte.ts";
 import { porteurDeProjetName } from "#lib/dossier/displayDossier.ts";
+import { onagreDemandeRank } from "@pitchou/common/onagre/demandeName.ts";
 
 type Applicant = { role: "Porteur de projet" | "Bénéficiaire"; name: string };
 
@@ -18,4 +20,29 @@ export function applicant(dossier: DossierSummary): Applicant {
   if (beneficiaire) return { role: "Bénéficiaire", name: beneficiaire };
 
   return { role: "Porteur de projet", name: "Non renseigné" };
+}
+
+/**
+ * Each card is one dossier. Imported Onagre demandes are named « project name 005 »: the card
+ * keeps that rank apart, so a long name can be shortened without hiding it.
+ */
+export function dossierTitle(dossier: DossierSummary): { name: string; number?: string } {
+  const name = dossier.name || "(nom non renseigné)";
+  const rank =
+    dossier.source === "onagre" ? onagreDemandeRank(dossier.onagre_demande_identifier) : undefined;
+  return rank && name.endsWith(` ${rank}`)
+    ? { name: name.slice(0, -rank.length - 1), number: rank }
+    : { name };
+}
+
+/** True when the dossier is followed by at least one person */
+export function dossierIsFollowed(
+  dossierId: DossierSummary["id"],
+  followRelations: PitchouState["followRelations"],
+): boolean {
+  if (!followRelations) return false;
+  for (const followedDossiers of followRelations.values()) {
+    if (followedDossiers.has(dossierId)) return true;
+  }
+  return false;
 }

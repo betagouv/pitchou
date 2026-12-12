@@ -1,12 +1,49 @@
 <script lang="ts">
+  import { onDestroy, untrack } from "svelte";
   type Props = {
     searchText: string;
+    debounceMs?: number;
+    navigationKey?: string;
     /** Recent searches offered as clickable suggestions, most recent first */
     suggestions: string[];
-    onSearch: (text: string) => void;
+    /** May return a promise that settles once the search was shown */
+    onSearch: (text: string) => unknown;
   };
 
-  let { searchText, suggestions, onSearch }: Props = $props();
+  let { searchText, suggestions, onSearch, debounceMs = 0, navigationKey }: Props = $props();
+
+  let text = $state(untrack(() => searchText));
+  /** The text last sent, until its navigation arrives or ends */
+  let sent: string | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+  $effect(() => {
+    const next = searchText;
+    void navigationKey;
+    untrack(() => {
+      // The arrival of the text sent, which the URL trims, keeps what was typed since, and its
+      // pending search.
+      const arrived = sent !== undefined && next === sent.trim();
+      sent = undefined;
+      if (arrived) return;
+      // Any other navigation cancels the pending search, so the field shows the URL's text,
+      // keeping only spaces typed around it.
+      clearTimeout(timer);
+      if (text.trim() !== next) text = next;
+    });
+  });
+  onDestroy(() => clearTimeout(timer));
+
+  function send(value: string) {
+    sent = value;
+    void Promise.resolve(onSearch(value)).finally(() => {
+      if (sent === value) sent = undefined;
+    });
+  }
+  function search(value: string, immediate = false) {
+    clearTimeout(timer);
+    if (!debounceMs || immediate) send(value);
+    else timer = setTimeout(() => send(value), debounceMs);
+  }
 
   let suggestionsOpen = $state(false);
   let searchRoot: HTMLElement | undefined = $state();
@@ -24,7 +61,8 @@
 
   function selectSuggestion(suggestion: string) {
     suggestionsOpen = false;
-    onSearch(suggestion);
+    text = suggestion;
+    search(suggestion, true);
   }
 </script>
 
@@ -41,12 +79,12 @@
       e.preventDefault();
       suggestionsOpen = false;
       const data = new FormData(e.currentTarget);
-      onSearch(String(data.get("texte-de-recherche") ?? ""));
+      search(String(data.get("texte-de-recherche") ?? ""), true);
     }}
   >
     <label class="fr-label" for="recherche-dossier">Rechercher un dossier</label>
     <input
-      value={searchText}
+      bind:value={text}
       class="fr-input"
       id="recherche-dossier"
       name="texte-de-recherche"
@@ -54,7 +92,7 @@
       type="search"
       autocomplete="off"
       onfocus={() => (suggestionsOpen = true)}
-      oninput={(e) => onSearch(e.currentTarget.value)}
+      oninput={(e) => search(e.currentTarget.value)}
     />
     <button title="Rechercher un dossier" type="submit" class="fr-btn">Rechercher un dossier</button
     >

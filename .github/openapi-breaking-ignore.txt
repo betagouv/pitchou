@@ -2,3 +2,6 @@
 # oasdiff ignores a breaking change when a line contains its method, path and exact message.
 # Porteur type rename, approved before the API was announced to partners.
 GET /dossiers/{id} the `type` response property const value changed from `personne_morale` to `entreprise` for the status `200`
+# Onagre import: porteurs without SIRET and undated phases, approved before any partner uses the API.
+GET /dossiers/{id} added `subschema #3` to the `porteur_de_projet` response property `oneOf` list for the response status `200`
+GET /dossiers/{id}/phase-events the response property `items/status_changed_at` became nullable for the status `200`

@@ -11,6 +11,9 @@
 
   type Props = {
     dossiers: DossierSummary[];
+    total: number;
+    busy?: boolean;
+    onRefresh?: () => void;
     readOnly?: boolean;
     sortKey: SortKey;
     requestedPage: number;
@@ -28,6 +31,9 @@
   };
   let {
     dossiers,
+    total,
+    busy = false,
+    onRefresh,
     readOnly = false,
     sortKey,
     requestedPage,
@@ -43,29 +49,93 @@
     navigatePage,
     emptyListMessage,
   }: Props = $props();
-  const pageCount = $derived(Math.max(1, Math.ceil(dossiers.length / pageSize)));
+  const pageCount = $derived(Math.max(1, Math.ceil(total / pageSize)));
   const currentPage = $derived(Math.min(Math.max(1, requestedPage), pageCount));
-  const displayed = $derived(dossiers.slice(pageSize * (currentPage - 1), pageSize * currentPage));
   let results: HTMLDivElement | undefined = $state();
   // A save can move the card to another month or page before the server responds.
   let editingDueDate: Pick<DossierSummary, "id" | "name"> | undefined = $state();
+  let dueDateSaved = false;
 
-  async function closeDueDateEditor() {
-    const id = editingDueDate?.id;
-    editingDueDate = undefined;
-    await tick();
+  // The refresh rebuilds the cards, so focus moves back once the new page arrives.
+  let focusAfterRefresh: { id: DossierSummary["id"]; before: DossierSummary[] } | undefined;
+
+  export function focusResults() {
+    results?.focus();
+  }
+
+  // A follow change resolves once the list shows it, which may have removed the focused card.
+  // Safari and Firefox on macOS do not focus a clicked button, so only a control that held
+  // the focus and left the page moves it.
+  const keepingFocus =
+    (change: (id: Dossier["id"]) => Promise<void>) => async (id: Dossier["id"]) => {
+      const trigger = document.activeElement;
+      await change(id);
+      await tick();
+      const triggerLeft =
+        trigger instanceof HTMLElement && trigger !== document.body && !trigger.isConnected;
+      if (triggerLeft && document.activeElement === document.body) focusResults();
+    };
+
+  function focusActionsTrigger(id: DossierSummary["id"] | undefined) {
     const trigger = document.querySelector<HTMLButtonElement>(
       `button[aria-controls="dossier-actions-menu-${id}"]`,
     );
     (trigger ?? results)?.focus();
   }
+
+  async function closeDueDateEditor() {
+    const id = editingDueDate?.id;
+    editingDueDate = undefined;
+    // Closing without saving changed nothing to reload.
+    if (dueDateSaved && id !== undefined && onRefresh) {
+      focusAfterRefresh = { id, before: dossiers };
+      onRefresh();
+    }
+    dueDateSaved = false;
+    await tick();
+    focusActionsTrigger(id);
+  }
+
+  $effect(() => {
+    if (busy || !focusAfterRefresh || dossiers === focusAfterRefresh.before) return;
+    const { id } = focusAfterRefresh;
+    focusAfterRefresh = undefined;
+    void tick().then(() => {
+      // Leave focus alone if the user moved it while the page was loading.
+      const active = document.activeElement;
+      if (active === document.body || active === results) focusActionsTrigger(id);
+    });
+  });
+  // Focus moves to the results once the chosen page arrived, so they are read, not the old ones.
+  let focusAfterPage:
+    | { before: DossierSummary[]; trigger: Element | null; loading: boolean }
+    | undefined;
+  $effect(() => {
+    const shown = dossiers;
+    if (busy) {
+      if (focusAfterPage) focusAfterPage.loading = true;
+      return;
+    }
+    if (!focusAfterPage?.loading) return;
+    const { before, trigger } = focusAfterPage;
+    focusAfterPage = undefined;
+    // A failed page keeps the focus where it was; so does a user who moved it meanwhile.
+    if (shown === before) return;
+    void tick().then(() => {
+      const active = document.activeElement;
+      if (active === trigger || active === document.body) results?.focus();
+    });
+  });
+
   const selectors = $derived.by<undefined | [undefined, ...(() => void)[]]>(() => {
-    if (dossiers.length <= pageSize) return;
+    if (total <= pageSize) return;
     return [
       undefined,
       ...Array.from({ length: pageCount }, (_, i) => () => {
+        if (i + 1 === currentPage) return;
+        // A page chosen while a list loads already waits for that load to end.
+        focusAfterPage = { before: dossiers, trigger: document.activeElement, loading: busy };
         navigatePage(i + 1);
-        tick().then(() => results?.focus());
       }),
     ];
   });
@@ -86,6 +156,7 @@
 <div
   bind:this={results}
   role="region"
+  aria-busy={busy}
   aria-label={searchText.trim()
     ? `Résultats de recherche pour «${searchText}»`
     : "Liste des dossiers"}
@@ -93,16 +164,17 @@
   class="focus:[outline:2px_solid_var(--bf500)] focus:[outline-offset:2px]"
 >
   <DossiersResults
+    {onRefresh}
     onEditDueDate={(dossier) => (editingDueDate = dossier)}
     {readOnly}
-    dossiers={displayed}
+    {dossiers}
     {sortKey}
     {wholeListEmpty}
     {followedIds}
     {notificationViewed}
     {notificationUpdatedAt}
-    {follow}
-    {leave}
+    follow={keepingFocus(follow)}
+    leave={keepingFocus(leave)}
     {emptyListMessage}
   />
 </div>
@@ -112,6 +184,7 @@
   <EditNextDueDateModal
     dossierId={editingDueDate.id}
     dossierName={editingDueDate.name}
+    onSaved={() => (dueDateSaved = true)}
     onClose={closeDueDateEditor}
   />
 {/if}

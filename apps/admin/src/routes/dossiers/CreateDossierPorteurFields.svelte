@@ -1,10 +1,6 @@
 <script lang="ts">
-  import {
-    porteurFieldIds,
-    porteurFormErrors,
-    type PorteurField,
-    type PorteurForm,
-  } from "./createDossierPorteur.ts";
+  import PersonneMoraleSansSiretFields from "./PersonneMoraleSansSiretFields.svelte";
+  import { porteurFieldIds, porteurFormErrors, type PorteurForm } from "./createDossierPorteur.ts";
 
   let {
     form = $bindable(),
@@ -12,7 +8,7 @@
     disabled,
   }: { form: PorteurForm; showErrors: boolean; disabled: boolean } = $props();
   const errors = $derived(showErrors ? porteurFormErrors(form) : {});
-  const errorId = (field: PorteurField) => `${porteurFieldIds[field]}-error`;
+  const errorId = (field: keyof typeof porteurFieldIds) => `${porteurFieldIds[field]}-error`;
 </script>
 
 {#snippet textInput(field: "lastName" | "firstNames" | "siret", label: string, hint?: string)}
@@ -41,11 +37,11 @@
   aria-describedby={errors.type ? errorId("type") : undefined}
 >
   <legend class="fr-fieldset__legend font-normal">Le porteur de projet est... *</legend>
-  {#each [["personne_physique", "une personne physique"], ["entreprise", "une personne morale"]] as [value, label] (value)}
+  {#each [["personne_physique", "une personne physique"], ["entreprise", "une personne morale avec SIRET"], ["personne_morale_sans_siret", "une personne morale sans SIRET"]] as [value, label] (value)}
     <div class="fr-fieldset__element">
       <div class="fr-radio-group">
         <input
-          id={value === "personne_physique" ? porteurFieldIds.type : "new-porteur-morale"}
+          id={value === "personne_physique" ? porteurFieldIds.type : `new-porteur-${value}`}
           type="radio"
           {value}
           {disabled}
@@ -53,7 +49,7 @@
         />
         <label
           class="fr-label"
-          for={value === "personne_physique" ? porteurFieldIds.type : "new-porteur-morale"}
+          for={value === "personne_physique" ? porteurFieldIds.type : `new-porteur-${value}`}
           >{label}</label
         >
       </div>
@@ -67,6 +63,12 @@
 {#if form.type === "personne_physique"}
   {@render textInput("lastName", "Nom")}
   {@render textInput("firstNames", "Prénom")}
+{:else if form.type === "personne_morale_sans_siret"}
+  <PersonneMoraleSansSiretFields
+    personneMorale={form.personneMoraleSansSiret}
+    {showErrors}
+    {disabled}
+  />
 {:else if form.type === "entreprise"}
   {@render textInput(
     "siret",

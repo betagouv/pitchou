@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { tick } from "svelte";
 import "@gouvfr/dsfr/dist/dsfr.min.css";
 import "@gouvfr/dsfr/dist/utility/utility.min.css";
@@ -114,4 +114,15 @@ test("both follow states keep the outlined medium button and the untruncated loc
     getComputedStyle(unfollow, "::before").color,
   );
   expect(screen.queryByRole("button", { name: /Marquer le dossier/u })).toBeNull();
+});
+
+test("the header has no demande selector, and the actions menu omits demande changes", async () => {
+  render(HeaderDossier, props());
+  await fireEvent.click(screen.getByRole("button", { name: /Plus d’actions/u }));
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent?.trim())).toEqual([
+    "Faire suivre le dossier",
+    "Ajouter une pièce jointe",
+    "Voir le dossier en lecture seule",
+  ]);
+  expect(screen.queryByRole("button", { name: /Demandes du projet/u })).toBeNull();
 });

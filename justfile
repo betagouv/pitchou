@@ -108,15 +108,16 @@ data-seed:
 db-size:
     psql "$DATABASE_URL" -c "SELECT relname, pg_size_pretty(pg_total_relation_size(relid)) AS total FROM pg_catalog.pg_statio_user_tables ORDER BY pg_total_relation_size(relid) DESC;"
 
-# Run every app in dev mode in parallel (instructeur :5173 + admin :5174)
+# Run both apps; public URLs and reverse-proxy origins come from .env
 dev:
+    @printf 'Instructeur: %s\nAdmin: %s\n' "${PUBLIC_SITE_URL_PITCHOU:-http://localhost:5173}" "${PUBLIC_SITE_URL_ADMIN:-http://localhost:5174}"
     corepack pnpm --parallel --filter "./apps/*" exec vite dev
 
-# Run the instructeur app in dev mode (vite dev server, http://localhost:5173)
+# Run the instructeur app on loopback :5173, using its configured public URL
 dev-instructeur:
     {{ instructeur }} vite dev
 
-# Run the admin app in dev mode (http://localhost:5174)
+# Run the admin app on loopback :5174, using its configured public URL
 dev-admin:
     {{ admin }} vite dev
 
@@ -191,7 +192,7 @@ sync-ds lastModified="":
     {{ worker }} sync-demarche-numerique.ts --IdSchemaDS derogation-especes-protegees {{ if lastModified == "" { "" } else { "--lastModified " + lastModified } }}
 
 # Run all tests (unit + component + notifications + integration + e2e)
-test: test-unit test-component test-email-notifications test-integration test-e2e
+test: test-unit test-onagre test-component test-email-notifications test-integration test-e2e
 
 # Run Svelte component tests (vitest browser mode)
 test-component:
@@ -212,6 +213,10 @@ test-integration:
 # Run unit tests with vitest (every app)
 test-unit:
     {{ all }} vitest run --config tests/vitest.config.ts --project=unit
+
+# Run the Onagre import script tests (node:test); those needing the local database skip themselves
+test-onagre:
+    {{ tsx }} --test 'scripts/onagre/**/*.test.mjs'
 
 # Run unit tests in watch mode
 test-unit-watch:

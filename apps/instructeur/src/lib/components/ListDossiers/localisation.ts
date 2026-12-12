@@ -1,4 +1,3 @@
-import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
 import { copyDossiersQuery, type DossiersQuery } from "./query.ts";
 
 export type Localisation = "assigned" | "france";
@@ -50,18 +49,4 @@ export function changeLocalisation(
     departement: [],
     page: 1,
   };
-}
-
-export function filterByLocalisation(
-  dossiers: DossierSummary[],
-  query: LocalisationQuery,
-  includeRestricted = false,
-): DossierSummary[] {
-  if (query.departementSelection === "none") return [];
-  const selected = query.departementSelection === "custom" ? new Set(query.departement) : undefined;
-  return dossiers.filter(
-    (dossier) =>
-      (includeRestricted || query.localisation === "france" || dossier.access !== "lecture") &&
-      (!selected || dossier.departments?.some((code) => selected.has(code))),
-  );
 }

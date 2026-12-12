@@ -17,6 +17,13 @@ export function calendarDateLabel(value: Date): string {
   return `${String(value.getFullYear()).padStart(4, "0")}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
 }
 
+/** Parses a serialized SQL DATE ("YYYY-MM-DD") as local midnight, other values as instants. */
+export function calendarDate(value: Date | string): Date {
+  return typeof value === "string" && isCalendarDate(value)
+    ? parseCalendarDate(value)
+    : new Date(value);
+}
+
 /** SQL DATE values are local midnight. Serialize their day without a timezone conversion. */
 export function withCalendarDateJSON(value: Date | null): Date | null {
   if (value) Object.defineProperty(value, "toJSON", { value: () => calendarDateLabel(value) });

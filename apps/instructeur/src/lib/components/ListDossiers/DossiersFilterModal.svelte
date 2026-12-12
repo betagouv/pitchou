@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
-  import type { PitchouState } from "#lib/state/store.svelte.ts";
+  import { onDestroy } from "svelte";
   import type { DossiersQuery } from "./listModel.ts";
+  import type { DossiersListOptions } from "@pitchou/types/dossierList.ts";
   import { clearFilters } from "./listModel.ts";
   import DossiersFilterSections from "./DossiersFilterSections.svelte";
   import DossiersEspecesPanel from "./DossiersEspecesPanel.svelte";
@@ -9,12 +9,15 @@
   type Props = {
     open: boolean;
     draft: DossiersQuery;
-    dossiers: DossierSummary[];
-    followRelations?: PitchouState["followRelations"];
+    options?: DossiersListOptions;
     showFilterInstructeurice: boolean;
     showLocalisationScope?: boolean;
     /** Live count of dossiers matching the current draft, shown on the footer button */
     numberResults: number;
+    /** The draft's results are still loading, so `numberResults` is not theirs yet */
+    resultsPending?: boolean;
+    /** The list failed to load, so `numberResults` may not be the draft's */
+    resultsUnavailable?: boolean;
     onApply: () => void;
     onClose: () => void;
   };
@@ -22,18 +25,33 @@
   let {
     open,
     draft = $bindable(),
-    dossiers,
-    followRelations,
+    options,
     showFilterInstructeurice,
     showLocalisationScope = true,
     numberResults,
+    resultsPending = false,
+    resultsUnavailable = false,
     onApply,
     onClose,
   }: Props = $props();
 
-  const resultsLabel = $derived(`Voir ${numberResults} résultat${numberResults > 1 ? "s" : ""}`);
+  const resultsLabel = $derived(
+    resultsPending
+      ? "Calcul des résultats…"
+      : resultsUnavailable
+        ? "Voir les résultats"
+        : `Voir ${numberResults} résultat${numberResults > 1 ? "s" : ""}`,
+  );
 
   let dialogElement: HTMLDialogElement | undefined = $state();
+
+  // The drawer is unmounted as it closes, which skips the native return of the focus to the
+  // control that opened it, so it is done here.
+  const opener = document.activeElement;
+  onDestroy(() => {
+    if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected)
+      opener.focus();
+  });
 
   let panel = $state<"filtres" | "especes">("filtres");
   $effect(() => {
@@ -97,8 +115,7 @@
       {:else}
         <DossiersFilterSections
           bind:draft
-          {dossiers}
-          {followRelations}
+          {options}
           {showFilterInstructeurice}
           {showLocalisationScope}
           onOpenEspecesDrawer={() => (panel = "especes")}
@@ -106,19 +123,25 @@
       {/if}
     </div>
 
-    <footer
-      class="flex justify-between gap-4 fr-py-2w fr-px-3w border-t border-[color:var(--border-default-grey)]"
-    >
-      {#if panel === "especes"}
-        <button type="button" class="fr-btn ml-auto" onclick={() => (panel = "filtres")}>
-          Valider les résultats
-        </button>
-      {:else}
-        <button type="button" class="fr-btn fr-btn--secondary" onclick={clearAll}>
-          Tout effacer
-        </button>
-        <button type="button" class="fr-btn" onclick={onApply}>{resultsLabel}</button>
+    <footer class="fr-py-2w fr-px-3w border-t border-[color:var(--border-default-grey)]">
+      <!-- The list behind the modal drawer is inert, so its own alert may not be heard. -->
+      {#if resultsUnavailable && !resultsPending && panel === "filtres"}
+        <p class="fr-error-text fr-mt-0 fr-mb-2w" role="alert">
+          Le chargement des résultats a échoué.
+        </p>
       {/if}
+      <div class="flex justify-between gap-4">
+        {#if panel === "especes"}
+          <button type="button" class="fr-btn ml-auto" onclick={() => (panel = "filtres")}>
+            Valider les résultats
+          </button>
+        {:else}
+          <button type="button" class="fr-btn fr-btn--secondary" onclick={clearAll}>
+            Tout effacer
+          </button>
+          <button type="button" class="fr-btn" onclick={onApply}>{resultsLabel}</button>
+        {/if}
+      </div>
     </footer>
   </div>
 </dialog>

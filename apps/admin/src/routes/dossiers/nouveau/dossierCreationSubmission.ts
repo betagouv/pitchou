@@ -1,3 +1,4 @@
+import { personneMoraleSansSiretErrors } from "../personneMoraleSansSiret.ts";
 import {
   requiresEspecesPriseDetentionLimiteeType,
   requiresScientificDemandeType,
@@ -22,6 +23,14 @@ function focusSpeciesFileButton() {
 }
 
 export function validateDossierCreation(model: DossierCreationModel): string | null {
+  if (model.demandeurType === "personne_morale_sans_siret") {
+    const [error] = Object.values(personneMoraleSansSiretErrors(model.personneMoraleSansSiret));
+    if (error) return error;
+  }
+  return validateDossierContent(model);
+}
+
+function validateDossierContent(model: DossierCreationModel): string | null {
   const needsSpeciesFile = showsSpeciesSection(model);
   if (needsSpeciesFile && !model.speciesFile) {
     requestAnimationFrame(focusSpeciesFileButton);

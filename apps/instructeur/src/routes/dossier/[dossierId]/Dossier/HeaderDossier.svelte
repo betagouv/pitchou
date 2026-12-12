@@ -90,7 +90,10 @@
   </div>
 
   <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-    <div class="activity-illustration" style:background-color={background}>
+    <div
+      class="flex w-[112px] min-h-40 flex-none items-center justify-center overflow-hidden rounded-2xl max-[575px]:w-24 max-[575px]:min-h-32"
+      style:background-color={background}
+    >
       <ActiviteIcon mainActivite={dossier.activite_label} size="size-24 lg:size-28" />
     </div>
 
@@ -168,17 +171,6 @@
 {/if}
 
 <style>
-  .activity-illustration {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: 112px;
-    min-height: 160px;
-    border-radius: 16px;
-    overflow: hidden;
-  }
-
   .dossier-title {
     overflow-wrap: anywhere;
   }
@@ -191,12 +183,5 @@
   .enjeu-tag {
     color: var(--blue-france-main-525, #6a6af4);
     background-color: var(--background-contrast-blue-france, #ececfe);
-  }
-
-  @media (max-width: 575px) {
-    .activity-illustration {
-      width: 96px;
-      min-height: 128px;
-    }
   }
 </style>

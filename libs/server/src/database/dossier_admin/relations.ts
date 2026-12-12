@@ -16,6 +16,12 @@ export { deleteUnreferencedDossierPersonnes };
 function porteurDeProjetFromRelations(
   relations: AdminDossierRelations,
 ): PorteurDeProjetInitializer {
+  if (relations.demandeur_type === "personne_morale_sans_siret") {
+    return {
+      type: "personne_morale_sans_siret",
+      ...relations.demandeur_personne_morale_sans_siret,
+    };
+  }
   if (relations.demandeur_type === "personne_morale") {
     return { type: "entreprise", siret: relations.demandeur_personne_morale.siret };
   }
@@ -96,6 +102,15 @@ export async function updateDossierAdminRelations(
     .first();
   if (!current) throw new TypeError(`Unknown dossier: ${dossierId}`);
   await replaceDossierRelations(dossierId, relations, trx);
+  if (relations.demandeur_type === "personne_morale_sans_siret") {
+    await trx("dossier").where({ id: dossierId }).update({
+      demandeur_personne_physique: null,
+      demandeur_personne_morale: null,
+    });
+    await deleteUnreferencedDossierPersonnes([current.demandeur_personne_physique], trx);
+    await savePorteurDeProjetAndActeurs(dossierId, relations, trx);
+    return;
+  }
   if (relations.demandeur_type === "personne_physique") {
     const { last_name, first_names, email } = relations.demandeur_personne_physique;
     const personneId = await updateOrInsertDossierPersonne(

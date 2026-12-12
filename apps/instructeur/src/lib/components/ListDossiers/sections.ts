@@ -39,6 +39,16 @@ export function timelineDateLabel(sortKey: SortKey): string {
   return WORDING[sortKey].timelineLabel;
 }
 
+/**
+ * Deposit date the list sorts and groups on: the DDEP deposit date for Onagre dossiers, the
+ * deposit date otherwise. Mirrors DEPOSIT_DATE_SQL on the server.
+ */
+function depositDate(
+  dossier: Pick<DossierSummary, "source" | "depot_date" | "ddep_depot_date">,
+): Date | null {
+  return (dossier.source === "onagre" ? dossier.ddep_depot_date : dossier.depot_date) ?? null;
+}
+
 function toDate(value: Date | string | null | undefined): Date | undefined {
   if (!value) return undefined;
   const date = value instanceof Date ? value : new Date(value);
@@ -61,7 +71,7 @@ export function dossierSortDate(
       return toDate(dossier.next_due_date);
     case "depositDate":
     default:
-      return toDate(dossier.depot_date);
+      return toDate(depositDate(dossier));
   }
 }
 

@@ -15,9 +15,11 @@ export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSu
     activite_label,
     enjeu,
     latestCommentaire,
+    onagreDemandeCreator,
     linked_to_ae_regime,
     onagre_demande_identifier,
     depot_date,
+    ddep_depot_date,
     decisionsAdministratives,
 
     // Localisation (already in the right format)
@@ -45,9 +47,7 @@ export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSu
 
   // Find the most recent phase
   // PPP to fix
-  const currentPhase: DossierPhase = evenementsPhase[0]
-    ? evenementsPhase[0].phase
-    : "Accompagnement amont";
+  const currentPhase: DossierPhase = evenementsPhase[0]?.phase ?? "Accompagnement amont";
   const currentPhaseStartDate = evenementsPhase[0] ? evenementsPhase[0].timestamp : depot_date;
 
   const dossierSummary: DossierSummary = {
@@ -62,6 +62,7 @@ export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSu
     activite_label,
     enjeu,
     latestCommentaire,
+    onagreDemandeCreator,
     linked_to_ae_regime,
     onagre_demande_identifier,
     decisionsAdministratives: decisionsAdministratives?.map((decision) => ({
@@ -80,6 +81,7 @@ export function DossierFullToDossierSummary(dossierFull: DossierFull): DossierSu
 
     // Statistics
     depot_date,
+    ddep_depot_date,
 
     // Localisation
     communes,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createSpeciesLoader } from "./species.svelte.ts";
   import type { EspeceProtegee } from "@pitchou/types/especes.d.ts";
   import type { DossiersQuery } from "./listModel.ts";
   import { store } from "#lib/state/store.svelte.ts";
@@ -15,6 +16,7 @@
 
   type Props = { draft: DossiersQuery };
   let { draft = $bindable() }: Props = $props();
+  const species = createSpeciesLoader();
 
   /** How many results the « Afficher plus » button reveals at a time */
   const PAGE_SIZE = 20;
@@ -22,15 +24,14 @@
   // Search and attribute filters are panel-local: they steer the browsing, not the applied
   // dossiers filter, so they never reach the URL.
   let searchText = $state("");
+  let searchInput: HTMLInputElement | undefined = $state();
   let filters = $state(emptyEspecesFilters());
   let filterPanelOpen = $state(false);
   let shownCount = $state(PAGE_SIZE);
 
   const especeByCD_REF = $derived(store.espèceByCD_REF);
   const allEspeces = $derived(especeByCD_REF ? [...especeByCD_REF.values()] : []);
-
   const activeFilterCount = $derived(countEspecesFilters(filters));
-
   const selectedEspeces = $derived(
     draft.espece.map((cdRef) => especeByCD_REF?.get(cdRef)).filter((e) => e !== undefined),
   );
@@ -70,6 +71,7 @@
           Rechercher une espèce protégée
         </label>
         <input
+          bind:this={searchInput}
           bind:value={searchText}
           class="fr-input"
           id="recherche-espece-dossiers"
@@ -106,9 +108,19 @@
     <DossiersEspecesFilters id="filtre-especes-dossiers" bind:filters />
   {/if}
 
-  {#if !especeByCD_REF}
-    <p class="fr-mb-0"><Loader />Chargement des espèces protégées…</p>
-  {:else}
+  {#if species.error}
+    {#key species.failures}<p role="alert">Le chargement des espèces protégées a échoué.</p>{/key}
+    <button
+      type="button"
+      class="fr-btn fr-btn--secondary"
+      aria-disabled={species.loading}
+      onclick={() => species.retry(() => searchInput)}>Réessayer</button
+    >
+  {/if}
+  <!-- After a failure, the loader shows under « Réessayer » while it runs. -->
+  {#if species.error ? species.loading : !especeByCD_REF}
+    <p class="fr-mb-0" role="status"><Loader />Chargement des espèces protégées…</p>
+  {:else if especeByCD_REF}
     {#if selectedEspeces.length > 0}
       <!-- Pinned, so an espece stays reachable once the search that surfaced it moves on. Folded by
            default: the count in the title is what the reader needs at a glance, and the results

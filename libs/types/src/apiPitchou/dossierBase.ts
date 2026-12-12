@@ -65,6 +65,7 @@ export type DossierSummary = Pick<
   | "demarche_numerique_number"
   | "name"
   | "depot_date"
+  | "ddep_depot_date"
   | "enjeu"
   | "linked_to_ae_regime"
   | "next_action_expected_from"
@@ -80,4 +81,6 @@ export type DossierSummary = Pick<
     especesImpacteesRenseignees: boolean;
     /** Content of the dossier's most recent commentaire, omitted for foreign readers. */
     latestCommentaire?: string | null;
+    /** Name of the Onagre actor who created the demande, omitted for foreign readers. */
+    onagreDemandeCreator?: string | null;
   };

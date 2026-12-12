@@ -7,10 +7,11 @@
   import DossierActionsMenu from "#lib/components/DossierFollowerAssignment/DossierActionsMenu.svelte";
   import DossierNotificationBadges from "#lib/components/DossierNotificationBadges.svelte";
   import { store } from "#lib/state/store.svelte.ts";
-  import { dossierIsFollowed } from "./filtering.ts";
-  import { applicant } from "./presentation.ts";
+  import DossierFollowButton from "./DossierFollowButton.svelte";
+  import DossierPorteurSummary from "./DossierPorteurSummary.svelte";
   import PhaseProgress from "./PhaseProgress.svelte";
   import { PROJECT_GRID, TILE_GRID } from "./rowLayout.ts";
+  import { dossierTitle, dossierIsFollowed } from "./presentation.ts";
 
   type Props = {
     dossier: DossierSummary;
@@ -20,6 +21,7 @@
     dossierFollowedByCurrentInstructeur: boolean;
     readOnly?: boolean;
     onEditDueDate?: () => void;
+    onAssignmentSaved?: () => void;
   };
 
   let {
@@ -30,14 +32,14 @@
     notificationViewed,
     readOnly = false,
     onEditDueDate,
+    onAssignmentSaved,
   }: Props = $props();
 
-  const name = $derived(dossier.name || "(nom non renseigné)");
+  const title = $derived(dossierTitle(dossier));
 
   const canEdit = $derived(dossier.access === "complet" && !readOnly);
   const unread = $derived(!readOnly && notificationViewed === false);
   const followed = $derived(dossierIsFollowed(dossier.id, store.followRelations));
-  const dossierApplicant = $derived(applicant(dossier));
   const localisation = $derived(formatLocalisation(dossier) || "(non renseignée)");
 </script>
 
@@ -48,23 +50,11 @@
   data-testid="card-dossier"
 >
   <div class={PROJECT_GRID}>
-    {#if dossierFollowedByCurrentInstructeur}
-      <button
-        type="button"
-        class="follow-button fr-btn fr-icon-star-fill fr-btn--tertiary-no-outline fr-btn--sm relative z-10"
-        onclick={() => currentInstructeurLeavesDossier(dossier.id)}
-      >
-        Ne plus suivre
-      </button>
-    {:else}
-      <button
-        type="button"
-        class="follow-button fr-btn fr-icon-star-line fr-btn--tertiary-no-outline fr-btn--sm relative z-10"
-        onclick={() => currentInstructeurFollowsDossier(dossier.id)}
-      >
-        Suivre
-      </button>
-    {/if}
+    <DossierFollowButton
+      followed={dossierFollowedByCurrentInstructeur}
+      follow={() => currentInstructeurFollowsDossier(dossier.id)}
+      leave={() => currentInstructeurLeavesDossier(dossier.id)}
+    />
 
     <span class="shrink-0 lg:self-center">
       <ActiviteIcon mainActivite={dossier.main_activite} size="size-8" />
@@ -76,13 +66,16 @@
              dossier while the page keeps a single, properly named link. Controls
              that do something else sit above it. -->
         <a
+          data-sveltekit-preload-data="false"
           href={`/dossier/${dossier.id}${readOnly || dossier.access === "lecture" ? "?lecture=1" : ""}`}
-          class="project-title fr-link block truncate text-[color:var(--text-title-grey)] after:absolute after:inset-0 after:content-[''] {unread
+          class="project-title fr-link flex items-end text-[color:var(--text-title-grey)] after:absolute after:inset-0 after:content-[''] {unread
             ? 'font-bold'
             : 'font-normal'}"
-          title={name}
+          title={dossier.name}
         >
-          {name}
+          <!-- A long name is clamped to two lines, so its demande number stays visible. -->
+          <span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{title.name}</span>
+          {#if title.number}<span class="shrink-0 whitespace-pre"> {title.number}</span>{/if}
         </a>
       </h4>
       {#if dossier.enjeu}
@@ -92,13 +85,7 @@
   </div>
 
   <div class="min-w-0">
-    <p
-      class="dossier-text fr-mb-0 truncate {unread ? 'font-bold' : 'font-normal'}"
-      title={dossierApplicant.name}
-    >
-      <span class="fr-sr-only">{dossierApplicant.role}&nbsp;:</span>
-      {dossierApplicant.name}
-    </p>
+    <DossierPorteurSummary {dossier} {unread} />
     <p
       class="dossier-text fr-mb-0 flex min-w-0 items-center gap-1 text-[color:var(--text-mention-grey)]"
     >
@@ -134,6 +121,7 @@
         dossierId={dossier.id}
         dossierName={dossier.name}
         {onEditDueDate}
+        {onAssignmentSaved}
       />{/if}
   </div>
 </div>
@@ -160,18 +148,6 @@
 
   .dossier-card.unread:hover {
     border-color: var(--text-default-grey, #3a3a3a);
-  }
-
-  .follow-button {
-    color: var(--blue-france-main-525, #6a6af4);
-    width: 2rem;
-    height: 2rem;
-  }
-
-  .follow-button::before {
-    --icon-size: 1.5rem;
-    width: 1.5rem;
-    height: 1.5rem;
   }
 
   .dossier-text,

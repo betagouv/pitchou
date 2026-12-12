@@ -128,3 +128,23 @@ test("the porteur block lists every column of its personne physique or entrepris
   const morale = labels({ type: "entreprise", siret: "12345678900001" });
   for (const label of Object.values(companyPropertyLabels)) expect(morale).toContain(label);
 });
+
+test("a personne morale sans SIRET shows its name, address and SIREN as a personne morale", () => {
+  const view = render(PorteurDeProjet, {
+    dossier: {
+      ...dossier,
+      porteur_de_projet: {
+        type: "personne_morale_sans_siret",
+        name: "Association des marais",
+        address: "1 rue du Lac",
+        siren: "123456789",
+      },
+    },
+  });
+  const block = view.container.querySelector('[aria-label="Porteur de projet"]')!;
+  expect(block.querySelector("h4")?.textContent).toContain("Association des marais");
+  for (const value of ["Personne morale", "1 rue du Lac", "123 456 789"])
+    expect(block.textContent).toContain(value);
+  for (const value of ["SIRET", "Organisation", "Provenance", "vérifi", "Personne physique"])
+    expect(block.textContent).not.toContain(value);
+});

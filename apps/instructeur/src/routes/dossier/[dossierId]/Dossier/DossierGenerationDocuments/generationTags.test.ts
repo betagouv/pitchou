@@ -87,3 +87,20 @@ test.each(["onagre", "demarche_numerique", "pitchou"] as const)(
     expect(tags.date_dépôt_ddep).toBe(source === "onagre" ? ddepDate : null);
   },
 );
+
+test("personne morale sans SIRET document tags keep name and address without fabricating an establishment", () => {
+  const result = getDocumentGenerationTags(
+    {
+      id: "dossier-sans-siret",
+      porteur_de_projet: {
+        type: "personne_morale_sans_siret",
+        name: "Syndicat de l'Étang",
+        address: "1 rue du Lac",
+        siren: null,
+      },
+    } as unknown as DossierFull,
+    [],
+  );
+  expect(result.porteur_de_projet.nom).toBe("Syndicat de l'Étang");
+  expect(result.porteur_de_projet.adresse).toBe("1 rue du Lac");
+});

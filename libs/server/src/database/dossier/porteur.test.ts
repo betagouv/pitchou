@@ -4,6 +4,7 @@ import { withPorteurDeProjet } from "./porteur.ts";
 const empty = {
   porteur_personne_physique: null,
   porteur_personne_morale: null,
+  porteur_personne_morale_sans_siret: null,
   porteur_pp_last_name: null,
   porteur_entreprise_siret: null,
 };
@@ -47,4 +48,24 @@ test("a personne morale porteur carries the entreprise", () => {
 
 test("a dossier without porteur gets null", () => {
   expect(withPorteurDeProjet({ id: 2, ...empty })).toEqual({ id: 2, porteur_de_projet: null });
+});
+
+test("a personne morale sans SIRET is read without leaking database identifiers", () => {
+  expect(
+    withPorteurDeProjet({
+      id: 2,
+      ...empty,
+      porteur_personne_morale_sans_siret: 4,
+      porteur_sans_siret_name: "Commune de Tours",
+      porteur_sans_siret_siren: "123456789",
+    }),
+  ).toEqual({
+    id: 2,
+    porteur_de_projet: {
+      type: "personne_morale_sans_siret",
+      name: "Commune de Tours",
+      address: null,
+      siren: "123456789",
+    },
+  });
 });

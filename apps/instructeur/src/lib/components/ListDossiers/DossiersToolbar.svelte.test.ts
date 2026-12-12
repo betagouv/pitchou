@@ -25,6 +25,7 @@ function props(all: boolean) {
     unreadActive: false,
     activeFilterCount: 0,
     numberFiltered: 12,
+    exportQuery: "",
     localisation: "assigned" as const,
     chips: [],
     sortKey: "lastModified" as const,

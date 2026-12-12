@@ -3,6 +3,7 @@
   import { updateDossier } from "#lib/dossier/dossier.ts";
   import PhaseTimeline from "./DossierInstruction/PhaseTimeline.svelte";
   import DossierInstructionFields from "./DossierInstruction/DossierInstructionFields.svelte";
+  import DossierProjet from "./DossierInstruction/DossierProjet.svelte";
   import Commentaires from "./DossierInstruction/Commentaires.svelte";
   import { dateToInputValue, ddepCompositeValue } from "./DossierInstruction/fieldValues.ts";
   import { readOnlyMode } from "./readOnly.ts";
@@ -202,7 +203,9 @@
   }
   dismiss={dismissAlert}
   disabled={readOnly.current}
-/>
+>
+  <DossierProjet dossierId={dossier.id} />
+</DossierInstructionFields>
 
 <!-- Commentaires are internal to the service and never shared. -->
 {#if !(readOnly.restricted ?? readOnly.current)}

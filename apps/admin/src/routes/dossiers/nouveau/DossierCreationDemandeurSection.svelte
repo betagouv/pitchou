@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PersonneMoraleSansSiretFields from "../PersonneMoraleSansSiretFields.svelte";
   import LegalDemandeurFields from "./LegalDemandeurFields.svelte";
   import PhysicalDemandeurFields from "./PhysicalDemandeurFields.svelte";
   import { type CompanyDetailsChoice, type DossierCreationModel } from "./dossierCreationModel.ts";
@@ -54,7 +55,18 @@
           value="personne_morale"
           bind:group={model.demandeurType}
         />
-        <label class="fr-label" for="demandeur-legal">une personne morale</label>
+        <label class="fr-label" for="demandeur-legal">une personne morale avec SIRET</label>
+      </div>
+    </div>
+    <div class="fr-fieldset__element">
+      <div class="fr-radio-group">
+        <input
+          id="demandeur-sans-siret"
+          type="radio"
+          value="personne_morale_sans_siret"
+          bind:group={model.demandeurType}
+        />
+        <label class="fr-label" for="demandeur-sans-siret">une personne morale sans SIRET</label>
       </div>
     </div>
     {#if typeMissing}
@@ -66,6 +78,11 @@
 
   {#if model.demandeurType === "personne_physique"}
     <PhysicalDemandeurFields {model} showErrors={showPorteurErrors} />
+  {:else if model.demandeurType === "personne_morale_sans_siret"}
+    <PersonneMoraleSansSiretFields
+      personneMorale={model.personneMoraleSansSiret}
+      showErrors={showPorteurErrors}
+    />
   {:else if model.demandeurType === "personne_morale"}
     <LegalDemandeurFields
       {model}

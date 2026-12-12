@@ -11,6 +11,7 @@ import type {
 import type { EntrepriseSiret } from "@pitchou/types/database/public/Entreprise.ts";
 
 import { rejectUnknownProperties } from "../requestValidation";
+import { parsePersonneMoraleSansSiret } from "./personneMoraleSansSiret.ts";
 
 const RELATION_PROPERTIES = new Set([
   "demandeur_type",
@@ -129,9 +130,34 @@ function parseIdentites(raw: unknown): AdminDossierIdentite[] {
 }
 
 export function parseDossierRelations(raw: unknown): AdminDossierRelations {
-  const value = parseExactObject(raw, "relations", RELATION_PROPERTIES);
+  const record =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const { demandeur_personne_morale_sans_siret, ...legacy } = record;
+  const value = parseExactObject(legacy, "relations", RELATION_PROPERTIES);
   const demandeurType = parseString(value, "demandeur_type");
   const identites = parseIdentites(value.identites);
+
+  if (demandeurType === "personne_morale_sans_siret") {
+    if (value.demandeur_personne_morale !== null || value.demandeur_personne_physique !== null)
+      error(
+        400,
+        "Une personne morale sans SIRET ne peut pas également désigner une personne ou un établissement.",
+      );
+    return {
+      demandeur_type: "personne_morale_sans_siret",
+      demandeur_personne_physique: null,
+      demandeur_personne_morale: null,
+      demandeur_personne_morale_sans_siret: parsePersonneMoraleSansSiret(
+        demandeur_personne_morale_sans_siret,
+      ),
+      identites,
+    };
+  }
+  if (demandeur_personne_morale_sans_siret != null)
+    error(
+      400,
+      "Les informations de personne morale sans SIRET doivent être nulles pour ce type de porteur.",
+    );
 
   if (demandeurType === "personne_physique") {
     if (value.demandeur_personne_morale !== null) {

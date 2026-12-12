@@ -2,19 +2,22 @@
   import { store } from "#lib/state/store.svelte.ts";
   import { sendEvenement } from "#lib/shared/aarri.ts";
   import type { DossiersExportFormat } from "@pitchou/types/dossierExport.ts";
-  import type { DossierSummary } from "@pitchou/types/API_Pitchou.ts";
   import type { FilterChip, Localisation } from "./listModel.ts";
   import Select from "@pitchou/ui/Select.svelte";
 
   let {
+    disabled = false,
     followedOnly = false,
     localisation = "assigned",
-    dossierIds,
+    query,
+    total = 0,
     chips = [],
   }: {
+    disabled?: boolean;
     followedOnly?: boolean;
     localisation?: Localisation;
-    dossierIds: DossierSummary["id"][];
+    query: string;
+    total?: number;
     chips?: FilterChip[];
   } = $props();
   let dialog: HTMLDialogElement;
@@ -40,10 +43,11 @@
     errorMessage = "";
     const selectedFormat = format;
     const scope = followedOnly ? "followed" : localisation === "france" ? "france" : "service";
-    const selectedIds = [...dossierIds];
+    const selectedQuery = query;
+    const selectedCount = total;
     const downloadPage = followedOnly ? "mes-dossiers" : "tous-les-dossiers";
     try {
-      const blob = await exportDossiers(scope, selectedFormat, selectedIds);
+      const blob = await exportDossiers(scope, selectedFormat, undefined, selectedQuery);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -62,15 +66,15 @@
           page: downloadPage,
           format: selectedFormat,
           scope,
-          dossierCount: selectedIds.length,
+          dossierCount: selectedCount,
         },
       });
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      statusMessage = "L'export des dossiers a été téléchargé.";
+      statusMessage = "L’export des dossiers a été téléchargé.";
       dialog.close();
     } catch (error) {
       console.error("Erreur lors de l'export des dossiers :", error);
-      errorMessage = "L'export des dossiers a échoué. Veuillez réessayer.";
+      errorMessage = "L’export des dossiers a échoué. Veuillez réessayer.";
     } finally {
       exporting = false;
     }
@@ -81,7 +85,7 @@
   type="button"
   class="fr-btn fr-btn--secondary fr-btn--sm fr-icon-download-line fr-btn--icon-left"
   aria-haspopup="dialog"
-  disabled={!store.capabilities.exporterDossiers || exporting}
+  disabled={disabled || !store.capabilities.exporterDossiers || exporting}
   onclick={openExport}
 >
   Exporter les dossiers
@@ -114,10 +118,8 @@
   </div>
   <h2 id="export-dossiers-title">Exporter les dossiers</h2>
   <p>
-    Vous allez exporter <strong
-      >{dossierIds.length} dossier{dossierIds.length > 1 ? "s" : ""}</strong
-    >
-    de la page "{followedOnly ? "Mes dossiers" : "Tous les dossiers"}". L'export prend en compte les
+    Vous allez exporter <strong>{total} dossier{total > 1 ? "s" : ""}</strong>
+    de la page « {followedOnly ? "Mes dossiers" : "Tous les dossiers"} ». L’export prend en compte les
     filtres actifs et inclut toutes les pages de résultats.
   </p>
   {#if chips.length > 0}
@@ -149,8 +151,8 @@
   <button
     type="button"
     class="fr-btn fr-icon-download-line fr-btn--icon-left"
-    disabled={exporting || dossierIds.length === 0}
-    onclick={download}>{exporting ? "Export en cours…" : "Télécharger l'export"}</button
+    disabled={exporting || total === 0}
+    onclick={download}>{exporting ? "Export en cours…" : "Télécharger l’export"}</button
   >
   <p class="fr-sr-only" role="status">{exporting ? "Export en cours." : ""}</p>
 </dialog>

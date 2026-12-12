@@ -15,8 +15,11 @@ const account: SessionUser = {
   permissions: ["admin:access", "users:manage"],
 };
 
-async function loadLayout(user: SessionUser | null) {
-  return load({ locals: { user } } as Parameters<typeof load>[0]);
+async function loadLayout(user: SessionUser | null, sidebar?: string) {
+  const cookies = {
+    get: (name: string) => (name === "pitchou-admin-sidebar" ? sidebar : undefined),
+  };
+  return load({ locals: { user }, cookies } as unknown as Parameters<typeof load>[0]);
 }
 
 test("the admin layout sends only the account email and permissions", async () => {
@@ -36,4 +39,9 @@ test("the signed-out layout has no account data", async () => {
   const data = await loadLayout(null);
   expect(data?.isAdmin).toBe(false);
   expect(data?.user).toBeNull();
+});
+
+test("the layout restores the collapsed sidebar from its cookie", async () => {
+  expect((await loadLayout(account, "collapsed"))?.sidebarCollapsed).toBe(true);
+  expect((await loadLayout(account))?.sidebarCollapsed).toBe(false);
 });

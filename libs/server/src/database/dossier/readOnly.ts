@@ -44,6 +44,7 @@ export function dossierFullForReadOnly(dossier: DossierFull): DossierFull {
       demarche_numerique_agent_email: null,
       demarche_numerique_motivation: null,
     })),
+    onagreDemandeCreator: undefined,
 
     // Commentaires are the service talking to itself. `free_comment` is the
     // legacy column the commentaires were migrated from; it is still selected

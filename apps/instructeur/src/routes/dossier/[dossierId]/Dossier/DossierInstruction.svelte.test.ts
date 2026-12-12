@@ -12,6 +12,7 @@ import type { PitchouState } from "#lib/state/store.svelte.ts";
 import type { DossierFull } from "@pitchou/types/API_Pitchou.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
+vi.mock(import("./DossierInstruction/projet.ts"));
 const DOSSIER_ID = 123 as DossierId;
 
 /** A dossier as loaded from the server: the Onagre number is absent, so null. */

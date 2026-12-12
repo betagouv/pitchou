@@ -3,6 +3,7 @@ import {
   calendarDateLabel,
   isCalendarDate,
   parseCalendarDate,
+  calendarDate,
   withCalendarDateJSON,
 } from "./calendarDate.ts";
 
@@ -30,4 +31,9 @@ test.each([
   "2026-07-15T00:00:00Z",
 ])("rejects %s", (day) => {
   expect(isCalendarDate(day)).toBe(false);
+});
+
+test("reads a serialized SQL DATE as local midnight and other values as instants", () => {
+  expect(calendarDate("2026-07-15")).toEqual(new Date(2026, 6, 15));
+  expect(calendarDate("2026-07-15T10:00:00Z")).toEqual(new Date("2026-07-15T10:00:00Z"));
 });

@@ -2,8 +2,6 @@ import { differenceInCalendarDays, formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 
 import type { DossierSummary, DossierFull } from "@pitchou/types/API_Pitchou.ts";
-import type { DossierSummaryActeur } from "@pitchou/types/dossierActeur.ts";
-import { summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
 
 export { phases, prochaineActionAttenduePar } from "@pitchou/common/phases.ts";
 export { formatDateAbsolute, formatDateRelative } from "@pitchou/common/formatDate.ts";
@@ -58,25 +56,6 @@ export function formatLocalisation({
   if (regions) return `Régions: ${regions.join(", ")}`;
   if (primaryDepartment) return primaryDepartment;
   return "(inconnue)";
-}
-
-/** What the searches match a porteur de projet on: its name, and its SIRET for an entreprise. */
-export function porteurDeProjetSearchTerms(porteur: DossierSummary["porteur_de_projet"]): string[] {
-  if (porteur?.type === "entreprise")
-    return [porteur.legal_name, porteur.siret].filter(Boolean) as string[];
-  if (porteur?.type === "personne_physique")
-    return [porteur.last_name, porteur.first_names].filter(Boolean) as string[];
-  return [];
-}
-
-/** What the searches match the acteurs on: the names of their summary involvements. */
-export function acteursSearchTerms(acteurs: DossierSummaryActeur[] | undefined): string[] {
-  return (acteurs ?? [])
-    .filter(({ involvements }) =>
-      involvements.some((involvement) => summaryInvolvements.includes(involvement)),
-    )
-    .flatMap(({ last_name, first_names }) => [last_name, first_names])
-    .filter(Boolean) as string[];
 }
 
 export function formatPorteurDeProjet(dossier: DossierFull | DossierSummary): string {

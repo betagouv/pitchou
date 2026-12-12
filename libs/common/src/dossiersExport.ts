@@ -112,7 +112,15 @@ export function dossierExportRow(dossier: ExportDossier): (string | number)[] {
     [...new Set(dossier.followers)].sort().join(" ; "),
     dossier.primary_department ?? "",
     localisation(dossier),
-    [porteur, dossier.demandeur_personne_morale_siret].filter(Boolean).join(" ; "),
+    dossier.personne_morale_sans_siret
+      ? [
+          dossier.personne_morale_sans_siret.name,
+          dossier.personne_morale_sans_siret.siren &&
+            `SIREN ${dossier.personne_morale_sans_siret.siren}`,
+        ]
+          .filter(Boolean)
+          .join(" ; ")
+      : [porteur, dossier.demandeur_personne_morale_siret].filter(Boolean).join(" ; "),
     yesNo(dossier.linked_to_ae_regime),
     dossier.phase,
     ddepLabel(dossier),
