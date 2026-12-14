@@ -1,37 +1,16 @@
 import { expect, test } from "vitest";
-import type { DossierAssignment } from "@pitchou/types/capabilities.ts";
 import { changeAssignments } from "@pitchou/server/dossierRouting.ts";
 import { getDossiersListIds } from "@pitchou/server/database/dossier/list.ts";
 import { db } from "../setup/db.ts";
-import { INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
-import { fetchAuthenticated, sessionUserId } from "../helpers/auth.ts";
+import { sessionUserId } from "../helpers/auth.ts";
 import {
+  attachDossierToGroupe,
   createDossier,
   createGroupeInstructeurs,
-  createInstructeurWithCapToGroup,
-  createInstructeurWithDossier,
 } from "../factories/index.ts";
 import { notificationFor } from "./dossier-followers-http.ts";
 
-async function setup() {
-  const actor = await createInstructeurWithDossier(db, { nomGroupe: "Bretagne" });
-  const receiver = await createInstructeurWithCapToGroup(db, { nomGroupe: "Pays de la Loire" });
-  const dossier = actor.dossier.id;
-  const url = `${INTEGRATION_BASE_URL}/dossier/${dossier}/followers`;
-  const load = (cap = actor.cap) => fetchAuthenticated(cap, url + "?includeGroups=true");
-  const read = async (): Promise<DossierAssignment> => {
-    const response = await load();
-    expect(response.status).toBe(200);
-    return response.json();
-  };
-  const save = (version: string, ids: string[], personneEmails?: string[], cap = actor.cap) =>
-    fetchAuthenticated(cap, url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ groups: { version, ids }, personneEmails }),
-    });
-  return { actor, receiver, dossier, read, save, load };
-}
+import { setup } from "./instruction-groups.ts";
 
 test("a transfer marks even a historical dossier new only for the receiving group", async () => {
   const { actor, receiver, dossier, read, save } = await setup();
@@ -60,7 +39,7 @@ test("a transfer marks even a historical dossier new only for the receiving grou
     departments: ["44"],
   });
   expect((await save(version, [actor.groupeId, receiver.groupeId], [actor.email])).status).toBe(
-    204,
+    200,
   );
   expect((await notificationFor(receiver.cap, dossier)).new_arrival).toBeTruthy();
   expect((await notificationFor(actor.cap, dossier)).new_arrival).toBeNull();
@@ -78,13 +57,20 @@ test("a transfer marks even a historical dossier new only for the receiving grou
       dossier,
       kind: "arrival",
     }),
-  ).toHaveLength(1);
+  ).toMatchObject([
+    {
+      attempt_count: 1,
+      message: {
+        htmlContent: expect.stringContaining("attribué à votre groupe instructeur"),
+      },
+    },
+  ]);
   expect(await db("edge_personne_follows_dossier").where({ dossier })).toMatchObject([
     { personne: actor.id },
   ]);
   expect((await save(version, [actor.groupeId], [])).status).toBe(409);
   expect(await db("edge_personne_follows_dossier").where({ dossier })).toHaveLength(1);
-  expect((await save((await read()).version, [actor.groupeId])).status).toBe(204);
+  expect((await save((await read()).version, [actor.groupeId])).status).toBe(200);
   expect(await db("edge_groupe_instructeurs__dossier").where({ dossier })).toMatchObject([
     { groupe_instructeurs: actor.groupeId },
   ]);
@@ -127,6 +113,7 @@ test("rejects empty, hidden, duplicated and unauthorized changes without side ef
 test("a transfer changes only the selected dossier in a project", async () => {
   const { actor, receiver, dossier, read, save, load } = await setup();
   const other = await createDossier(db);
+  await attachDossierToGroupe(db, other.id, actor.groupeId);
   const [project] = await db("projet").insert({ name: "Projet commun" }).returning("id");
   await changeAssignments(db, (trx) =>
     trx("edge_dossier__projet").insert(
@@ -134,14 +121,24 @@ test("a transfer changes only the selected dossier in a project", async () => {
     ),
   );
   const { version } = await read();
-  expect((await save(version, [receiver.groupeId])).status).toBe(204);
+  const transfer = await save(version, [receiver.groupeId]);
+  expect(transfer.status).toBe(200);
+  expect(await transfer.json()).toMatchObject({ current: null });
   expect((await load(actor.cap)).status).toBe(403);
   expect((await load(receiver.cap)).status).toBe(200);
   expect(await db("edge_groupe_instructeurs__dossier").where({ dossier })).toMatchObject([
     { groupe_instructeurs: receiver.groupeId, access_level: "instruct" },
   ]);
+  expect(await db("edge_groupe_instructeurs__dossier").where({ dossier: other.id })).toMatchObject([
+    { groupe_instructeurs: actor.groupeId, access_level: "instruct" },
+  ]);
+  expect(
+    await db("email_notification_outbox").where({ dossier: other.id, personne: receiver.id }),
+  ).toHaveLength(0);
   expect(await db("dossier_group_override").where({ dossier: other.id })).toHaveLength(0);
-  expect(await db("notification").where({ dossier: other.id, personne: receiver.id })).toHaveLength(0);
+  expect(await db("notification").where({ dossier: other.id, personne: receiver.id })).toHaveLength(
+    0,
+  );
   expect(
     await db("administration_event").where({ actor: actor.id, action: "dossier_assignment_saved" }),
   ).toHaveLength(2);

@@ -1,3 +1,4 @@
+import { formatDateAbsolute } from "#lib/dossier/displayDossier.ts";
 import type { DossierCommentaire } from "@pitchou/types/capabilities.ts";
 
 /** Display name of a comment author: the part of the email before the @. */
@@ -31,4 +32,13 @@ export function avatarClass(authorEmail: DossierCommentaire["author_email"]): st
   const name = authorName(authorEmail);
   const hash = [...name].reduce((sum, char) => sum + char.codePointAt(0)!, 0);
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+}
+
+export function dateLabel({ author_email, created_at, updated_at }: DossierCommentaire): string {
+  // The migrated free comment predates the comment feature.
+  if (!author_email) return "avant 09/2026";
+  const written = `Le ${formatDateAbsolute(new Date(created_at), "dd/MM/yyyy")}`;
+  return updated_at
+    ? `${written} · modifié le ${formatDateAbsolute(new Date(updated_at), "dd/MM/yyyy")}`
+    : written;
 }

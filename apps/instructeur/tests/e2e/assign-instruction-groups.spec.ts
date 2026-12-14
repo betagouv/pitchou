@@ -27,7 +27,9 @@ test("share a dossier by department, keep both drafts and notify the receiving g
     arrival_viewed: true,
     viewed: true,
   });
-  await loginBrowser(page, db, actor.codeAcces, `/dossier/${dossier}`);
+  await loginBrowser(page, db, actor.codeAcces, `/dossier/${dossier}?tab=instruction`);
+  const comment = page.getByLabel("Laissez un commentaire");
+  await comment.fill("Brouillon à conserver");
   const dialog = page.getByRole("dialog", { name: "Attribuer le dossier" });
   const groups = dialog.getByRole("tab", { name: "Groupes" });
   const people = dialog.getByRole("tab", { name: "Instructeurices" });
@@ -43,6 +45,16 @@ test("share a dossier by department, keep both drafts and notify the receiving g
   await expect(dialog.getByRole("button", { name: /Retirer/u })).toHaveCount(0);
   const search = dialog.getByRole("combobox");
   await search.fill("loire");
+  await search.press("ArrowDown");
+  await search.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Annuler" })).toBeFocused();
+  await expect(search).toHaveAttribute("aria-expanded", "false");
+  await expect(search).not.toHaveAttribute("aria-activedescendant");
+  await search.focus();
+  await search.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(search).toHaveAttribute("aria-expanded", "false");
+  await search.click();
   await dialog.getByRole("option", { name: /Pays de la Loire/u }).click();
   await dialog.getByRole("button", { name: "Retirer DREAL Bretagne" }).click();
   await expect(dialog.getByRole("button", { name: /Retirer/u })).toHaveCount(0);
@@ -65,6 +77,20 @@ test("share a dossier by department, keep both drafts and notify the receiving g
   await dialog.getByRole("button", { name: "Attribuer le dossier" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Vous suivez ce dossier" })).toBeVisible();
+  const session = page.waitForResponse((response) => response.url().endsWith("/api/session"));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await (await session).finished();
+  await expect(comment).toHaveValue("Brouillon à conserver");
+  await open();
+  await groups.click();
+  await dialog.getByRole("button", { name: "Retirer DREAL Bretagne" }).click();
+  page.once("dialog", async (prompt) => {
+    expect(prompt.message()).toContain("commentaire non enregistré");
+    await prompt.dismiss();
+  });
+  await dialog.getByRole("button", { name: "Attribuer le dossier" }).click();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(comment).toHaveValue("Brouillon à conserver");
   await loginBrowser(page, db, receiver.codeAcces, "/tous-les-dossiers");
   const card = page.getByTestId("card-dossier").filter({ hasText: actor.dossier.name! });
   await expect(card.getByText("Nouveau dossier", { exact: true })).toBeVisible();

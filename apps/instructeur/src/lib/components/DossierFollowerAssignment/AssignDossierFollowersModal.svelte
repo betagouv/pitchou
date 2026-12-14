@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { SvelteSet } from "svelte/reactivity";
   import { store } from "#lib/state/store.svelte.ts";
   import { loadNotificationByDossierForCurrentInstructeur } from "#lib/shared/main.ts";
-  import { queueDossierFollowUpdate } from "#lib/dossier/suiviDossier.ts";
+  import { saveAssignment } from "./save.ts";
   import AssignmentFollowers from "./AssignmentFollowers.svelte";
   import AssignmentTabs from "./AssignmentTabs.svelte";
   import InstructionGroups from "./InstructionGroups.svelte";
@@ -78,27 +78,13 @@
     saving = true;
     errorMessage = "";
     try {
-      const groups = groupsChanged
-        ? { ids: [...selectedGroups], version: assignment.version }
-        : undefined;
-      const emails = followersChanged ? [...selectedEmails] : undefined;
-      if (groups) {
-        await queueDossierFollowUpdate(dossierId, () => updateFollowers(dossierId, emails, groups));
-        // A transfer can revoke our own access.
-        window.location.reload();
-        return;
-      }
-      if (!emails) return dialogElement?.close();
-      await queueDossierFollowUpdate(dossierId, () => updateFollowers(dossierId, emails));
-
-      const followRelations = store.followRelations ?? new SvelteMap();
-      for (const { email } of candidates) {
-        const followedDossierIds = followRelations.get(email) ?? new SvelteSet();
-        if (selectedEmails.has(email)) followedDossierIds.add(dossierId);
-        else followedDossierIds.delete(dossierId);
-        followRelations.set(email, followedDossierIds);
-      }
-      store.followRelations = followRelations;
+      if (!groupsChanged && !followersChanged) return dialogElement?.close();
+      const saved = await saveAssignment(dossierId, updateFollowers, assignment, {
+        version: assignment.version,
+        groups: groupsChanged ? [...selectedGroups] : undefined,
+        personneEmails: followersChanged ? [...selectedEmails] : undefined,
+      });
+      if (!saved) return;
 
       const notificationPromise = onSaved
         ? undefined
@@ -113,7 +99,7 @@
       console.error("Failed to update dossier followers", error);
       errorMessage =
         error instanceof RequestError && error.status === 409
-          ? "L’attribution a changé. Fermez puis rouvrez la fenêtre pour actualiser les groupes."
+          ? "L’attribution a changé. Fermez puis rouvrez cette fenêtre pour voir les changements."
           : "L’attribution du dossier a échoué. Veuillez réessayer.";
     } finally {
       saving = false;

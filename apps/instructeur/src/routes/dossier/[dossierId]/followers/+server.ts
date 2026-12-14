@@ -1,4 +1,9 @@
-import { dispatchAssignmentEmailsAfterCommit } from "@pitchou/server/dossierNotificationEmails.ts";
+import { authorizationVersion } from "#lib/server/authorizationVersion.ts";
+import { dossiersAccessibleToUser } from "@pitchou/server/database/dossier/access.ts";
+import {
+  dispatchArrivalEmailsAfterCommit,
+  dispatchAssignmentEmailsAfterCommit,
+} from "@pitchou/server/dossierNotificationEmails.ts";
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { requireDossierWriteAccess, requireUserId } from "#lib/server/auth.ts";
@@ -13,27 +18,21 @@ import { getUserById } from "@pitchou/server/database/personne.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
 import {
+  instructionScope,
   listInstructionGroups,
   updateInstructionGroups,
 } from "@pitchou/server/dossierRouting/instructionGroups.ts";
-import type { InstructionGroupUpdate } from "@pitchou/types/capabilities.ts";
 
-function parseGroups(value: unknown): InstructionGroupUpdate {
-  if (!value || typeof value !== "object" || Array.isArray(value)) error(400, "Groupes invalides.");
-  const groups = value as Record<string, unknown>;
-  rejectUnknownProperties(groups, new Set(["ids", "version"]));
-  const { ids, version } = groups;
+function parseGroups(ids: unknown): string[] {
   if (
     !Array.isArray(ids) ||
     ids.length === 0 ||
     ids.some((id) => typeof id !== "string" || !id) ||
-    new Set(ids).size !== ids.length ||
-    typeof version !== "string" ||
-    !version
+    new Set(ids).size !== ids.length
   ) {
     error(400, "Sélectionnez au moins un groupe instructeur valide.");
   }
-  return { ids, version };
+  return ids;
 }
 
 function parseDossierId(raw: string): DossierId {
@@ -65,7 +64,8 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
       const followers = await listDossierFollowerCandidates(userId, dossierId, trx);
       if (!followers) error(403, "Accès au dossier refusé.");
       if (url.searchParams.get("includeGroups") !== "true") return json(followers);
-      return json({ followers, ...(await listInstructionGroups(trx, dossierId)) });
+      const scope = await instructionScope(trx, dossierId, followers);
+      return json({ followers, ...(await listInstructionGroups(trx, scope)) });
     },
     { readOnly: true, isolationLevel: "repeatable read" },
   );
@@ -75,13 +75,25 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const userId = requireUserId(locals);
   const dossierId = parseDossierId(params.dossierId!);
   const body = await readJsonObject(request);
-  rejectUnknownProperties(body, new Set(["personneEmails", "groups"]));
+  rejectUnknownProperties(body, new Set(["personneEmails", "groups", "version"]));
   const groups = body.groups === undefined ? undefined : parseGroups(body.groups);
   const personneEmails =
     groups && body.personneEmails === undefined ? undefined : parsePersonneEmails(body);
 
-  await db.transaction(async (transaction) => {
+  const { version } = body;
+  // Only older follower-only clients may omit the dialog version.
+  if ((groups || version !== undefined) && (typeof version !== "string" || !version))
+    error(400, "Version de l’attribution invalide.");
+
+  const result = await db.transaction(async (transaction) => {
     await requireDossierWriteAccess(dossierId, userId, transaction);
+    let scope;
+    if (version !== undefined) {
+      const followers = await listDossierFollowerCandidates(userId, dossierId, transaction);
+      if (!followers) error(403, "Accès au dossier refusé.");
+      scope = await instructionScope(transaction, dossierId, followers);
+      if (scope.version !== version) error(409, "L’attribution a changé.");
+    }
     // Follower choices belong to the groups visible when the dialog was opened.
     // Apply them before a transfer can remove the actor's own instruction access.
     if (personneEmails) {
@@ -123,12 +135,19 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
         },
       );
     }
-    if (groups) {
-      const result = await updateInstructionGroups(transaction, userId, dossierId, groups);
-      if (result === "stale") error(409, "Les groupes ont changé.");
-      if (result === "invalid") error(400, "Sélection de groupes invalide.");
-    }
+    if (!groups || !scope) return;
+    const previous = await authorizationVersion(transaction, locals.user!);
+    const updated = await updateInstructionGroups(transaction, userId, dossierId, scope, groups);
+    if (!updated) error(400, "Sélection de groupes invalide.");
+    const access = await dossiersAccessibleToUser(dossierId, userId, transaction);
+    const current =
+      access.get(dossierId) === "complet"
+        ? await authorizationVersion(transaction, locals.user!)
+        : null;
+    return { ...updated, authorization: { previous, current } };
   });
-  await dispatchAssignmentEmailsAfterCommit(dossierId);
-  return new Response(null, { status: 204 });
+  if (personneEmails) await dispatchAssignmentEmailsAfterCommit(dossierId);
+  if (!result) return new Response(null, { status: 204 });
+  if (result.hasArrivals) await dispatchArrivalEmailsAfterCommit(dossierId);
+  return json(result.authorization);
 };

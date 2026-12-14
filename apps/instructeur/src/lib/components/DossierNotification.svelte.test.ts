@@ -117,10 +117,32 @@ test("five seconds acknowledge arrival and the exact follow, never fields", asyn
   expect(update).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(update).toHaveBeenCalledTimes(2);
-  expect(update).toHaveBeenCalledWith({ dossier, arrival: true });
+  expect(update).toHaveBeenCalledWith({ dossier, arrival: true, arrivalAt: date.toISOString() });
   expect(update).toHaveBeenCalledWith({ dossier, followRevision: "follow-1" });
   expect(store.notificationByDossier.get(dossier)?.changes).toHaveLength(1);
   expect(store.notificationByDossier.get(dossier)?.viewed).toBe(false);
+});
+
+test("a later arrival gets its own five seconds", async () => {
+  store.notificationByDossier.set(dossier, { ...initial(), new_follow: null });
+  render(DossierNotificationReadTracker, { dossierId: dossier, readOnly: false });
+  await tick();
+  await vi.advanceTimersByTimeAsync(3000);
+  const later = new Date(date.getTime() + 3000);
+  store.notificationByDossier.set(dossier, {
+    ...initial(),
+    new_follow: null,
+    new_arrival: { detected_at: later },
+  });
+  await tick();
+  await vi.advanceTimersByTimeAsync(4999);
+  expect(update).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(update).toHaveBeenCalledExactlyOnceWith({
+    dossier,
+    arrival: true,
+    arrivalAt: later.toISOString(),
+  });
 });
 
 test("unmount and read-only mode cancel the timer", async () => {
@@ -146,7 +168,11 @@ test("navigating to another dossier starts its own five seconds", async () => {
   await vi.advanceTimersByTimeAsync(2000);
   expect(update).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(3000);
-  expect(update).toHaveBeenCalledExactlyOnceWith({ dossier: other, arrival: true });
+  expect(update).toHaveBeenCalledExactlyOnceWith({
+    dossier: other,
+    arrival: true,
+    arrivalAt: date.toISOString(),
+  });
 });
 
 test("a refollow restarts its dismissal without cancelling the arrival timer", async () => {
@@ -159,7 +185,11 @@ test("a refollow restarts its dismissal without cancelling the arrival timer", a
   });
   await tick();
   await vi.advanceTimersByTimeAsync(2000);
-  expect(update).toHaveBeenCalledExactlyOnceWith({ dossier, arrival: true });
+  expect(update).toHaveBeenCalledExactlyOnceWith({
+    dossier,
+    arrival: true,
+    arrivalAt: date.toISOString(),
+  });
   await vi.advanceTimersByTimeAsync(3000);
   expect(update).toHaveBeenCalledWith({ dossier, followRevision: "follow-2" });
 });

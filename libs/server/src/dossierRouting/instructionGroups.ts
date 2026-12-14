@@ -1,34 +1,51 @@
 import { createHash } from "node:crypto";
 import type { Knex } from "knex";
-import type { InstructionGroup, InstructionGroupUpdate } from "@pitchou/types/capabilities.ts";
+import type { InstructionGroup, DossierFollowerCandidate } from "@pitchou/types/capabilities.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import { recalculateAssignments } from "../dossierRouting.ts";
 import { permissionSql } from "./access.ts";
 import { writeGroupOverride } from "./overrides.ts";
 
-async function instructionScope(trx: Knex.Transaction, dossierId: number) {
-  const groups = await trx("groupe_instructeurs as g")
+export async function instructionScope(
+  trx: Knex.Transaction,
+  dossierId: number,
+  followers: DossierFollowerCandidate[],
+) {
+  const rows = await trx("groupe_instructeurs as g")
     .leftJoin("edge_groupe_instructeurs__dossier as e", (join) =>
       join.on("e.groupe_instructeurs", "g.id").andOnVal("e.dossier", dossierId),
     )
     .where("g.active", true)
     .whereRaw("e.access_level IS DISTINCT FROM 'read'")
-    .orderBy("g.name")
-    .select<{ id: string; name: string; assigned: boolean }[]>(
+    .orderBy(["g.name", "g.id"])
+    .select<{ id: string; name: string; demarche_number: number | null; assigned: boolean }[]>(
       "g.id",
       "g.name",
+      "g.demarche_number",
       trx.raw("e.dossier IS NOT NULL as assigned"),
     );
-  // A concurrent transfer must not let a stale form overwrite new grants.
-  const assigned = groups.filter((group) => group.assigned).map(({ id }) => id);
+  const byName = Map.groupBy(rows, (row) => row.name);
+  const groups = rows.map(({ id, name, assigned, demarche_number }) => {
+    if (byName.get(name)!.length > 1) {
+      const suffix = demarche_number === null ? id.slice(0, 8) : `démarche n° ${demarche_number}`;
+      name = `${name} (${suffix})`;
+    }
+    return { id, name, assigned };
+  });
+  // Both tabs replace a selection. Include every available choice, even if
+  // the user edited only one tab, so an unseen follow cannot be removed.
   const version = createHash("sha256")
-    .update(JSON.stringify([dossierId, assigned.toSorted()]))
+    .update(JSON.stringify([dossierId, rows, followers]))
     .digest("hex");
   return { groups, version };
 }
 
-export async function listInstructionGroups(trx: Knex.Transaction, dossierId: number) {
-  const { groups, version } = await instructionScope(trx, dossierId);
+type InstructionScope = Awaited<ReturnType<typeof instructionScope>>;
+
+export async function listInstructionGroups(
+  trx: Knex.Transaction,
+  { groups, version }: InstructionScope,
+) {
   const coverage = await trx("groupe_departement")
     .select("groupe_instructeurs", "department")
     .union(
@@ -69,13 +86,12 @@ export async function updateInstructionGroups(
   trx: Knex.Transaction,
   actor: UserId,
   dossierId: number,
-  update: InstructionGroupUpdate,
+  { groups }: InstructionScope,
+  ids: string[],
 ) {
-  const { groups, version } = await instructionScope(trx, dossierId);
-  if (version !== update.version) return "stale";
-  const selected = new Set(update.ids);
+  const selected = new Set(ids);
   if (selected.size === 0 || selected.size !== groups.filter(({ id }) => selected.has(id)).length)
-    return "invalid";
+    return undefined;
   const added: string[] = [];
   for (const { id, assigned } of groups) {
     if (assigned === selected.has(id)) continue;
@@ -91,5 +107,5 @@ export async function updateInstructionGroups(
   }
   await recalculateAssignments(trx, { dossiers: [dossierId] });
   await markGroupArrivals(trx, dossierId, added);
-  return "saved";
+  return { hasArrivals: added.length > 0 };
 }

@@ -5,7 +5,11 @@
   import type { NotificationUpdate } from "@pitchou/types/notification.ts";
 
   let { dossierId, readOnly }: { dossierId: DossierId; readOnly: boolean } = $props();
-  const arrival = $derived(!readOnly && !!store.notificationByDossier.get(dossierId)?.new_arrival);
+  const arrivalAt = $derived(
+    readOnly
+      ? undefined
+      : store.notificationByDossier.get(dossierId)?.new_arrival?.detected_at.toISOString(),
+  );
   const followRevision = $derived(
     readOnly ? undefined : store.notificationByDossier.get(dossierId)?.new_follow?.revision,
   );
@@ -33,7 +37,7 @@
   }
 
   $effect(() => {
-    if (!readOnly && arrival) return startTimer({ dossier: dossierId, arrival: true });
+    if (arrivalAt) return startTimer({ dossier: dossierId, arrival: true, arrivalAt });
   });
   $effect(() => {
     if (!readOnly && followRevision) return startTimer({ dossier: dossierId, followRevision });

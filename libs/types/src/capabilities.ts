@@ -33,7 +33,16 @@ export type DossierAssignment = {
   version: string;
 };
 
-export type InstructionGroupUpdate = { ids: string[]; version: string };
+export type DossierAssignmentUpdate = {
+  version: string;
+  personneEmails?: string[];
+  groups?: string[];
+};
+
+export type AssignmentAuthorization = {
+  previous: string;
+  current: string | null;
+};
 
 export type DossierFollowerCandidate = {
   email: NonNullable<Personne["email"]>;
@@ -109,9 +118,8 @@ export interface PitchouInstructeurCapabilities {
   getDossierAssignment: (dossierId: Dossier["id"]) => Promise<DossierAssignment>;
   updateDossierFollowers: (
     dossierId: Dossier["id"],
-    personneEmails?: NonNullable<Personne["email"]>[],
-    groups?: InstructionGroupUpdate,
-  ) => Promise<void>;
+    update: DossierAssignmentUpdate,
+  ) => Promise<AssignmentAuthorization | undefined>;
   listerEvenementsPhaseDossier: () => Promise<any[]>;
   listerActionsDossier: (dossierId: Dossier["id"]) => Promise<DossierAction[]>;
   /** Records in the historique the documents the browser just generated. */

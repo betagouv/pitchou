@@ -45,7 +45,11 @@ test("access upgrade preserves legacy grants, follows, reviews and email audit r
     const snapshots = await Promise.all(preserved.map((table) => db(table).select("*")));
     await fixture.migrateToLatest();
     for (const [index, table] of preserved.entries())
-      expect(await db(table)).toEqual(snapshots[index]);
+      expect(await db(table)).toEqual(
+        table === "notification"
+          ? snapshots[index].map((row) => ({ ...row, group_arrival_at: null }))
+          : snapshots[index],
+      );
     expect(await db("dossier_user_access")).toEqual([]);
     expect(await db("group_routing_rule").where({ id: rule.id }).first()).toMatchObject({
       access_level: "instruct",

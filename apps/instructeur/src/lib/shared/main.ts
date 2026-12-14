@@ -10,6 +10,7 @@ import { sendEvenement } from "#lib/shared/aarri.ts";
 import { refreshNotifications } from "#lib/dossier/notification.ts";
 
 import type {
+  AssignmentAuthorization,
   PitchouInstructeurCapabilities,
   IdentiteInstructeurPitchou,
 } from "@pitchou/types/capabilities.ts";
@@ -88,11 +89,34 @@ function clearLocalSession() {
 
 let authorizationVersion: string | undefined;
 
-async function refreshAuthorization() {
+let pendingAssignment: Promise<unknown> | undefined;
+
+// Only accept the authorization change made by this tab and only while the
+// actor can still instruct the whole project. Reload for any other change.
+export async function applyGroupAssignment(request: Promise<AssignmentAuthorization | undefined>) {
+  pendingAssignment = request;
+  try {
+    const change = await request;
+    if (!change?.current || change.previous !== authorizationVersion) {
+      window.location.reload();
+      return false;
+    }
+    authorizationVersion = change.current;
+    return true;
+  } finally {
+    pendingAssignment = undefined;
+  }
+}
+
+async function refreshAuthorization(): Promise<void> {
   if (document.visibilityState !== "visible") return;
   try {
+    // A focus event can arrive between commit and the assignment response.
+    if (pendingAssignment) await pendingAssignment.catch(() => {});
+    const version = authorizationVersion;
     const response = await fetch("/api/session");
     const current = response.ok ? await response.json() : null;
+    if (pendingAssignment || version !== authorizationVersion) return refreshAuthorization();
     if (
       (response.status === 401 && store.identité) ||
       (current && current.authorizationVersion !== authorizationVersion)

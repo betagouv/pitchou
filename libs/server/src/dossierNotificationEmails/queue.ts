@@ -152,12 +152,15 @@ function recipientForEmail(trx: Knex.Transaction, row: PendingEmail) {
     name: string | null;
     enjeu: boolean | null;
     restricted: boolean;
+    groupArrival: boolean;
     demarche_numerique_number: number | null;
   }>([
     "p.email",
     "d.name",
     "d.enjeu",
     "d.demarche_numerique_number",
+    trx.raw(`EXISTS (SELECT 1 FROM notification n WHERE n.dossier = d.id
+      AND n.personne = p.id AND n.group_arrival_at IS NOT NULL) AS "groupArrival"`),
     trx.raw(`${dossierAccessSql("d.id", "p.id")} = 'lecture' as restricted`),
   ]);
 }

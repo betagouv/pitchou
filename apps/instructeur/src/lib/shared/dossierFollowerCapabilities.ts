@@ -1,6 +1,7 @@
-import { json, text } from "#lib/shared/http.ts";
+import { json } from "#lib/shared/http.ts";
 import type { StringValues } from "@pitchou/types/tools.d.ts";
 import type {
+  AssignmentAuthorization,
   DossierAssignment,
   DossierFollowerCandidate,
   PitchouInstructeurCapabilities,
@@ -49,12 +50,12 @@ export function createDossierFollowerCapabilities(
       : undefined,
     updateDossierFollowers:
       updateURL && updateURL.includes(dossierIdURLParam)
-        ? (dossierId, personneEmails, groups) =>
-            text(updateURL.replace(dossierIdURLParam, String(dossierId)), {
+        ? (dossierId, update) =>
+            json<AssignmentAuthorization>(updateURL.replace(dossierIdURLParam, String(dossierId)), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ personneEmails, groups }),
-            }).then(() => {})
+              body: JSON.stringify(update),
+            })
         : undefined,
   };
 }

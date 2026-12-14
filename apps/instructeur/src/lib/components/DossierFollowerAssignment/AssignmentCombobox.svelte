@@ -140,7 +140,10 @@
       }}
       onkeydown={onKeyDown}
       onblur={(event) => {
-        if (!root?.contains(event.relatedTarget as Node)) open = false;
+        if (!root?.contains(event.relatedTarget as Node)) {
+          open = false;
+          activeIndex = null;
+        }
       }}
     />
     <button
@@ -167,6 +170,7 @@
             id={`${id}-option-${index}`}
             type="button"
             role="option"
+            tabindex="-1"
             aria-selected={index === activeIndex}
             class="flex w-full flex-col items-start border-0 bg-[var(--background-default-grey)] text-left fr-py-1w fr-px-2w hover:bg-[var(--background-contrast-grey)] [&[aria-selected=true]]:bg-[var(--background-contrast-grey)]"
             onmouseenter={() => (activeIndex = index)}
