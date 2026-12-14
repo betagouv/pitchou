@@ -20,7 +20,21 @@ async function refusedProjects(client, projects) {
         proposal: { name: project.proposal.name },
         demandes: project.demandes.map((d) => ({
           identity: d.identity,
-          proposal: { dossier: d.proposal.dossier },
+          proposal: {
+            dossier: d.proposal.dossier,
+            porteur: d.proposal.porteur && {
+              type: d.proposal.porteur.type,
+              values: {
+                first_names: d.proposal.porteur.values?.first_names,
+                last_name: d.proposal.porteur.values?.last_name,
+                legal_name: d.proposal.porteur.values?.legal_name,
+                name: d.proposal.porteur.values?.name,
+              },
+            },
+            speciesImpacts: d.proposal.speciesImpacts?.map((s) => ({
+              values: { cd_ref: s.values?.cd_ref },
+            })),
+          },
           source: {
             relatedDemandes: d.source?.relatedDemandes,
             rows: { projet: d.source?.rows?.projet },
@@ -46,7 +60,8 @@ async function refusedProjects(client, projects) {
 
 /**
  * Loads the refused projects of a bundle into the reconciliation tables, in the client's open
- * transaction. Reloading refreshes names and candidates but never changes a recorded decision.
+ * transaction. Reloading refreshes what the bundle says (names, Onagre infos, candidates) but
+ * never changes a recorded decision.
  * A project refused only because of another project's demande has no candidate of its own: it is
  * not shown on the admin page and is listed in the summary for the technical team.
  */
@@ -60,9 +75,9 @@ export async function loadRapprochement(client, projects) {
   let inserted = 0;
   for (const { projet, demandes: rows, candidats } of refused) {
     await client.query(
-      `INSERT INTO onagre_rapprochement_projet (onagre_projet_id, nom) VALUES ($1, $2)
-       ON CONFLICT (onagre_projet_id) DO UPDATE SET nom = EXCLUDED.nom`,
-      [projet.onagre_projet_id, projet.nom],
+      `INSERT INTO onagre_rapprochement_projet (onagre_projet_id, nom, code_projet) VALUES ($1, $2, $3)
+       ON CONFLICT (onagre_projet_id) DO UPDATE SET nom = EXCLUDED.nom, code_projet = EXCLUDED.code_projet`,
+      [projet.onagre_projet_id, projet.nom, projet.code_projet],
     );
     await client.query(
       `DELETE FROM onagre_rapprochement_candidat WHERE onagre_projet_id = $1 AND NOT dossier = ANY($2::int[])`,
@@ -76,10 +91,15 @@ export async function loadRapprochement(client, projects) {
         [c.onagre_projet_id, c.dossier, c.raisons, c.onagre_demande_ids],
       );
     for (const d of rows) {
-      const { rowCount } = await client.query(
+      // The decision columns are never updated: only what the bundle says is refreshed.
+      // xmax is 0 only for a freshly inserted row.
+      const { rows: written } = await client.query(
         `INSERT INTO onagre_rapprochement_demande
-           (onagre_demande_id, onagre_projet_id, reference, date_depot, statut, dossier_lie)
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (onagre_demande_id) DO NOTHING`,
+           (onagre_demande_id, onagre_projet_id, reference, date_depot, statut, dossier_lie, infos)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (onagre_demande_id) DO UPDATE
+           SET reference = EXCLUDED.reference, date_depot = EXCLUDED.date_depot, infos = EXCLUDED.infos
+         RETURNING xmax = 0 AS inserted`,
         [
           d.onagre_demande_id,
           d.onagre_projet_id,
@@ -87,9 +107,10 @@ export async function loadRapprochement(client, projects) {
           d.date_depot,
           d.statut,
           d.dossier_lie,
+          JSON.stringify(d.infos),
         ],
       );
-      inserted += rowCount;
+      if (written[0].inserted) inserted += 1;
     }
   }
   return {

@@ -53,17 +53,26 @@
         <caption class="sr-only">Projets Onagre à rapprocher de dossiers Pitchou</caption>
         <thead class="bg-[var(--background-alt-grey)] text-left text-[var(--text-mention-grey)]">
           <tr>
+            <th scope="col" class="px-4 py-2 font-medium">Action</th>
             <th scope="col" class="px-4 py-2 font-medium">Nom du projet</th>
             <th scope="col" class="px-4 py-2 font-medium">Numéro du projet Onagre</th>
             <th scope="col" class="px-4 py-2 font-medium">Nb de demandes</th>
             <th scope="col" class="px-4 py-2 font-medium">Statut</th>
-            <th scope="col" class="px-4 py-2 font-medium">Action</th>
           </tr>
         </thead>
         <tbody>
           {#each projets as projet (projet.onagreProjetId)}
             {@const badge = statutBadges[projet.statut]}
             <tr class="border-t border-[var(--border-default-grey)]">
+              <td class="px-4 py-3">
+                <a
+                  class="fr-btn fr-btn--sm fr-btn--secondary"
+                  href={`/rapprochement-onagre/${encodeURIComponent(projet.onagreProjetId)}`}
+                  aria-label={`${projet.statut === "a_examiner" ? "Examiner" : "Voir"} le projet ${projet.nom}`}
+                >
+                  {projet.statut === "a_examiner" ? "Examiner" : "Voir"}
+                </a>
+              </td>
               <th scope="row" class="px-4 py-3 text-left font-medium">{projet.nom}</th>
               <td class="px-4 py-3">{projet.onagreProjetId}</td>
               <td class="px-4 py-3">{projet.demandes}</td>
@@ -71,14 +80,6 @@
                 <span class={["fr-badge fr-badge--sm fr-badge--no-icon", badge.className]}>
                   {badge.label}
                 </span>
-              </td>
-              <td class="px-4 py-3">
-                <a
-                  class="fr-btn fr-btn--sm fr-btn--secondary"
-                  href={`/rapprochement-onagre/${encodeURIComponent(projet.onagreProjetId)}`}
-                >
-                  {projet.statut === "a_examiner" ? "Examiner" : "Voir"}
-                </a>
               </td>
             </tr>
           {/each}

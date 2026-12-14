@@ -88,10 +88,20 @@ test(
     assert.ok(candidat.raisons.includes("demande_reference"));
     assert.deepEqual(candidat.onagre_demande_ids, [`a${unique}`]);
 
+    assert.deepEqual(
+      (
+        await rows("SELECT infos FROM onagre_rapprochement_demande WHERE onagre_demande_id = $1", [
+          `a${unique}`,
+        ])
+      )[0].infos.departements,
+      ["44"],
+    );
+
     await c.query(
       "UPDATE onagre_rapprochement_demande SET statut = 'pas_de_doublon', dossier_lie = NULL WHERE onagre_demande_id = $1",
       [`a${unique}`],
     );
+    refused.project.demandes[0].proposal.dossier.description = "Nouvelle description";
     const second = await loadRapprochement(c, bundle(refused));
     assert.equal(second.nouvellesDemandes, 0);
     assert.deepEqual(
@@ -99,6 +109,14 @@ test(
         `a${unique}`,
       ]),
       [{ statut: "pas_de_doublon" }],
+    );
+    assert.equal(
+      (
+        await rows("SELECT infos FROM onagre_rapprochement_demande WHERE onagre_demande_id = $1", [
+          `a${unique}`,
+        ])
+      )[0].infos.description,
+      "Nouvelle description",
     );
   },
 );

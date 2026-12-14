@@ -16,6 +16,8 @@ export default interface OnagreRapprochementProjet {
   nom: string;
 
   created_at: Date;
+
+  code_projet: string | null;
 }
 
 /**
@@ -29,6 +31,8 @@ export interface OnagreRapprochementProjetInitializer {
 
   /** Default value: CURRENT_TIMESTAMP */
   created_at?: Date;
+
+  code_projet?: string | null;
 }
 
 /**
@@ -41,4 +45,6 @@ export interface OnagreRapprochementProjetMutator {
   nom?: string;
 
   created_at?: Date;
+
+  code_projet?: string | null;
 }

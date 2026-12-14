@@ -30,6 +30,8 @@ export default interface OnagreRapprochementDemande {
   decide_par: AuthUserId | null;
 
   decide_le: Date | null;
+
+  infos: unknown;
 }
 
 /**
@@ -53,6 +55,9 @@ export interface OnagreRapprochementDemandeInitializer {
   decide_par?: AuthUserId | null;
 
   decide_le?: Date | null;
+
+  /** Default value: '{}'::jsonb */
+  infos?: unknown;
 }
 
 /**
@@ -75,4 +80,6 @@ export interface OnagreRapprochementDemandeMutator {
   decide_par?: AuthUserId | null;
 
   decide_le?: Date | null;
+
+  infos?: unknown;
 }

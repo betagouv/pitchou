@@ -18,6 +18,19 @@ export type RapprochementProjetResume = {
   statut: RapprochementProjetStatut;
 };
 
+/** What the Onagre bundle says of a demande, as the loader stores it. */
+export type RapprochementInfosOnagre = {
+  porteur?: string | null;
+  activite?: string | null;
+  motifDerogation?: string | null;
+  description?: string | null;
+  justification?: string | null;
+  communes?: string[];
+  departements?: string[];
+  /** TAXREF references of the impacted species. */
+  especes?: string[];
+};
+
 export type RapprochementDemande = {
   onagreDemandeId: string;
   reference: string | null;
@@ -26,6 +39,9 @@ export type RapprochementDemande = {
   dossierLie: number | null;
   decidePar: string | null;
   decideLe: string | null;
+  infos: RapprochementInfosOnagre;
+  /** Names of the impacted species, from TAXREF. */
+  especes: string[];
 };
 
 export type RapprochementCandidat = {
@@ -43,6 +59,7 @@ export type RapprochementCandidat = {
 export type RapprochementProjet = {
   onagreProjetId: string;
   nom: string;
+  codeProjet: string | null;
   statut: RapprochementProjetStatut;
   demandes: RapprochementDemande[];
   candidats: RapprochementCandidat[];

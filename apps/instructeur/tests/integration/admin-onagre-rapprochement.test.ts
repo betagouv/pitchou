@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, onTestFinished, test } from "vitest";
 import { createSession } from "@pitchou/server/session.ts";
 import { db } from "../setup/db.ts";
 import { ADMIN_BASE_URL } from "../setup/integration-global.ts";
@@ -67,6 +67,34 @@ test("an admin sees the projects to reconcile and the candidates of a project", 
   expect(
     (await fetchAuthenticated(token, `${ADMIN_BASE_URL}/rapprochement-onagre/999`)).status,
   ).toBe(404);
+});
+
+test("the Onagre infos of a demande name its species from TAXREF", async () => {
+  await db("espece_taxref").where({ cd_ref: "990001" }).delete();
+  onTestFinished(async () => {
+    await db("espece_taxref").where({ cd_ref: "990001" }).delete();
+  });
+  await db("espece_taxref").insert([
+    { cd_nom: "990002", cd_ref: "990001", lb_nom: "Synonymus milvus" },
+    { cd_nom: "990001", cd_ref: "990001", lb_nom: "Milvus milvus", nom_vern: "Milan royal" },
+  ]);
+  await db("onagre_rapprochement_projet").where({ onagre_projet_id: "100" }).update({
+    code_projet: "2014-08-17-00001",
+  });
+  await db("onagre_rapprochement_demande")
+    .where({ onagre_demande_id: "1" })
+    .update({
+      infos: JSON.stringify({ porteur: "Association des oiseaux", especes: ["990001", "990009"] }),
+    });
+  const data = await (
+    await fetchAuthenticated(token, `${ADMIN_BASE_URL}/rapprochement-onagre/100/__data.json`)
+  ).text();
+  expect(data).toContain("2014-08-17-00001");
+  expect(data).toContain("Association des oiseaux");
+  // The accepted name wins over synonyms; an unknown reference stays readable.
+  expect(data).toContain("Milan royal – Milvus milvus");
+  expect(data).not.toContain("Synonymus milvus");
+  expect(data).toContain("TAXREF 990009");
 });
 
 test("an admin links a demande, records no duplicate and undoes a decision", async () => {

@@ -3,16 +3,20 @@
   import type {
     RapprochementCandidat,
     RapprochementDemande,
+    RapprochementProjet,
   } from "@pitchou/types/onagreRapprochement.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { candidatsForDemande, formatDate, raisonLabels, statutBadges } from "../labels.ts";
+  import InfosOnagre from "./InfosOnagre.svelte";
 
   let {
     demande,
+    projet,
     candidats,
     dossierLieDuProjet,
   }: {
     demande: RapprochementDemande;
+    projet: Pick<RapprochementProjet, "onagreProjetId" | "nom" | "codeProjet">;
     candidats: RapprochementCandidat[];
     dossierLieDuProjet: number | null;
   } = $props();
@@ -67,16 +71,19 @@
     <span class={["fr-badge fr-badge--sm fr-badge--no-icon", badge.className]}>{badge.label}</span>
   </div>
   <div class="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-    <dl class="m-0 flex flex-col gap-2 text-sm">
-      <div>
-        <dt class="text-[var(--text-mention-grey)]">Référence</dt>
-        <dd class="m-0">{demande.reference ?? "non renseignée"}</dd>
-      </div>
-      <div>
-        <dt class="text-[var(--text-mention-grey)]">Déposée le</dt>
-        <dd class="m-0">{formatDate(demande.dateDepot)}</dd>
-      </div>
-    </dl>
+    <div class="flex flex-col items-start gap-3">
+      <dl class="m-0 flex flex-col gap-2 text-sm">
+        <div>
+          <dt class="text-[var(--text-mention-grey)]">Référence</dt>
+          <dd class="m-0">{demande.reference ?? "non renseignée"}</dd>
+        </div>
+        <div>
+          <dt class="text-[var(--text-mention-grey)]">Déposée le</dt>
+          <dd class="m-0">{formatDate(demande.dateDepot)}</dd>
+        </div>
+      </dl>
+      <InfosOnagre {demande} {projet} />
+    </div>
     <div class="flex flex-col gap-3">
       <h3 class="m-0 text-sm font-bold uppercase text-[var(--text-mention-grey)]">
         Dossiers Pitchou candidats doublons

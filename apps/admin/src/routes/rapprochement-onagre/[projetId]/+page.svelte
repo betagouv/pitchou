@@ -36,6 +36,6 @@
   {/if}
 
   {#each projet.demandes as demande (demande.onagreDemandeId)}
-    <DemandeRapprochement {demande} candidats={projet.candidats} {dossierLieDuProjet} />
+    <DemandeRapprochement {demande} {projet} candidats={projet.candidats} {dossierLieDuProjet} />
   {/each}
 </div>

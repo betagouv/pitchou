@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import type {
   RapprochementCandidat,
   RapprochementDemande,
+  RapprochementInfosOnagre,
   RapprochementProjet,
   RapprochementProjetResume,
 } from "@pitchou/types/onagreRapprochement.ts";
@@ -46,12 +47,13 @@ export async function getRapprochementProjet(
 ): Promise<RapprochementProjet | undefined> {
   const projet = await db("onagre_rapprochement_projet")
     .where({ onagre_projet_id: onagreProjetId })
-    .first("onagre_projet_id", "nom");
+    .first("onagre_projet_id", "nom", "code_projet");
   if (!projet) return undefined;
   const demandes = await listDemandes(onagreProjetId, db);
   return {
     onagreProjetId: projet.onagre_projet_id,
     nom: projet.nom,
+    codeProjet: projet.code_projet,
     statut: projetStatut(demandes.map((demande) => demande.statut)),
     demandes,
     candidats: await listCandidats(onagreProjetId, db),
@@ -68,6 +70,7 @@ async function listDemandes(onagreProjetId: string, db: Database): Promise<Rappr
       "d.reference",
       "d.statut",
       "d.dossier_lie",
+      "d.infos",
       db.raw("to_char(d.date_depot, 'YYYY-MM-DD') AS date_depot"),
       db.raw(
         "coalesce(nullif(trim(concat_ws(' ', u.first_names, u.last_name)), ''), u.email) AS decide_par",
@@ -76,6 +79,10 @@ async function listDemandes(onagreProjetId: string, db: Database): Promise<Rappr
         `to_char(d.decide_le AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD"T"HH24:MI') AS decide_le`,
       ),
     );
+  const names = await especeNames(
+    rows.flatMap((row) => (row.infos as RapprochementInfosOnagre).especes ?? []),
+    db,
+  );
   return rows.map((row) => ({
     onagreDemandeId: row.onagre_demande_id,
     reference: row.reference,
@@ -84,7 +91,24 @@ async function listDemandes(onagreProjetId: string, db: Database): Promise<Rappr
     dossierLie: row.dossier_lie,
     decidePar: row.decide_par,
     decideLe: row.decide_le,
+    infos: row.infos,
+    especes: ((row.infos as RapprochementInfosOnagre).especes ?? []).map(
+      (cdRef) => names.get(cdRef) ?? `TAXREF ${cdRef}`,
+    ),
   }));
+}
+
+async function especeNames(cdRefs: string[], db: Database): Promise<Map<string, string>> {
+  if (cdRefs.length === 0) return new Map();
+  const rows: { cd_ref: string; nom: string }[] = await db("espece_taxref")
+    .distinctOn("cd_ref")
+    .whereIn("cd_ref", [...new Set(cdRefs)])
+    .orderByRaw("cd_ref, cd_nom = cd_ref DESC, id")
+    .select(
+      "cd_ref",
+      db.raw("nullif(concat_ws(' – ', nullif(nom_vern, ''), nullif(lb_nom, '')), '') AS nom"),
+    );
+  return new Map(rows.filter((row) => row.nom).map((row) => [row.cd_ref, row.nom]));
 }
 
 async function listCandidats(
