@@ -39,6 +39,7 @@ beforeEach(() => {
   legacy = vi
     .fn<() => Promise<never>>()
     .mockRejectedValue(new Error("Must not fetch full collections"));
+  const assignment = { followers: [{ email, followsDossier: true }], groups: [] };
   store.capabilities = {
     listerDossiers: legacy,
     listerNotifications: legacy,
@@ -46,7 +47,7 @@ beforeEach(() => {
     updateFollowRelation: vi.fn().mockImplementation(async () => {
       followed = false;
     }),
-    listDossierFollowerCandidates: vi.fn().mockResolvedValue([{ email, followsDossier: true }]),
+    getDossierAssignment: vi.fn().mockResolvedValue(assignment),
     updateDossierFollowers: vi.fn().mockImplementation(async () => {
       followed = false;
     }),
@@ -140,7 +141,7 @@ test("a follow change clicked without focusing the star leaves the focus alone",
 test("assignment save invalidates the server page and filter choices without full notifications", async () => {
   render(MesPage);
   await screen.findByText("Followed project");
-  await openAction("Faire suivre le dossier");
+  await openAction("Attribuer le dossier");
   const remove = await screen.findByRole("button", {
     name: `Retirer ${email} des personnes qui suivent le dossier`,
   });

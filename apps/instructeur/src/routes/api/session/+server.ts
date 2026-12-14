@@ -10,6 +10,7 @@ const endpoints = {
   listFollowRelations: "/dossiers/relation-suivis",
   updateFollowRelation: "/dossiers/relation-suivis",
   listDossierFollowerCandidates: "/dossier/:dossierId/followers",
+  getDossierAssignment: "/dossier/:dossierId/followers?includeGroups=true",
   updateDossierFollowers: "/dossier/:dossierId/followers",
   listerEvenementsPhaseDossier: "/dossiers/evenements-phases",
   listerActionsDossier: "/dossier/:dossierId/historique",

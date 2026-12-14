@@ -144,7 +144,7 @@ test("card menu retains assignment and deadline editing, without sharing or manu
   }
   await fireEvent.click(trigger);
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent?.trim())).toEqual([
-    "Faire suivre le dossier",
+    "Attribuer le dossier",
     "Modifier la date de la prochaine échéance",
   ]);
   for (const [index, icon] of ["share-forward-fill", "calendar-event-line"].entries()) {

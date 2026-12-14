@@ -4,10 +4,13 @@
   import { store } from "#lib/state/store.svelte.ts";
   import { loadNotificationByDossierForCurrentInstructeur } from "#lib/shared/main.ts";
   import { queueDossierFollowUpdate } from "#lib/dossier/suiviDossier.ts";
-  import DossierFollowerCombobox from "./DossierFollowerCombobox.svelte";
-  import CurrentDossierFollowers from "./CurrentDossierFollowers.svelte";
+  import AssignmentFollowers from "./AssignmentFollowers.svelte";
+  import AssignmentTabs from "./AssignmentTabs.svelte";
+  import InstructionGroups from "./InstructionGroups.svelte";
+  import type { AssignmentTab } from "./options.ts";
+  import { RequestError } from "#lib/shared/http.ts";
   import AssignDossierFollowersFooter from "./AssignDossierFollowersFooter.svelte";
-  import type { DossierFollowerCandidate } from "@pitchou/types/capabilities.ts";
+  import type { DossierAssignment } from "@pitchou/types/capabilities.ts";
   import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 
   type Props = {
@@ -21,17 +24,21 @@
 
   const titleId = $derived(`assign-dossier-followers-title-${dossierId}`);
   let dialogElement: HTMLDialogElement | undefined = $state();
-  let candidates: DossierFollowerCandidate[] = $state([]);
-  let selectedEmails: Set<string> = $state(new Set());
+  let tab = $state<AssignmentTab>("followers");
+  let assignment = $state<DossierAssignment>();
+  const selectedGroups = new SvelteSet<string>();
+  const selectedEmails = new SvelteSet<string>();
+  const candidates = $derived(assignment?.followers ?? []);
+  const groupsChanged = $derived(
+    assignment?.groups.some((g) => g.assigned !== selectedGroups.has(g.id)),
+  );
+  const followersChanged = $derived(
+    candidates.some((person) => person.followsDossier !== selectedEmails.has(person.email)),
+  );
   let loading = $state(true);
   let loadFailed = $state(false);
   let saving = $state(false);
   let errorMessage = $state("");
-
-  const followers = $derived(candidates.filter(({ email }) => selectedEmails.has(email)));
-  const availableCandidates = $derived(
-    candidates.filter(({ email }) => !selectedEmails.has(email)),
-  );
 
   onMount(() => {
     dialogElement?.showModal();
@@ -39,7 +46,7 @@
   });
 
   async function loadCandidates() {
-    const listCandidates = store.capabilities.listDossierFollowerCandidates;
+    const listCandidates = store.capabilities.getDossierAssignment;
     if (!listCandidates) {
       loading = false;
       loadFailed = true;
@@ -48,32 +55,22 @@
     }
 
     try {
-      candidates = await listCandidates(dossierId);
-      selectedEmails = new Set(
-        candidates.filter(({ followsDossier }) => followsDossier).map(({ email }) => email),
-      );
+      assignment = await listCandidates(dossierId);
+      for (const group of assignment.groups) if (group.assigned) selectedGroups.add(group.id);
+      for (const person of assignment.followers)
+        if (person.followsDossier) selectedEmails.add(person.email);
     } catch (error) {
       console.error("Failed to load dossier follower candidates", error);
       loadFailed = true;
-      errorMessage = "Impossible de charger les membres du groupe instructeur.";
+      errorMessage = "Impossible de charger les personnes et les groupes instructeurs.";
     } finally {
       loading = false;
     }
   }
 
-  function addFollower({ email }: DossierFollowerCandidate) {
-    selectedEmails = new Set([...selectedEmails, email]);
-  }
-
-  function removeFollower(email: string) {
-    const next = new Set(selectedEmails);
-    next.delete(email);
-    selectedEmails = next;
-  }
-
   async function submit() {
     const updateFollowers = store.capabilities.updateDossierFollowers;
-    if (!updateFollowers) {
+    if (!updateFollowers || !assignment) {
       errorMessage = "Vous n’avez pas les droits nécessaires pour attribuer ce dossier.";
       return;
     }
@@ -81,9 +78,18 @@
     saving = true;
     errorMessage = "";
     try {
-      await queueDossierFollowUpdate(dossierId, () =>
-        updateFollowers(dossierId, [...selectedEmails]),
-      );
+      const groups = groupsChanged
+        ? { ids: [...selectedGroups], version: assignment.version }
+        : undefined;
+      const emails = followersChanged ? [...selectedEmails] : undefined;
+      if (groups) {
+        await queueDossierFollowUpdate(dossierId, () => updateFollowers(dossierId, emails, groups));
+        // A transfer can revoke our own access.
+        window.location.reload();
+        return;
+      }
+      if (!emails) return dialogElement?.close();
+      await queueDossierFollowUpdate(dossierId, () => updateFollowers(dossierId, emails));
 
       const followRelations = store.followRelations ?? new SvelteMap();
       for (const { email } of candidates) {
@@ -105,7 +111,10 @@
       onSaved?.();
     } catch (error) {
       console.error("Failed to update dossier followers", error);
-      errorMessage = "L’attribution du dossier a échoué. Veuillez réessayer.";
+      errorMessage =
+        error instanceof RequestError && error.status === 409
+          ? "L’attribution a changé. Fermez puis rouvrez la fenêtre pour actualiser les groupes."
+          : "L’attribution du dossier a échoué. Veuillez réessayer.";
     } finally {
       saving = false;
     }
@@ -133,10 +142,12 @@
 >
   <div class="flex h-[min(42rem,calc(100vh-2rem))] max-h-[calc(100vh-2rem)] flex-col">
     <header
-      class="flex items-start justify-between gap-4 border-b border-[color:var(--border-default-grey)] fr-p-3w"
+      class="flex items-start justify-between gap-4 border-b border-[color:var(--border-default-grey)] fr-p-3w max-sm:!p-4"
     >
       <div>
-        <h2 id={titleId} class="fr-m-0">Faire suivre le dossier</h2>
+        <h2 id={titleId} class="fr-m-0 max-sm:text-[1.25rem] max-sm:leading-7">
+          Attribuer le dossier
+        </h2>
         <p class="fr-mt-1w fr-mb-0 text-[color:var(--text-mention-grey)]">
           {dossierName || `Dossier n°${dossierId}`}
         </p>
@@ -150,28 +161,35 @@
       >
     </header>
 
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden fr-p-3w">
-      <p id={`assign-dossier-followers-help-${dossierId}`} class="flex-none fr-mb-2w">
-        Ajoutez ou retirez les membres du groupe instructeur qui doivent suivre ce dossier.
-      </p>
-
-      {#if loading}
-        <p role="status">Chargement des membres du groupe instructeur…</p>
-      {:else if candidates.length === 0 && !errorMessage}
-        <p>Aucun membre n’est disponible dans ce groupe instructeur.</p>
-      {:else}
-        <div class="flex min-h-0 flex-1 flex-col gap-4">
-          <DossierFollowerCombobox
-            id={`dossier-follower-candidate-${dossierId}`}
-            candidates={availableCandidates}
-            disabled={saving || availableCandidates.length === 0}
-            describedBy={`assign-dossier-followers-help-${dossierId}`}
-            onSelect={addFollower}
+    <div class="flex min-h-0 flex-1 flex-col overflow-y-auto fr-p-3w max-sm:!p-4">
+      <AssignmentTabs id={titleId} bind:tab />
+      <div
+        id="{titleId}-panel"
+        role="tabpanel"
+        aria-labelledby="{titleId}-{tab}"
+        class="flex min-h-64 flex-1 flex-col gap-4"
+      >
+        {#if loading}
+          <p role="status">Chargement de l’attribution…</p>
+        {:else if assignment && tab === "groups"}
+          <InstructionGroups
+            id="instruction-groups-{dossierId}"
+            groups={assignment.groups}
+            selected={selectedGroups}
+            {saving}
           />
-
-          <CurrentDossierFollowers {dossierId} {followers} {saving} {removeFollower} />
-        </div>
-      {/if}
+        {:else if assignment}
+          <AssignmentFollowers
+            {dossierId}
+            {candidates}
+            selected={selectedEmails}
+            groupsAdded={assignment.groups.some(
+              (group) => !group.assigned && selectedGroups.has(group.id),
+            )}
+            {saving}
+          />
+        {/if}
+      </div>
 
       {#if errorMessage}
         <p class="fr-error-text fr-mt-2w" role="alert">{errorMessage}</p>

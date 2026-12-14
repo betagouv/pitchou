@@ -65,7 +65,7 @@ export async function getNotificationsForUser(
     aggregateNotification(
       dossier,
       byDossier.get(dossier),
-      arrivalByDossier.get(dossier),
+      byDossier.get(dossier)?.group_arrival_at ?? arrivalByDossier.get(dossier),
       actionsByDossier.get(dossier) ?? [],
       latestByDossier.get(dossier) ?? null,
     ),

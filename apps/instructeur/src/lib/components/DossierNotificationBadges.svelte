@@ -31,7 +31,7 @@
 {#if notification?.new_arrival}
   <span
     class="notification-badge"
-    title={`Arrivé dans Pitchou le ${formatDateAbsolute(new Date(notification.new_arrival.detected_at), "dd/MM/yyyy")}`}
+    title={`Signalé comme nouveau le ${formatDateAbsolute(new Date(notification.new_arrival.detected_at), "dd/MM/yyyy")}`}
     >Nouveau dossier</span
   >
 {/if}

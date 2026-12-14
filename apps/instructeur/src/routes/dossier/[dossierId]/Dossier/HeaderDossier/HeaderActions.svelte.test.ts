@@ -163,7 +163,7 @@ test("header callbacks, labels and extra icons stay intact", async () => {
   ] as const) {
     await userEvent.click(screen.getByRole("button", { name: /Plus d’actions/u }));
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent?.trim())).toEqual([
-      "Faire suivre le dossier",
+      "Attribuer le dossier",
       "Ajouter une pièce jointe",
       "Voir le dossier en lecture seule",
     ]);

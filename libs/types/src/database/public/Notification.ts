@@ -32,6 +32,8 @@ export default interface Notification {
 
   /** Whether this recipient existed before per-revision review was introduced */
   receive_legacy_changes: boolean;
+
+  group_arrival_at: Date | null;
 }
 
 /** Represents the initializer for the table public.notification */
@@ -67,6 +69,8 @@ export interface NotificationInitializer {
    * Default value: false
    */
   receive_legacy_changes?: boolean;
+
+  group_arrival_at?: Date | null;
 }
 
 /** Represents the mutator for the table public.notification */
@@ -94,4 +98,6 @@ export interface NotificationMutator {
 
   /** Whether this recipient existed before per-revision review was introduced */
   receive_legacy_changes?: boolean;
+
+  group_arrival_at?: Date | null;
 }

@@ -1,17 +1,19 @@
 <script lang="ts">
   import { removeAccents } from "@pitchou/common/stringManipulation.ts";
-  import type { DossierFollowerCandidate } from "@pitchou/types/capabilities.ts";
+  import { labels, type AssignmentOption, type AssignmentTab } from "./options.ts";
 
   type Props = {
     id: string;
-    candidates: DossierFollowerCandidate[];
+    tab: AssignmentTab;
+    candidates: AssignmentOption[];
     disabled?: boolean;
     describedBy?: string;
-    onSelect: (candidate: DossierFollowerCandidate) => void;
+    onSelect: (value: string) => void;
   };
 
-  let { id, candidates, disabled = false, describedBy, onSelect }: Props = $props();
+  let { id, tab, candidates, disabled = false, describedBy, onSelect }: Props = $props();
 
+  const copy = $derived(labels[tab]);
   let root: HTMLElement | undefined = $state();
   let input: HTMLInputElement | undefined = $state();
   let query = $state("");
@@ -25,7 +27,7 @@
 
     return candidates.filter((candidate) => {
       const searchableText = normalize(
-        [candidate.firstNames, candidate.lastName, candidate.email].filter(Boolean).join(" "),
+        [candidate.title, candidate.detail, candidate.keywords].filter(Boolean).join(" "),
       );
       return searchParts.every((part) => searchableText.includes(part));
     });
@@ -33,10 +35,6 @@
 
   function normalize(value: string) {
     return removeAccents(value).toLocaleLowerCase("fr").trim();
-  }
-
-  function candidateName(candidate: DossierFollowerCandidate) {
-    return [candidate.firstNames, candidate.lastName].filter(Boolean).join(" ");
   }
 
   function showCandidates() {
@@ -53,8 +51,8 @@
     activeIndex = null;
   }
 
-  function selectCandidate(candidate: DossierFollowerCandidate) {
-    onSelect(candidate);
+  function selectCandidate(candidate: AssignmentOption) {
+    onSelect(candidate.value);
     query = "";
     open = false;
     activeIndex = null;
@@ -99,6 +97,13 @@
     }
   }
 
+  $effect(() => {
+    if (open && activeIndex !== null)
+      root
+        ?.querySelector("#" + id + "-option-" + activeIndex)
+        ?.scrollIntoView({ block: "nearest" });
+  });
+
   function closeOnOutsideClick(event: MouseEvent) {
     if (open && root && !root.contains(event.target as Node)) {
       open = false;
@@ -110,7 +115,7 @@
 <svelte:body onclick={closeOnOutsideClick} />
 
 <div class="relative flex-none" bind:this={root}>
-  <label class="fr-label fr-sr-only" for={id}>Ajouter une personne au suivi du dossier</label>
+  <label class="fr-label fr-sr-only" for={id}>{copy.label}</label>
   <div class="relative">
     <input
       bind:this={input}
@@ -119,9 +124,7 @@
       type="text"
       role="combobox"
       class="fr-input pr-12"
-      placeholder={candidates.length === 0
-        ? "Toutes les personnes suivent déjà ce dossier"
-        : "Rechercher un·e instructeur·ice…"}
+      placeholder={candidates.length === 0 ? copy.full : copy.placeholder}
       autocomplete="off"
       aria-autocomplete="list"
       aria-controls={listboxId}
@@ -143,7 +146,7 @@
     <button
       type="button"
       class={`fr-btn fr-btn--tertiary-no-outline fr-btn--sm absolute right-2 top-1/2 -translate-y-1/2 ${open ? "fr-icon-arrow-up-s-line" : "fr-icon-arrow-down-s-line"}`}
-      aria-label={open ? "Fermer la liste des personnes" : "Afficher toutes les personnes"}
+      aria-label={open ? copy.close : copy.open}
       tabindex="-1"
       {disabled}
       onmousedown={(event) => event.preventDefault()}
@@ -155,10 +158,10 @@
     <ul
       id={listboxId}
       role="listbox"
-      aria-label="Personnes pouvant suivre le dossier"
+      aria-label={copy.list}
       class="absolute left-0 right-0 z-10 max-h-60 list-none overflow-y-auto border border-[color:var(--border-default-grey)] bg-[var(--background-default-grey)] shadow-[var(--overlap-shadow,0_2px_6px_rgba(0,0,0,0.16))] fr-m-0 fr-p-0"
     >
-      {#each filteredCandidates as candidate, index (candidate.email)}
+      {#each filteredCandidates as candidate, index (candidate.value)}
         <li role="none">
           <button
             id={`${id}-option-${index}`}
@@ -170,13 +173,11 @@
             onmousedown={(event) => event.preventDefault()}
             onclick={() => selectCandidate(candidate)}
           >
-            {#if candidateName(candidate)}
-              <span>{candidateName(candidate)}</span>
+            <span>{candidate.title}</span>
+            {#if candidate.detail}
               <span class="fr-text--sm fr-mb-0 text-[color:var(--text-mention-grey)]">
-                {candidate.email}
+                {candidate.detail}
               </span>
-            {:else}
-              <span>{candidate.email}</span>
             {/if}
           </button>
         </li>
@@ -187,7 +188,7 @@
           aria-selected="false"
           class="text-[color:var(--text-mention-grey)] fr-py-1w fr-px-2w"
         >
-          Aucune personne trouvée
+          {copy.empty}
         </li>
       {/each}
     </ul>
