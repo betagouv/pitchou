@@ -5,13 +5,23 @@ import { spawnSync } from "node:child_process";
 import { expect, test, vi } from "vitest";
 
 const startScript = new URL("../../scripts/start.sh", import.meta.url);
-async function runStart(app: string, migrationStatus: number) {
+async function runStart(app: string, migrationStatus: number, env: Record<string, string> = {}) {
   const directory = await mkdtemp(join(tmpdir(), "pitchou-start-"));
   const log = join(directory, "calls");
   try {
     await writeFile(
       join(directory, "pnpm"),
-      `#!/bin/sh\nprintf 'migrate\\n' >> "$START_TEST_LOG"\nexit ${migrationStatus}\n`,
+      [
+        "#!/bin/sh",
+        'case "$*" in *wipe-schema*) printf "wipe\\n" >> "$START_TEST_LOG"; exit 0;;',
+        '*seed:run*) printf "seed\\n" >> "$START_TEST_LOG"; exit 0;; esac',
+        `printf 'migrate\\n' >> "$START_TEST_LOG"\nexit ${migrationStatus}\n`,
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    await writeFile(
+      join(directory, "aws"),
+      '#!/bin/sh\nprintf "empty bucket\\n" >> "$START_TEST_LOG"\n',
       { mode: 0o755 },
     );
     await writeFile(
@@ -30,7 +40,9 @@ async function runStart(app: string, migrationStatus: number) {
         PATH: `${directory}:${process.env.PATH}`,
         PITCHOU_APP: app,
         PUBLIC_PITCHOU_ENV: "",
+        STAGING_KEEP_DATABASE: "",
         START_TEST_LOG: log,
+        ...env,
       },
       encoding: "utf8",
     });
@@ -47,6 +59,18 @@ test("starts instructeur only after migrations succeed", async () => {
     status: 0,
     calls: "migrate\nnode apps/instructeur/build/index.js\n",
   });
+});
+test("staging resets its database on start unless it is told to keep it", async () => {
+  expect(await runStart("instructeur", 0, { PUBLIC_PITCHOU_ENV: "staging" })).toEqual({
+    status: 0,
+    calls: "wipe\nempty bucket\nmigrate\nseed\nnode apps/instructeur/build/index.js\n",
+  });
+  expect(
+    await runStart("instructeur", 0, {
+      PUBLIC_PITCHOU_ENV: "staging",
+      STAGING_KEEP_DATABASE: "true",
+    }),
+  ).toEqual({ status: 0, calls: "migrate\nnode apps/instructeur/build/index.js\n" });
 });
 test("admin startup does not mutate the shared database", async () => {
   expect(await runStart("admin", 23)).toEqual({

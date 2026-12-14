@@ -48,7 +48,7 @@ export function reconcileProjects(sources, targets) {
 }
 
 /** Projects with a demande that has no imported dossier yet: only they can create a duplicate. */
-async function projectsCreatingDossiers(client, projects) {
+export async function projectsCreatingDossiers(client, projects) {
   const keys = projects.flatMap((project) => project.demandes.map((d) => d.identity.key));
   const imported = new Set(
     (
