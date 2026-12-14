@@ -3,7 +3,6 @@ import { reconcileArrivalNotifications } from "./dossierNotificationEmails/arriv
 import { cancelIneligibleNotifications } from "./dossierNotificationEmails/cancellation.ts";
 import { dossierAccessSql } from "./dossierRouting/access.ts";
 import { groupAccessSql, ruleMatchesSql } from "./dossierRouting/sql.ts";
-import { sharedDossierIds } from "./dossierRouting/projet.ts";
 
 export async function lockDossierAccess(trx: Knex.Transaction) {
   await trx.raw("select pg_advisory_xact_lock(2105102026)");
@@ -39,7 +38,6 @@ export async function reconcileDossierAccess(
   scope: { dossiers?: number[]; users?: number[] } = {},
 ) {
   await lockDossierAccess(trx);
-  if (scope.dossiers) scope = { ...scope, dossiers: await sharedDossierIds(trx, scope.dossiers) };
   await trx("edge_personne_follows_dossier as f")
     .modify((query) => {
       if (scope.dossiers) query.whereIn("f.dossier", scope.dossiers);
@@ -58,10 +56,8 @@ export async function recalculateAssignments(
 ) {
   await lockDossierAccess(trx);
   if (options.dossiers?.length === 0) return;
-  if (options.dossiers)
-    options = { ...options, dossiers: await sharedDossierIds(trx, options.dossiers) };
   const { rows } = await trx.raw(
-    `WITH local AS MATERIALIZED (
+    `WITH desired AS MATERIALIZED (
       SELECT d.id AS dossier, candidates.groupe_instructeurs,
         ${groupAccessSql("d", "candidates.groupe_instructeurs")} AS access_level
       FROM dossier d JOIN LATERAL (
@@ -70,13 +66,6 @@ export async function recalculateAssignments(
         UNION SELECT o.groupe_instructeurs FROM dossier_group_override o
           WHERE o.dossier = d.id AND o.mode = 'include'
       ) candidates ON true WHERE (?::integer[] IS NULL OR d.id = ANY(?::integer[]))
-    ), desired AS MATERIALIZED (
-      -- A dossier receives every access granted to a dossier of its project, including itself.
-      SELECT COALESCE(sibling.dossier, l.dossier) AS dossier, l.groupe_instructeurs,
-        CASE WHEN bool_or(l.access_level = 'instruct') THEN 'instruct' ELSE 'read' END AS access_level
-      FROM local l LEFT JOIN edge_dossier__projet member ON member.dossier = l.dossier
-        LEFT JOIN edge_dossier__projet sibling ON sibling.projet = member.projet
-      WHERE l.access_level IS NOT NULL GROUP BY 1, 2
     ), removed AS (
       DELETE FROM edge_groupe_instructeurs__dossier e
       WHERE (?::integer[] IS NULL OR e.dossier = ANY(?::integer[]))

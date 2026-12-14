@@ -45,7 +45,7 @@ async function assertAccessMatchesPolicy(user: UserId) {
   expect(actual).toEqual(rows.filter((row: { access: string | null }) => row.access !== null));
 }
 
-test("summary aggregates share access across demandes and keep species and latest comment per dossier", async () => {
+test("summary aggregates respect individual access and keep species and latest comment per dossier", async () => {
   const { db } = fixture;
   const {
     dossiers: [first, sibling],
@@ -89,6 +89,10 @@ test("summary aggregates share access across demandes and keep species and lates
       created_at: new Date("2025-02-01"),
     },
   ]);
+  expect((await getDossiersSummariesForUser(user, db)).map(({ id }) => id)).toEqual([first.id]);
+  await changeDossierAccess(db, (trx) =>
+    trx("dossier_user_access").insert({ dossier: sibling.id, user_id: user, access_level: "read" }),
+  );
   const summaries = await getDossiersSummariesForUser(user, db);
   expect(summaries).toHaveLength(2);
   const byId = new Map(summaries.map((d) => [Number(d.id), d]));
@@ -99,7 +103,7 @@ test("summary aggregates share access across demandes and keep species and lates
     especesImpacteesRenseignees: true,
   });
   expect(byId.get(sibling.id)).toMatchObject({
-    access: "complet",
+    access: "lecture_complete",
     latestCommentaire: null,
     especesImpacteesCD_REF: [],
     especesImpacteesRenseignees: false,

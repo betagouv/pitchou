@@ -3,12 +3,7 @@ import assert from "node:assert/strict";
 import { initialize } from "./connection.mjs";
 import { databaseTestClient, databaseTestsSkipped } from "./disposable.mjs";
 import { recalculateAssignments } from "../../../libs/server/src/dossierRouting.ts";
-import {
-  assignServiceGroups,
-  byServiceGroupPriority,
-  serviceGroupName,
-  sourceService,
-} from "./serviceGroups.mjs";
+import { assignServiceGroups, serviceGroupName, sourceService } from "./serviceGroups.mjs";
 
 const services = [
   { servicesid: "25", nomservice: "DREAL Midi-Pyrénées" },
@@ -85,27 +80,8 @@ test("a renamed source service requires a mapping review", () => {
   assert.throws(() => serviceGroupName(demande({ nomservice: "DREAL Toulouse" })), /name changed/u);
 });
 
-test("an equal reception date falls back to the initial demande then the source ID", () => {
-  const entry = (sourceTable, sourceId, date) => ({
-    sample: {
-      identity: { sourceTable, sourceId },
-      proposal: { dossier: { ddep_depot_date: date } },
-    },
-  });
-  const sorted = [
-    entry("demandes", "30", "2020-01-01"),
-    entry("demandes", "20", null),
-    entry("demandes", "10", "2020-01-01"),
-    entry("projet", "99", null),
-  ].sort(byServiceGroupPriority);
-  assert.deepEqual(
-    sorted.map(({ sample }) => sample.identity.sourceId),
-    ["99", "10", "30", "20"],
-  );
-});
-
 test(
-  "service groups are assigned once per project and never recreated after removal",
+  "service groups are assigned once per demande and never recreated after removal",
   { skip: databaseTestsSkipped },
   async () => {
     const c = await databaseTestClient();
@@ -119,6 +95,8 @@ test(
         ).rowCount
       )
         await c.trx("groupe_instructeurs").insert({ name: "DREAL Occitanie" });
+      if (!(await c.trx("groupe_instructeurs").where({ name: "TAAF", active: true }).first()))
+        await c.trx("groupe_instructeurs").insert({ name: "TAAF" });
       const dossiers = await c
         .trx("dossier")
         .insert(
@@ -134,15 +112,14 @@ test(
         })),
       );
       const [a, b, other] = dossiers.map(({ id }) => id);
-      const entry = (dossierId, sourceId, date) => {
-        const sample = demande();
+      const entry = (dossierId, sourceId, servicesid) => {
+        const sample = demande({ servicesid });
         sample.identity = {
           ...sample.identity,
           sourceId,
           key: `onagre-national:demandes:${sourceId}`,
         };
         sample.source.rows.demandes = [{ demandesid: sourceId, acteursid: "5" }];
-        sample.proposal = { dossier: { ddep_depot_date: date } };
         return { dossierId, sample };
       };
       const overrides = async (ids) =>
@@ -155,27 +132,27 @@ test(
       const grouped = async (id) =>
         (await c.query("SELECT 1 FROM edge_groupe_instructeurs__dossier WHERE dossier=$1", [id]))
           .rowCount > 0;
-      const entries = [entry(b, "990002", "2021-01-01"), entry(a, "990001", "2020-01-01")];
+      const entries = [entry(b, "990002", "238"), entry(a, "990001", "25")];
 
       const first = await assignServiceGroups(c, entries);
-      assert.deepEqual(await overrides([a, b]), [a]);
+      assert.deepEqual(await overrides([a, b]), [a, b]);
       assert.ok((await grouped(a)) && (await grouped(b)));
       assert.deepEqual(
-        first.map(({ dossierId, status }) => [dossierId, status]),
-        [[a, "created"]],
+        first.map(({ dossierId, status, groupName }) => [dossierId, status, groupName]),
+        [
+          [b, "created", "TAAF"],
+          [a, "created", "DREAL Occitanie"],
+        ],
       );
       assert.deepEqual(await assignServiceGroups(c, entries), []);
 
       await c.query("DELETE FROM dossier_group_override WHERE dossier=$1", [a]);
       await recalculateAssignments(c.trx, { dossiers: [a], silent: true });
       const replay = await assignServiceGroups(c, entries);
-      assert.deepEqual(await overrides([a, b]), []);
+      assert.deepEqual(await overrides([a, b]), [b]);
       assert.deepEqual(
         replay.map(({ status, reason }) => [status, reason]),
-        [
-          ["without_group", "override_removed"],
-          ["without_group", "override_removed"],
-        ],
+        [["without_group", "override_removed"]],
       );
 
       const group = (
@@ -185,7 +162,7 @@ test(
         "INSERT INTO dossier_group_override (groupe_instructeurs, dossier, mode) VALUES ($1,$2,'exclude')",
         [group.id, other],
       );
-      const excluded = await assignServiceGroups(c, [entry(other, "990003", "2020-01-01")]);
+      const excluded = await assignServiceGroups(c, [entry(other, "990003", "25")]);
       assert.deepEqual(
         excluded.map(({ status, reason }) => [status, reason]),
         [["without_group", "existing_override"]],

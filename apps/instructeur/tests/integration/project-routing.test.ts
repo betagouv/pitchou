@@ -14,8 +14,8 @@ const edges = (dossier: number) =>
     .orderBy("g.name")
     .select("g.name", "e.access_level");
 
-test("dossiers of a project share the strongest access each dossier grants", async () => {
-  const actor = await createInstructeurWithDossier(db);
+test("each dossier uses its own routing rules for both scoped and full recalculations", async () => {
+  const actor = await createInstructeurWithDossier(db, { nomGroupe: "Original" });
   const first = actor.dossier.id as DossierId;
   const second = await createProjetDossier(first, "Second", actor.id as UserId, db);
   const alone = await createDossier(db, { primary_department: "21" });
@@ -37,16 +37,16 @@ test("dossiers of a project share the strongest access each dossier grants", asy
   await db("dossier").where({ id: first }).update({ primary_department: "71" });
   await db("dossier").where({ id: second }).update({ primary_department: "21" });
 
-  for (const scope of [{ dossiers: [second] }, {}]) {
-    await db("edge_groupe_instructeurs__dossier").delete();
-    await db.transaction((trx) => recalculateAssignments(trx, { ...scope, silent: true }));
-    const expected = [
-      { name: "A department 71", access_level: "instruct" },
-      { name: "B readers 21", access_level: "instruct" },
-    ];
-    expect(await edges(first)).toEqual(expected);
-    expect(await edges(second)).toEqual(expected);
-  }
+  await db.transaction((trx) => recalculateAssignments(trx, { dossiers: [second], silent: true }));
+  expect(await edges(first)).toEqual([{ name: "Original", access_level: "instruct" }]);
+  const secondEdges = [{ name: "B readers 21", access_level: "read" }];
+  expect(await edges(second)).toEqual(secondEdges);
+  await db.transaction((trx) => recalculateAssignments(trx, { silent: true }));
+  expect(await edges(first)).toEqual([
+    { name: "A department 71", access_level: "instruct" },
+    { name: "B readers 21", access_level: "instruct" },
+  ]);
+  expect(await edges(second)).toEqual(secondEdges);
   expect(await edges(alone.id)).toEqual([{ name: "B readers 21", access_level: "read" }]);
 
   const assignments = await listDossierAssignments(second, db);
@@ -60,8 +60,8 @@ test("dossiers of a project share the strongest access each dossier grants", asy
         accessLevel,
       })),
   ).toEqual([
-    { name: "A department 71", automatic: true, assigned: true, accessLevel: "instruct" },
-    { name: "B readers 21", automatic: true, assigned: true, accessLevel: "instruct" },
+    { name: "A department 71", automatic: false, assigned: false, accessLevel: null },
+    { name: "B readers 21", automatic: true, assigned: true, accessLevel: "read" },
   ]);
   const aloneAssignments = await listDossierAssignments(alone.id, db);
   expect(

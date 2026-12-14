@@ -68,19 +68,17 @@ try {
     (await c.trx("edge_dossier__projet").where({ projet: first[0].projectId })).length,
     2,
   );
-  for (const id of ids)
-    assert.equal(
-      (
-        await c
-          .trx("edge_groupe_instructeurs__dossier")
-          .where({ dossier: id })
-          .whereIn(
-            "groupe_instructeurs",
-            groups.map((g) => g.id),
-          )
-      ).length,
-      2,
-    );
+  for (const [index, dossier] of ids.entries()) {
+    const assigned = await c
+      .trx("edge_groupe_instructeurs__dossier")
+      .where({ dossier })
+      .whereIn(
+        "groupe_instructeurs",
+        groups.map((group) => group.id),
+      )
+      .pluck("groupe_instructeurs");
+    assert.deepEqual(assigned, [groups[index].id]);
+  }
   assert.deepEqual(await c.trx("email_notification_outbox").count("*").first(), beforeMail);
   assert.deepEqual(await c.trx("notification_arrival").whereIn("dossier", ids), []);
   assert.deepEqual(await c.trx("dossier_user_access").whereIn("dossier", ids), []);
@@ -221,7 +219,7 @@ try {
     0,
   );
   console.log(
-    "Passed project checks: independent demandes, stable group and demande IDs, shared rule routing, silent notifications, no new-arrival markers, manual follows and unfollows, corrections, local labels and titles, explicit exclusions, rollback on conflicts, retained missing demandes and refused grant restoration. All writes rolled back.",
+    "Passed project checks: independent demandes, stable group and demande IDs, per-demande routing, silent notifications, no new-arrival markers, manual follows and unfollows, corrections, local labels and titles, explicit exclusions, rollback on conflicts, retained missing demandes and refused grant restoration. All writes rolled back.",
   );
 } finally {
   await c.end();
