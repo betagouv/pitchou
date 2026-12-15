@@ -22,10 +22,20 @@ view. The project selector only lists dossiers the user can read.
 
 Migration `20261214110000_per-dossier-access.ts` preserves every stored individual grant and
 manual group inclusion or exclusion, including copies created by earlier project-wide saves.
-It silently recomputes group assignments for multi-dossier projects, preserves follows where
-reading remains possible, cancels ineligible emails and invalidates browser authorization
-snapshots. It creates no arrival emails. A dossier can lose its only instructor group if it
-previously depended on another dossier’s rules or overrides.
+The previous router stored each project's effective groups on each of its dossiers.
+For multi-dossier projects the migration compares those assignments with the local rules.
+If an active group would lose access, the migration creates an ordinary manual inclusion
+at the previous level. This also preserves instruction when local rules only grant reading.
+Groups already covered by local rules at the same level stay automatic. Existing explicit
+exclusions and manual read-only decisions take precedence over a conflicting inherited grant.
+It creates no inclusions for inactive groups and makes no changes to individual grants.
+
+Admins can edit each inclusion independently. Returning a group to automatic routing
+applies that dossier's rules immediately. New dossiers inherit no assignments.
+The migration silently recalculates access, keeps eligible follows and queued emails,
+cancels ineligible emails and refreshes authorization snapshots. It sends no arrival
+emails. The `dossier_access_separated` administration event records the number of dossiers
+processed in `dossierCount` and the number of new inclusions in `preservedGroupCount`.
 
 ## Deployment
 
@@ -34,8 +44,12 @@ access after the one-time recalculation, even if it runs only briefly.
 
 1. Prepare both apps, the worker and any import jobs from the same revision.
 2. Pause incoming writes, scheduled synchronization, imports and email dispatch. Drain in-flight operations and stop old writers before starting the new instructeur app.
-3. Back up the database, then run the migration with old writers stopped.
-4. Start the remaining services from the same revision. Check the admin list of unassigned dossiers, confirm access on a project with different rules and check the notification queue before resuming scheduled work. For imported projects, see [Onagre replay](../scripts/onagre/RUNBOOK.md#replaying-projects-imported-with-shared-access).
+3. Back up the database. Verify that each linked dossier has the project's full set of group assignments at the same levels. Check for conflicts with explicit overrides and record the expected number of inclusions. Investigate discrepancies before migrating.
+4. Run the migration with old writers stopped, then start the remaining services from the same revision. Compare the event counts, group access levels, unassigned dossiers and notification queue with the pre-migration snapshot before resuming scheduled work. For imported projects, see [Onagre replay](../scripts/onagre/RUNBOOK.md#replaying-projects-imported-with-shared-access).
+
+If a test database already ran an earlier version of this branch migration, use a fresh
+pre-migration snapshot to test the upgrade. Knex skips a migration already recorded under
+the same filename, and recalculation alone cannot recover discarded assignments.
 
 Rollback requires restoring the pre-migration backup with the matching application version.
 Coordinate recovery before allowing new writes, since restoring a backup discards later writes.
@@ -43,9 +57,10 @@ Coordinate recovery before allowing new writes, since restoring a backup discard
 ## Verification
 
 The per-dossier migration tests start with a database on the previous revision. They check
-that explicit grants survive, automatic access can drop from instruction to read-only,
-private activity emails are cancelled and follows remain only where reading is still
-allowed. HTTP tests check that project navigation hides inaccessible dossiers.
+that inherited access becomes editable, explicit grants survive, existing overrides take
+precedence and eligible follows and emails survive recalculation. They also cover cancellation
+of private activity emails after access loss. HTTP tests check that project navigation hides
+inaccessible dossiers.
 
 The routing and notification suites cover transaction rollback, access parity, revocation
 while requests wait, rule precedence, silent recalculation, synchronization, retry history

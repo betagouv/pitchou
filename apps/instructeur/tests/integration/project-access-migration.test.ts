@@ -4,7 +4,7 @@ import { dossiersAccessibleToUser } from "@pitchou/server/database/dossier/acces
 import type { UserId } from "@pitchou/types/permissions.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
-test("separates inherited edges silently, preserving explicit grants and manual exclusions", async () => {
+test("keeps inherited instruction over automatic read access and respects explicit overrides", async () => {
   const fixture = await disposableAccessDatabase("20261214110000");
   const { db } = fixture;
   try {
@@ -89,16 +89,25 @@ test("separates inherited edges silently, preserving explicit grants and manual 
     await fixture.migrateToLatest();
 
     expect(await db("dossier_user_access").orderBy("dossier")).toEqual(direct);
-    expect(await db("dossier_group_override").orderBy(["dossier", "groupe_instructeurs"])).toEqual(
-      overrides,
+    expect(await db("dossier_group_override")).toEqual(
+      expect.arrayContaining([
+        ...overrides,
+        {
+          dossier: second.id,
+          groupe_instructeurs: automatic.id,
+          mode: "include",
+          access_level: "instruct",
+        },
+      ]),
     );
+    expect(await db("dossier_group_override")).toHaveLength(overrides.length + 1);
     expect(
       await db("edge_groupe_instructeurs__dossier")
         .where({ groupe_instructeurs: automatic.id })
         .orderBy("dossier"),
     ).toMatchObject([
       { dossier: first.id, access_level: "instruct" },
-      { dossier: second.id, access_level: "read" },
+      { dossier: second.id, access_level: "instruct" },
       { dossier: unrelated.id, access_level: "instruct" },
     ]);
     expect(

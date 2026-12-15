@@ -299,13 +299,16 @@ resume with an explicit error.
 
 ### Replaying projects imported with shared access
 
-Migration `20261214110000_per-dossier-access.ts` keeps existing explicit grants and
-recalculates automatic routing per dossier. An imported demande that relied on another
-demande’s service group can lose its only instruction group. Check the list of unassigned
-demandes in [After the import](#after-the-import) and review any read-only assignments.
-The migration has no access to the source bundle, so it cannot infer a missing service.
-An administrator can assign that dossier directly. To apply the original service mappings,
-dry-run the reviewed bundle again and check the report before applying it.
+Migration `20261214110000_per-dossier-access.ts` creates a manual inclusion on each
+dossier where local routing would remove or reduce a group's access. No replay is needed to
+preserve these assignments. Existing manual exclusions and read-only overrides take
+precedence. Verify the counts in [After the import](#after-the-import) against the backup.
+
+Migrated inclusions are managed in Admin. They have no new Onagre import identity.
+Any active assignment, including read-only access, prevents service fallback. If an admin
+chooses « Suivre les règles automatiques » and no group remains, a future replay can assign
+the mapped service with instruction access. Choose « Exclure durablement » to keep a
+specific group out even on replay.
 
 The per-demande importer uses a new progress key. The first replay processes all projects
 in the bundle, including previously completed ones. Later runs with the same key resume as
