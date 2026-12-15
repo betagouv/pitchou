@@ -9,7 +9,7 @@ export function progressHash(sha256, attachments) {
     .map(([id, entry]) => [id, entry.sha256, entry.mediaType])
     .sort(([a], [b]) => a.localeCompare(b));
   return createHash("sha256")
-    .update(JSON.stringify([sha256, "onagre-consultations-and-dn-v2", attachmentHashes]))
+    .update(JSON.stringify([sha256, "onagre-per-demande-access-v3", attachmentHashes]))
     .digest("hex");
 }
 

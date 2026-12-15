@@ -43,19 +43,10 @@ export function dossierAccessQuery(userId: UserId, db: Knex.Transaction | Knex) 
   const directGrants = db("dossier_user_access as direct")
     .select("direct.dossier", "access_level")
     .where("user_id", userId);
-  const assignedGrants = db(db.unionAll([groupGrants, directGrants], true).as("grants"))
+  const grants = db(db.unionAll([groupGrants, directGrants], true).as("grants"))
     .select("dossier")
     .select(db.raw("bool_or(access_level = 'instruct') as instruction"))
     .groupBy("dossier");
-  // Collapse duplicate grants before sharing them with every dossier in the project.
-  // The left joins also retain dossiers that do not belong to a project.
-  const sharedDossier = "coalesce(sibling.dossier, assigned.dossier)";
-  const grants = db(assignedGrants.as("assigned"))
-    .leftJoin("edge_dossier__projet as member", "member.dossier", "assigned.dossier")
-    .leftJoin("edge_dossier__projet as sibling", "sibling.projet", "member.projet")
-    .select(db.raw(`${sharedDossier} as dossier`))
-    .select(db.raw("bool_or(assigned.instruction) as instruction"))
-    .groupByRaw(sharedDossier);
   // Keep batch reads relational so account and membership checks are shared
   // across the dossier listing instead of repeated for every row.
   return db("dossier")

@@ -13,21 +13,55 @@ The shared server package owns rule matching, effective access, assignment recal
 
 Direct SQL writes to domain tables no longer recalculate assignments, clean follows or queue emails. Maintenance scripts must use these services. Migrations already on main retain their historical SQL so an older database can still upgrade in order.
 
-The two unapplied branch migrations create the routing and access tables directly, without installing new business functions. `20261101120000_dossier-access-levels.ts` also removes the superseded routing and email-policy functions and triggers inherited from main. Unrelated technical triggers remain, including account preference defaults, permission-configuration bookkeeping, preference history and personal notification revision tracking.
+## Access for dossiers in the same project
 
-There is no additional transition migration. Reset a disposable local database that already applied earlier versions of these branch migrations, then replay migrations and seeds. Production has not applied these branch migrations.
+A project links dossiers for navigation. Automatic rules, manual group overrides and direct
+grants apply separately to each dossier for both reading and instruction. A user’s strongest
+grant on that dossier wins. Active group members retain the usual restricted cross-service
+view. The project selector only lists dossiers the user can read.
+
+Migration `20261214110000_per-dossier-access.ts` preserves every stored individual grant and
+manual group inclusion or exclusion, including copies created by earlier project-wide saves.
+The previous router stored each project's effective groups on each of its dossiers.
+For multi-dossier projects the migration compares those assignments with the local rules.
+If an active group would lose access, the migration creates an ordinary manual inclusion
+at the previous level. This also preserves instruction when local rules only grant reading.
+Groups already covered by local rules at the same level stay automatic. Existing explicit
+exclusions and manual read-only decisions take precedence over a conflicting inherited grant.
+It creates no inclusions for inactive groups and makes no changes to individual grants.
+
+Admins can edit each inclusion independently. Returning a group to automatic routing
+applies that dossier's rules immediately. New dossiers inherit no assignments.
+The migration silently recalculates access, keeps eligible follows and queued emails,
+cancels ineligible emails and refreshes authorization snapshots. It sends no arrival
+emails. The `dossier_access_separated` administration event records the number of dossiers
+processed in `dossierCount` and the number of new inclusions in `preservedGroupCount`.
 
 ## Deployment
 
-This transition requires a coordinated application update. Do not run the old app or synchronization worker against the migrated schema: that code still calls removed functions. Do not run the new app against the old schema: both it and the old triggers would perform the same work.
+The instructeur app runs migrations on startup. An old writer could reintroduce shared
+access after the one-time recalculation, even if it runs only briefly.
 
-1. Build and validate the new versions of both apps and the worker before the maintenance window.
-2. Stop incoming writes, scheduled synchronization and email dispatch. Drain existing operations and stop all old writer processes.
-3. Take a database backup, then apply migrations with the writers stopped.
-4. Start both apps and the worker from the same new revision. Verify access, an assignment preview and notification queue health before resuming scheduled work.
+1. Prepare both apps, the worker and any import jobs from the same revision.
+2. Pause incoming writes, scheduled synchronization, imports and email dispatch. Drain in-flight operations and stop old writers before starting the new instructeur app.
+3. Back up the database. Verify that each linked dossier has the project's full set of group assignments at the same levels. Check for conflicts with explicit overrides and record the expected number of inclusions. Investigate discrepancies before migrating.
+4. Run the migration with old writers stopped, then start the remaining services from the same revision. Compare the event counts, group access levels, unassigned dossiers and notification queue with the pre-migration snapshot before resuming scheduled work. For imported projects, see [Onagre replay](../scripts/onagre/RUNBOOK.md#replaying-projects-imported-with-shared-access).
 
-The migrations preserve existing assignments, follows, arrival baselines and pending emails, add the default instruction access level and record exceptional assignments as manual inclusions. They do not replay historical notifications. Rolling back requires restoring the pre-migration backup with its matching application version. Coordinate that recovery before allowing new writes, since restoring a backup discards writes made afterward.
+If a test database already ran an earlier version of this branch migration, use a fresh
+pre-migration snapshot to test the upgrade. Knex skips a migration already recorded under
+the same filename, and recalculation alone cannot recover discarded assignments.
+
+Rollback requires restoring the pre-migration backup with the matching application version.
+Coordinate recovery before allowing new writes, since restoring a backup discards later writes.
 
 ## Verification
 
-The migration regression compares persisted records before and after removing the functions, verifies that raw writes no longer route, and checks that application routing and notification audit failures roll back the complete operation. Integration tests exercise access parity, revocation while requests wait, rule precedence, silent recalculation and synchronization. The notification suite checks cancellation, retry history, baseline imports and timezone boundaries against PostgreSQL. Browser tests exercise the same services through both apps.
+The per-dossier migration tests start with a database on the previous revision. They check
+that inherited access becomes editable, explicit grants survive, existing overrides take
+precedence and eligible follows and emails survive recalculation. They also cover cancellation
+of private activity emails after access loss. HTTP tests check that project navigation hides
+inaccessible dossiers.
+
+The routing and notification suites cover transaction rollback, access parity, revocation
+while requests wait, rule precedence, silent recalculation, synchronization, retry history
+and timezone boundaries. Browser tests exercise the same services through both apps.

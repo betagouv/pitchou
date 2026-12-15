@@ -3,7 +3,6 @@ import {
   dossiersAccessibleToUser,
 } from "../../../libs/server/src/database/dossier/access.ts";
 import { recalculateAssignments } from "../../../libs/server/src/dossierRouting.ts";
-import { shareDirectAccess } from "../../../libs/server/src/database/projet/access.ts";
 import { assignServiceGroups } from "./serviceGroups.mjs";
 
 export async function getReviewer(client, email) {
@@ -57,7 +56,6 @@ export async function grantLocalReview(client, demandeKey, dossierId, reviewerId
 
 export async function finalizeRouting(client, entries, reviewer) {
   const dossierIds = entries.map(({ dossierId }) => dossierId);
-  for (const id of dossierIds) await shareDirectAccess(id, client.trx);
   await recalculateAssignments(client.trx, { dossiers: dossierIds, silent: true });
   const groupOutcomes = await assignServiceGroups(client, entries);
   if (reviewer) {

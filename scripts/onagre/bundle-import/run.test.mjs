@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
@@ -6,6 +7,13 @@ import { reportKey } from "./report.mjs";
 import { run } from "./run.mjs";
 
 const sha256 = "a".repeat(64);
+test("a project-wide routing checkpoint cannot skip per-demande assignment on replay", () => {
+  const previous = createHash("sha256")
+    .update(JSON.stringify([sha256, "onagre-consultations-and-dn-v2", []]))
+    .digest("hex");
+  assert.notEqual(progressHash(sha256, new Map()), previous);
+});
+
 const emptyBundle = {
   reviewedThrough: "cutoff",
   references: [],

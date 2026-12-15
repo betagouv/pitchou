@@ -12,7 +12,6 @@ import { recalculateAssignments } from "../../dossierRouting.ts";
 import { groupAccessSql, groupMatchesSql, ruleMatchesSql } from "../../dossierRouting/sql.ts";
 import { audit } from "../audit.ts";
 import { requireGroupManager } from "./access.ts";
-import { sharedDossierIds } from "../../dossierRouting/projet.ts";
 
 export async function listDossierAssignments(
   dossierId: number,
@@ -20,45 +19,27 @@ export async function listDossierAssignments(
 ): Promise<GroupAssignment[]> {
   const dossier = await database("dossier").where({ id: dossierId }).first();
   if (!dossier) throw new TypeError("Dossier introuvable");
-  const members = await sharedDossierIds(database, [dossierId]);
-  // Each dossier of the project contributes its own matches and access; the strongest access wins.
-  const memberAccess = database("groupe_instructeurs as g")
-    .joinRaw("CROSS JOIN dossier d")
-    .whereIn("d.id", members)
-    .select(
-      "g.id as groupe",
-      database.raw(`${groupMatchesSql()} as matches, ${groupAccessSql()} as level`),
-    );
-  const projectAccess = database
-    .from(memberAccess.as("member_access"))
-    .groupBy("groupe")
-    .select(
-      "groupe",
-      database.raw(`bool_or(matches) as automatic, CASE WHEN bool_or(level = 'instruct')
-        THEN 'instruct' WHEN bool_or(level IS NOT NULL) THEN 'read' END as access_level`),
-    );
   const groups = await database("groupe_instructeurs as g")
+    .joinRaw("CROSS JOIN dossier d")
+    .where("d.id", dossierId)
     .leftJoin("dossier_group_override as o", (join) =>
-      join.on("o.groupe_instructeurs", "g.id").andOnVal("o.dossier", dossierId),
+      join.on("o.groupe_instructeurs", "g.id").andOn("o.dossier", "d.id"),
     )
-    .join(projectAccess.as("a"), "a.groupe", "g.id")
     .select("g.id", "g.name", "g.active", "o.mode", "o.access_level as manualAccessLevel")
-    .select(
-      "a.automatic",
-      database.raw(`a.access_level IS NOT NULL as assigned, a.access_level as "accessLevel"`),
-    )
+    .select(database.raw(`${groupMatchesSql()} as automatic, ${groupAccessSql()} as "accessLevel"`))
     .orderBy("g.name");
   const rules = await database("group_routing_rule as r")
-    .distinct("r.*")
+    .select("r.*")
     .joinRaw("CROSS JOIN dossier d")
-    .whereIn("d.id", members)
+    .where("d.id", dossierId)
     .whereRaw(ruleMatchesSql());
-  const departments = await database("groupe_departement").whereIn(
+  const departments = await database("groupe_departement").where(
     "department",
-    database("dossier").select("primary_department").whereIn("id", members),
+    dossier.primary_department,
   );
   return groups.map((group) => ({
     ...group,
+    assigned: group.accessLevel !== null,
     mode: group.mode ?? "auto",
     manualAccessLevel: group.manualAccessLevel ?? "instruct",
     departments: departments
@@ -91,31 +72,17 @@ export async function saveDossierAssignment(
     if (!(await trx("groupe_instructeurs").where({ id: groupId }).first()))
       throw new TypeError("Groupe introuvable");
     const key = { dossier: dossierId, groupe_instructeurs: groupId };
-    const members = await sharedDossierIds(trx, [dossierId]);
-    const before = await trx("dossier_group_override")
-      .whereIn("dossier", members)
-      .where("groupe_instructeurs", groupId);
-    if (mode === "auto")
-      await trx("dossier_group_override")
-        .whereIn("dossier", members)
-        .where("groupe_instructeurs", groupId)
-        .delete();
+    const before = await trx("dossier_group_override").where(key).first();
+    if (mode === "auto") await trx("dossier_group_override").where(key).delete();
     else
       await trx("dossier_group_override")
-        .insert(
-          members.map((dossier) => ({
-            dossier,
-            groupe_instructeurs: groupId,
-            mode,
-            access_level: accessLevel,
-          })),
-        )
+        .insert({ ...key, mode, access_level: accessLevel })
         .onConflict(["groupe_instructeurs", "dossier"])
         .merge();
     await recalculateAssignments(trx, { dossiers: [dossierId] });
     await audit(trx, actor, "dossier_assignment_saved", {
       ...key,
-      before: members.length === 1 ? (before[0] ?? { mode: "auto" }) : before,
+      before: before ?? { mode: "auto" },
       after: mode === "auto" ? { mode } : { mode, access_level: accessLevel },
     });
     return listDossierAssignments(dossierId, trx);

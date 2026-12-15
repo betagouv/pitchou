@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
 import { createProjetDossier } from "../helpers/projet.ts";
-import { saveDossierUserAccess } from "@pitchou/server/administration/dossierAccess.ts";
+import {
+  saveDossierUserAccess,
+  listDossierUserAccess,
+} from "@pitchou/server/administration/dossierAccess.ts";
 import {
   saveDossierAssignment,
   listDossierAssignments,
@@ -11,7 +14,7 @@ import { createInstructeurWithDossier } from "../factories/index.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
-test("a manual access change on one dossier applies to the whole projet", async () => {
+test("direct grants, upgrades and removals are independent for linked dossiers", async () => {
   const actor = await createInstructeurWithDossier(db);
   const actorId = actor.id as UserId;
   await db("auth_permission_bundle").insert({ user_id: actorId, bundle: "administrateur" });
@@ -20,15 +23,24 @@ test("a manual access change on one dossier applies to the whole projet", async 
   const [reader] = await db("auth_user").insert({ email: "reader@example.test" }).returning("id");
   await db("auth_permission_bundle").insert({ user_id: reader.id, bundle: "instructeur" });
   await saveDossierUserAccess(actorId, first, reader.id, "read");
-  expect([...(await dossiersAccessibleToUser([first, second], reader.id)).values()]).toEqual([
-    "lecture_complete",
-    "lecture_complete",
+  const access = () => dossiersAccessibleToUser([first, second], reader.id);
+  expect(await access()).toEqual(new Map([[first, "lecture_complete"]]));
+  expect((await listDossierUserAccess(second)).grants).toEqual([]);
+  await saveDossierUserAccess(actorId, second, reader.id, "instruct");
+  expect(await access()).toEqual(
+    new Map([
+      [first, "lecture_complete"],
+      [second, "complet"],
+    ]),
+  );
+  expect((await listDossierUserAccess(first)).grants).toMatchObject([
+    { user_id: reader.id, access_level: "read", effective_access: "lecture_complete" },
   ]);
   await saveDossierUserAccess(actorId, second, reader.id, null);
-  expect((await dossiersAccessibleToUser([first, second], reader.id)).size).toBe(0);
+  expect(await access()).toEqual(new Map([[first, "lecture_complete"]]));
 });
 
-test("routing explanations include other dossiers of the project and group exclusions apply across the dossier", async () => {
+test("routing explanations and manual overrides only affect the selected dossier", async () => {
   const actor = await createInstructeurWithDossier(db);
   const actorId = actor.id as UserId;
   await db("auth_permission_bundle").insert({ user_id: actorId, bundle: "administrateur" });
@@ -45,18 +57,32 @@ test("routing explanations include other dossiers of the project and group exclu
   await db("groupe_departement").insert({ groupe_instructeurs: group.id, department: "71" });
   await db("dossier").where({ id: first }).update({ primary_department: "21" });
   await db("dossier").where({ id: second }).update({ primary_department: "71" });
-  const assignment = (await listDossierAssignments(first)).find((item) => item.id === group.id);
-  expect(assignment).toMatchObject({ automatic: true, assigned: true, departments: ["71"] });
-  await saveDossierAssignment(actorId, first, group.id, "exclude");
-  expect((await listDossierAssignments(second)).find((item) => item.id === group.id)).toMatchObject(
-    { assigned: false, mode: "exclude" },
-  );
-  expect(await db("dossier_group_override").where({ groupe_instructeurs: group.id })).toHaveLength(
-    2,
-  );
-  const third = await createProjetDossier(second, "Third", actorId, db);
-  expect((await listDossierAssignments(third)).find((item) => item.id === group.id)).toMatchObject({
+  const assignment = async (id: DossierId) =>
+    (await listDossierAssignments(id)).find((item) => item.id === group.id);
+  expect(await assignment(first)).toMatchObject({
+    automatic: false,
     assigned: false,
-    mode: "exclude",
+    departments: [],
   });
+  await saveDossierAssignment(actorId, first, group.id, "include", "read");
+  expect(await assignment(first)).toMatchObject({
+    assigned: true,
+    mode: "include",
+    accessLevel: "read",
+  });
+  expect(await assignment(second)).toMatchObject({
+    automatic: true,
+    assigned: true,
+    departments: ["71"],
+    accessLevel: "instruct",
+  });
+  await saveDossierAssignment(actorId, second, group.id, "exclude");
+  expect(await assignment(first)).toMatchObject({ mode: "include", accessLevel: "read" });
+  expect(await assignment(second)).toMatchObject({ assigned: false, mode: "exclude" });
+  await saveDossierAssignment(actorId, first, group.id, "auto");
+  expect(await assignment(first)).toMatchObject({ assigned: false, mode: "auto" });
+  expect(await assignment(second)).toMatchObject({ assigned: false, mode: "exclude" });
+  const third = await createProjetDossier(first, "Third", actorId, db);
+  expect(await db("dossier_user_access").where({ dossier: third })).toEqual([]);
+  expect(await db("dossier_group_override").where({ dossier: third })).toEqual([]);
 });

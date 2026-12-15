@@ -5,7 +5,6 @@ import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
 import { dossiersAccessibleToUser } from "@pitchou/server/database/dossier/access.ts";
 import { changeDossierAccess, recalculateAssignments } from "@pitchou/server/dossierRouting.ts";
-import { shareDirectAccess } from "@pitchou/server/database/projet/access.ts";
 
 async function requireWrite(ids: DossierId[], userId: UserId, trx: Knex.Transaction) {
   const access = await dossiersAccessibleToUser(ids, userId, trx);
@@ -61,17 +60,6 @@ export function createProjetDossier(
       .insert({ ...copied, name: original.name, source: "pitchou", depot_date: null })
       .returning("id");
     await trx("edge_dossier__projet").insert({ dossier: created.id, projet, label: label.trim() });
-    const overrides = await trx("dossier_group_override").where({ dossier: dossierId });
-    if (overrides.length > 0)
-      await trx("dossier_group_override").insert(
-        overrides.map(({ groupe_instructeurs, mode, access_level }) => ({
-          dossier: created.id,
-          groupe_instructeurs,
-          mode,
-          access_level,
-        })),
-      );
-    await shareDirectAccess(created.id, trx);
     await recalculateAssignments(trx, { dossiers: [created.id] });
     return created.id;
   });
@@ -95,7 +83,5 @@ export function linkToProjet(
       projet,
       label: other.name || `Demande ${otherId}`,
     });
-    await shareDirectAccess(dossierId, trx);
-    await recalculateAssignments(trx, { dossiers: [dossierId, otherId] });
   });
 }

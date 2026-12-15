@@ -297,6 +297,23 @@ underlying importer preserves human edits and rejects unowned conflicts. A proje
 done whose `projet` disappeared, as after a database reset that kept `onagre_import`, stops the
 resume with an explicit error.
 
+### Replaying projects imported with shared access
+
+Migration `20261214110000_per-dossier-access.ts` creates a manual inclusion on each
+dossier where local routing would remove or reduce a group's access. No replay is needed to
+preserve these assignments. Existing manual exclusions and read-only overrides take
+precedence. Verify the counts in [After the import](#after-the-import) against the backup.
+
+Migrated inclusions are managed in Admin. They have no new Onagre import identity.
+Any active assignment, including read-only access, prevents service fallback. If an admin
+chooses « Suivre les règles automatiques » and no group remains, a future replay can assign
+the mapped service with instruction access. Choose « Exclure durablement » to keep a
+specific group out even on replay.
+
+The per-demande importer uses a new progress key. The first replay processes all projects
+in the bundle, including previously completed ones. Later runs with the same key resume as
+usual. Removing a previously imported override still prevents its recreation on that demande.
+
 Onagre attachments are uploaded before their database transaction commits. A failed commit can
 leave unreferenced objects; it cannot leave a committed missing attachment.
 
@@ -432,7 +449,7 @@ scheduled tasks:
 
 The import never deletes anything, and a replay cannot remove what an earlier apply created:
 leaving a project out of a new bundle leaves its dossiers in place. The group overrides it
-created stay too; they apply only to the imported dossiers of the project.
+created stay on their respective dossiers.
 
 - **Remove a wrong group** in the « Affectations aux groupes instructeurs » section of the
   dossier in the admin app: a replay never recreates an override an admin removed.

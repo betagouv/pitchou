@@ -8,7 +8,7 @@ import { dossierAccessSql } from "@pitchou/server/dossierRouting/access.ts";
 import { createInstructeurWithDossier, createPersonne } from "../factories/index.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
-test("a new demande shares dossier access and keeps its own phase and decisions", async () => {
+test("two demandes matching the same department keep separate phases and decisions", async () => {
   const actor = await createInstructeurWithDossier(db);
   const firstId = actor.dossier.id as DossierId;
   await db("evenement_phase_dossier").insert({

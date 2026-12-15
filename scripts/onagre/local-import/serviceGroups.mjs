@@ -1,5 +1,4 @@
 import { recalculateAssignments } from "../../../libs/server/src/dossierRouting.ts";
-import { sharedDossierIds } from "../../../libs/server/src/dossierRouting/projet.ts";
 import { projetRow } from "./actors/source.mjs";
 
 // Owner-validated fallback (updated 2026-12-03): Onagre service of the demande creator, or of
@@ -99,19 +98,6 @@ export function serviceGroupName(sample) {
   return { servicesid: service.servicesid, groupName: mapping.groupName };
 }
 
-/** Owner rule order: the initial demande, then the earliest received demande, decides first. */
-export function byServiceGroupPriority(a, b) {
-  const rank = ({ sample }) => [
-    sample.identity.sourceTable === "projet" ? 0 : 1,
-    sample.proposal?.dossier?.ddep_depot_date ?? "9999-99-99",
-    Number(sample.identity.sourceId),
-  ];
-  const [x, y] = [rank(a), rank(b)];
-  for (let index = 0; index < x.length; index++)
-    if (x[index] !== y[index]) return x[index] < y[index] ? -1 : 1;
-  return 0;
-}
-
 async function hasGroup(client, dossierId) {
   return (
     (
@@ -123,33 +109,26 @@ async function hasGroup(client, dossierId) {
   );
 }
 
-// The group is shared by the whole project, so an override once created for any demande of
-// the project counts as decided, even if an admin removed it since.
-async function projectAlreadyAssigned(client, dossierId) {
-  const shared = await sharedDossierIds(client.trx, [dossierId]);
-  return (
-    (
-      await client.query(
-        `SELECT 1 FROM onagre_import.identity
-         WHERE table_name='dossier_group_override'
-           AND split_part(target_id, ':', 1)::integer = ANY($1::integer[]) LIMIT 1`,
-        [shared],
-      )
-    ).rowCount > 0
+// A later replay must respect a manual removal on this demande.
+async function previouslyAssigned(client, key, sourceKey) {
+  const { rowCount } = await client.query(
+    "SELECT 1 FROM onagre_import.identity WHERE dossier_key=$1 AND source_key=$2 AND table_name='dossier_group_override'",
+    [key, sourceKey],
   );
+  return rowCount > 0;
 }
 
 /**
  * Attach groupless imported demandes to the group of their Onagre service.
- * The override is recorded once per project; one later removed by an admin is not recreated.
+ * The override is recorded once per demande.
  */
 export async function assignServiceGroups(client, entries) {
   const outcomes = [];
-  for (const { sample, dossierId } of [...entries].sort(byServiceGroupPriority)) {
+  for (const { sample, dossierId } of entries) {
     const key = sample.identity.key,
       sourceKey = `${key}:service-group`;
     if (await hasGroup(client, dossierId)) continue;
-    if (await projectAlreadyAssigned(client, dossierId)) {
+    if (await previouslyAssigned(client, key, sourceKey)) {
       outcomes.push({ dossierId, sourceKey, status: "without_group", reason: "override_removed" });
       continue;
     }
@@ -180,8 +159,6 @@ export async function assignServiceGroups(client, entries) {
       "INSERT INTO onagre_import.identity VALUES ($1,$2,'dossier_group_override',$3,$4)",
       [key, sourceKey, `${dossierId}:${values.groupe_instructeurs}`, JSON.stringify(values)],
     );
-    // Recalculate now so project siblings sharing this group are no longer groupless.
-    await recalculateAssignments(client.trx, { dossiers: [dossierId], silent: true });
     outcomes.push({
       dossierId,
       sourceKey,
@@ -193,8 +170,9 @@ export async function assignServiceGroups(client, entries) {
       groupName: target.groupName,
     });
   }
-  for (const outcome of outcomes)
-    if (outcome.status === "without_group" && (await hasGroup(client, outcome.dossierId)))
-      outcome.status = "inherited";
+  const dossiers = outcomes
+    .filter(({ status }) => status === "created")
+    .map(({ dossierId }) => dossierId);
+  if (dossiers.length > 0) await recalculateAssignments(client.trx, { dossiers, silent: true });
   return outcomes;
 }

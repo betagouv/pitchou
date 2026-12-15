@@ -106,7 +106,7 @@ export function groupPreparedDemandes(samples) {
             quote: "Now we want one dossier for each project in Onagre.",
             supersedes: "dossier-unit",
             scope:
-              "Independent demandes with shared dossier access; preserve every business change.",
+              "Group independent demandes under the same project and preserve every business change.",
           },
         ],
         demandes: [],
