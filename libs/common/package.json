@@ -10,8 +10,8 @@
   "dependencies": {
     "@odfjs/odfjs": "catalog:",
     "@pitchou/types": "workspace:*",
+    "@zip.js/zip.js": "catalog:",
     "date-fns": "catalog:",
-    "fflate": "catalog:",
     "xlsx": "catalog:"
   },
   "devDependencies": {

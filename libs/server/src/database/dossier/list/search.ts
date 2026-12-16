@@ -33,6 +33,8 @@ export function applySearch(
     .whereRaw("actor.dossier = d.id")
     .whereIn("actor.involvement", summaryInvolvements);
   addSpeciesCoverage(root, db, terms);
+  // A full match on species alone skips all per-dossier text and private note lookups.
+  const allTermsMask = 2 ** terms.length - 1;
   const departments = jsonArraySql("d.departments");
   query
     .leftJoin("species_matches", "species_matches.dossier", "d.id")
@@ -47,24 +49,24 @@ export function applySearch(
     .leftJoin("personne_physique as person", "person.id", "porteur.personne_physique")
     .crossJoin(
       db.raw(
-        `lateral (select ${normalizedSql(`concat_ws(' ',
+        `lateral (select case when species_matches.terms = ? then '' else ${normalizedSql(`concat_ws(' ',
       d.name, project.name, member.label, d.main_activite, activite.label,
       d.demarche_numerique_number, d.onagre_demande_identifier,
       case when porteur.personne_morale is not null then company.legal_name else person.last_name end,
       case when porteur.personne_morale is not null then company.siret else person.first_names end,
       sans_siret.name, sans_siret.siren,
-      (select string_agg(dep.value, ' ') from json_array_elements_text(${departments}) dep(value)),
+      (select string_agg(concat_ws(' ', dep.value, ?::jsonb->>dep.value), ' ') from json_array_elements_text(${departments}) dep(value)),
       (select string_agg(reg.value, ' ') from json_array_elements_text(${jsonArraySql("d.regions")}) reg(value)),
       (select string_agg(concat_ws(' ', commune->>'name', commune->>'postalCode'), ' ')
         from json_array_elements(${jsonArraySql("d.communes")}) commune),
-      (select string_agg(?::jsonb->>dep.value, ' ') from json_array_elements_text(${departments}) dep(value)),
       (select string_agg(decision.number, ' ') from decision_administrative decision where decision.dossier = d.id),
       case when access.access <> 'lecture' then
         (select content from commentaire where dossier = d.id order by created_at desc, id desc limit 1) end,
       case when access.access <> 'lecture' then (${onagreCreatorNameSql}) end,
       (?), (?)
-    )`)} as text) searchable`,
+    )`)} end as text) searchable`,
         [
+          allTermsMask,
           JSON.stringify(Object.fromEntries(departements.map(({ code, name }) => [code, name]))),
           acteurs,
           follows,
@@ -79,7 +81,7 @@ export function applySearch(
       db("search_terms as term")
         .select(db.raw("1"))
         .whereRaw("strpos(searchable_dossiers.search_text, term.term) = 0")
-        .whereRaw("not coalesce(term.term_index = any(searchable_dossiers.species_terms), false)"),
+        .whereRaw("(coalesce(searchable_dossiers.species_terms, 0) & term.mask) = 0"),
     );
 }
 
@@ -95,18 +97,21 @@ function addSpeciesCoverage(root: Knex.QueryBuilder, db: Knex, terms: string[]) 
         ),
       ),
   );
+  // The 20-term search limit fits in one integer. Combine matches per species first, then
+  // per dossier, so even broad searches produce at most one row per impact.
   root.withMaterialized(
     "search_terms",
     db.raw(
-      `select * from (values ${terms.map(() => "(?::text, ?::integer)").join(", ")}) as terms(term, term_index)`,
-      terms.flatMap((term, index) => [term, index + 1]),
+      `select * from (values ${terms.map(() => "(?::text, ?::integer)").join(", ")}) as terms(term, mask)`,
+      terms.flatMap((term, index) => [term, 2 ** index]),
     ),
   );
   root.withMaterialized(
     "species_term_matches",
     db("search_species as species")
       .crossJoin(db.raw("search_terms as term"))
-      .select("species.cd_ref", "term.term_index")
+      .select("species.cd_ref", db.raw("bit_or(term.mask) as terms"))
+      .groupBy("species.cd_ref")
       .whereRaw("strpos(species.text, term.term) > 0"),
   );
   // A single row per dossier keeps both row cardinality and join planning independent of term count.
@@ -115,7 +120,7 @@ function addSpeciesCoverage(root: Knex.QueryBuilder, db: Knex, terms: string[]) 
     db("impact_espece as impact")
       .join("species_term_matches as matches", "matches.cd_ref", "impact.cd_ref")
       .select("impact.dossier")
-      .select(db.raw("array_agg(distinct matches.term_index) as terms"))
+      .select(db.raw("bit_or(matches.terms) as terms"))
       .groupBy("impact.dossier"),
   );
 }

@@ -33,13 +33,15 @@ export function filteredQuery(
   scope: DossiersListScope,
 ) {
   const root = scopedQuery(db, userId, scope);
+  const needsViewed = params.nouveaute === "oui" || params.nouveaute === "non";
+  const hasDateRange = Boolean(params.dateStart || params.dateEnd);
   const needsNotification =
     params.sort === "lastModified" ||
-    params.dateField === "lastModified" ||
-    params.nouveaute === "oui" ||
-    params.nouveaute === "non";
-  const needsPhase = params.phase.length > 0 || params.dateField === "phaseStart";
-  if (needsNotification) root.withMaterialized("notification_dates", notificationDates(db, userId));
+    (hasDateRange && params.dateField === "lastModified") ||
+    needsViewed;
+  const needsPhase = params.phase.length > 0 || (hasDateRange && params.dateField === "phaseStart");
+  if (needsNotification)
+    root.withMaterialized("notification_dates", notificationDates(db, userId, needsViewed));
   if (needsPhase)
     root.withMaterialized(
       "latest_phase",
