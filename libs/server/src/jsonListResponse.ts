@@ -22,7 +22,7 @@ function encodingWeights(acceptEncoding: string | null): Map<string, number> {
 }
 
 /** Keep list payloads private and uncached, and compress them only when the client accepts it. */
-export async function dossierListResponse(
+export async function jsonListResponse(
   data: unknown,
   acceptEncoding: string | null,
 ): Promise<Response> {

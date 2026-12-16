@@ -48,7 +48,7 @@ async function expectContainedForm(page: Page) {
 for (const width of [320, 375, 768, 1440]) {
   test(`les options longues restent dans le formulaire à ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.route("**/api/especes-protegees", (route) =>
+    await page.route("**/api/especes-protegees?documents=0", (route) =>
       route.fulfill({
         json: [
           {
@@ -132,5 +132,12 @@ for (const width of [320, 375, 768, 1440]) {
     await expect(method.first()).toContainText(methodLabel!);
     await expect(page.getByRole("spinbutton", { name: "Nids", exact: true })).toHaveValue("2");
     await expectContainedForm(page);
+    if (width === 1440) {
+      await page.getByRole("button", { name: "Valider ma saisie" }).click();
+      const download = page.waitForEvent("download");
+      await page.getByRole("button", { name: /Télécharger le document récapitulatif/u }).click();
+      expect((await download).suggestedFilename()).toMatch(/\.ods$/u);
+      expect(await (await download).failure()).toBeNull();
+    }
   });
 }

@@ -11,8 +11,8 @@
 </svelte:head>
 
 <div class="flex flex-col gap-4">
-  {#if data.unmatched.length}
-    <UnmatchedDossiers dossiers={data.unmatched} />
+  {#if data.unmatched.total}
+    <UnmatchedDossiers unmatched={data.unmatched} />
   {/if}
   <ListDossiers />
 </div>

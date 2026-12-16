@@ -1,8 +1,18 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import Pagination from "#lib/components/Pagination.svelte";
   import { departementName } from "@pitchou/common/departements.ts";
   import type { PageData } from "./$types";
 
-  let { dossiers }: { dossiers: PageData["unmatched"] } = $props();
+  let { unmatched }: { unmatched: PageData["unmatched"] } = $props();
+
+  function goToPage(number: number) {
+    const url = new URL(page.url.href);
+    url.searchParams.set("unmatchedPage", String(number));
+    url.hash = "unmatched-dossiers";
+    void goto(url);
+  }
 </script>
 
 <aside
@@ -17,8 +27,8 @@
     ></span>
     <div>
       <h2 id="unmatched-dossiers-title" class="m-0 text-base font-semibold">
-        {dossiers.length}
-        {dossiers.length === 1 ? "dossier sans groupe" : "dossiers sans groupe"}
+        {unmatched.total}
+        {unmatched.total === 1 ? "dossier sans groupe" : "dossiers sans groupe"}
       </h2>
       <p class="m-0 mt-1 text-sm text-[var(--text-mention-grey)]">
         Un département principal et un groupe actif couvrant ce département sont nécessaires pour
@@ -37,7 +47,7 @@
         </tr>
       </thead>
       <tbody>
-        {#each dossiers as dossier (dossier.id)}
+        {#each unmatched.items as dossier (dossier.id)}
           <tr class="border-t border-[var(--border-default-grey)]">
             <th scope="row" class="px-4 py-3 text-left font-normal">
               <a class="fr-link" href={`/dossiers/${dossier.id}`}>
@@ -67,4 +77,14 @@
       </tbody>
     </table>
   </div>
+  {#if unmatched.pageCount > 1}
+    <div class="p-3">
+      <Pagination
+        current={unmatched.page}
+        total={unmatched.pageCount}
+        label="Pagination des dossiers sans groupe"
+        onChange={goToPage}
+      />
+    </div>
+  {/if}
 </aside>

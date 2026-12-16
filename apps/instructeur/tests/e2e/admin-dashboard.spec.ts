@@ -118,3 +118,25 @@ test("dashboard links to pending work, respects access and clears resolved alert
     );
   }
 });
+
+test("admin can browse all unassigned dossiers one page at a time", async ({
+  page,
+  db,
+  loginAs,
+}) => {
+  const admin = await createInstructeurWithCapToGroup(db);
+  await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+  await db.raw(
+    "insert into dossier(name,source) select 'Test '||n, 'onagre' from generate_series(1,21) n",
+  );
+  await loginAs(admin.codeAcces);
+  await page.goto(E2E_ADMIN_BASE_URL + "/dossiers#unmatched-dossiers");
+  const section = page.locator("#unmatched-dossiers");
+  await expect(section.getByRole("heading")).toHaveText("21 dossiers sans groupe");
+  await expect(section.locator("tbody tr")).toHaveCount(20);
+  await section.getByRole("button", { name: "Page suivante" }).click();
+  await expect(section.locator("tbody tr")).toHaveCount(1);
+  await expect(section.getByRole("link", { name: "Test 21", exact: true })).toBeVisible();
+  await section.getByRole("button", { name: "Page précédente" }).click();
+  await expect(section.locator("tbody tr")).toHaveCount(20);
+});

@@ -104,7 +104,12 @@ test("assigning a dossier adds and removes followers and marks it as new", async
   ).toBeVisible();
   await followerSelector.fill(memberTwo.email);
   await dialog.getByRole("option", { name: memberTwo.email, exact: true }).click();
-  await dialog.getByRole("button", { name: "Attribuer le dossier" }).click();
+  // Finish the list refresh before switching accounts. Its responses renew the assigner's cookie.
+  await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/dossiers/page"),
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/dossiers/options"),
+    dialog.getByRole("button", { name: "Attribuer le dossier" }).click(),
+  ]);
   await expect(dialog).toBeHidden();
 
   await expect

@@ -1,4 +1,5 @@
 import { error, json } from "@sveltejs/kit";
+import { optionalDossierId } from "#lib/server/dossierListRequest.ts";
 import type { RequestHandler } from "./$types";
 import { requireUserId, requireDossierAccessLevel, lockDossierAccess } from "#lib/server/auth.ts";
 import { readJsonObject, rejectUnknownProperties } from "#lib/server/requestValidation.ts";
@@ -61,9 +62,15 @@ function parseNotificationUpdate(value: Record<string, unknown>): NotificationUp
   return value as NotificationUpdate;
 }
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
   const userId = requireUserId(locals);
-  return json(await getNotificationsForUser(userId));
+  return json(
+    await getNotificationsForUser(
+      userId,
+      directDatabaseConnection,
+      optionalDossierId(url.searchParams),
+    ),
+  );
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {

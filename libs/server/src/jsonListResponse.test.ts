@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
-import { dossierListResponse } from "./dossierListResponse.ts";
+import { jsonListResponse } from "./jsonListResponse.ts";
 
 const data = [
   {
@@ -29,7 +29,7 @@ test.each([
 ])(
   "compresses accepted large responses with %s without changing their JSON bytes",
   async (acceptEncoding) => {
-    const response = await dossierListResponse(data, acceptEncoding);
+    const response = await jsonListResponse(data, acceptEncoding);
     const compressed = Buffer.from(await response.arrayBuffer());
     expect(response.status).toBe(200);
     expect(response.headers.get("content-encoding")).toBe("gzip");
@@ -52,7 +52,7 @@ test.each([
 ])(
   "keeps the original JSON when gzip is declined or less preferred with %s",
   async (acceptEncoding) => {
-    const response = await dossierListResponse(data, acceptEncoding);
+    const response = await jsonListResponse(data, acceptEncoding);
     expect(response.status).toBe(200);
     expect(response.headers.has("content-encoding")).toBe(false);
     expect(Number(response.headers.get("content-length"))).toBe(
@@ -65,10 +65,10 @@ test.each([
 
 test("keeps small responses uncompressed, unless identity is forbidden", async () => {
   const small = [{ id: 42, name: "Écureuil" }];
-  const response = await dossierListResponse(small, "gzip");
+  const response = await jsonListResponse(small, "gzip");
   expect(response.headers.has("content-encoding")).toBe(false);
   expect(await response.json()).toEqual(small);
-  const compressed = await dossierListResponse(small, "gzip, identity;q=0");
+  const compressed = await jsonListResponse(small, "gzip, identity;q=0");
   expect(compressed.headers.get("content-encoding")).toBe("gzip");
   expect(JSON.parse(gunzipSync(await compressed.arrayBuffer()).toString())).toEqual(small);
 });
@@ -76,7 +76,7 @@ test("keeps small responses uncompressed, unless identity is forbidden", async (
 test.each(["gzip;q=0, identity;q=0", "br, *;q=0"])(
   "rejects a response when neither gzip nor identity is acceptable with %s",
   async (acceptEncoding) => {
-    const response = await dossierListResponse(data, acceptEncoding);
+    const response = await jsonListResponse(data, acceptEncoding);
     expect(response.status).toBe(406);
     expect(await response.text()).toBe("");
     expect(response.headers.has("content-encoding")).toBe(false);
@@ -85,5 +85,5 @@ test.each(["gzip;q=0, identity;q=0", "br, *;q=0"])(
 );
 
 test("propagates serialization errors before returning a response", async () => {
-  await expect(dossierListResponse({ id: 1n }, "gzip")).rejects.toBeInstanceOf(TypeError);
+  await expect(jsonListResponse({ id: 1n }, "gzip")).rejects.toBeInstanceOf(TypeError);
 });

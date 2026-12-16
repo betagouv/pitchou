@@ -96,10 +96,27 @@ async function publishNotification(notification: DossierNotification): Promise<v
     store.notificationByDossier.set(notification.dossier, formatNotification(notification));
 }
 
-export async function refreshNotifications() {
+export async function refreshNotifications(dossierId?: DossierId) {
   const capability = store.capabilities.listerNotifications;
   if (!capability) return;
   const session = notificationSession();
+  if (dossierId !== undefined) {
+    // Read after earlier writes, without making navigation or acknowledgments wait for this GET.
+    const version = (session.versions.get(dossierId) ?? 0) + 1;
+    session.versions.set(dossierId, version);
+    const current = () =>
+      session.capabilities === store.capabilities && session.versions.get(dossierId) === version;
+    await session.pending.get(dossierId)?.catch(() => {});
+    if (!current()) return;
+    const notifications = await capability(dossierId);
+    if (!current()) return;
+    const notification = notifications.find((item) => item.dossier === dossierId);
+    await enqueueNotificationRequest(dossierId, async () => {
+      if (notification) await publishNotification(notification);
+      else store.notificationByDossier.delete(dossierId);
+    });
+    return;
+  }
   const listVersion = ++session.listVersion;
   const versions = new Map(session.versions);
   // Read after requests already in flight, especially acknowledgments whose

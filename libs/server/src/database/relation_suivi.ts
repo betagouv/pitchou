@@ -94,7 +94,7 @@ export function findFollowerUser(
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<any[]> {
   return databaseConnection("auth_user as u")
-    .join(dossierAccessQuery(userId, databaseConnection).as("access"), function () {
+    .join(dossierAccessQuery(userId, databaseConnection, [dossierId]).as("access"), function () {
       this.on("access.dossier", databaseConnection.raw("?", [dossierId]));
     })
     .select("access.dossier as dossier_id", "u.id as personne_id")

@@ -7,18 +7,14 @@ import type { PitchouInstructeurCapabilities } from "@pitchou/types/capabilities
 export async function getRelationSuivis(
   dossierListCap: UserId,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
+  dossierIds?: DossierId[],
 ): Promise<ReturnType<PitchouInstructeurCapabilities["listFollowRelations"]>> {
-  const rows = await databaseConnection("dossier")
-    .select(["dossier.id as dossier", "personne.email as email"])
-    .join(
-      dossierAccessQuery(dossierListCap, databaseConnection).as("access"),
-      "access.dossier",
-      "dossier.id",
-    )
-    .leftJoin("edge_personne_follows_dossier", {
-      "edge_personne_follows_dossier.dossier": "dossier.id",
-    })
-    .leftJoin("auth_user as personne", { "personne.id": "edge_personne_follows_dossier.personne" })
+  const rows = await databaseConnection(
+    dossierAccessQuery(dossierListCap, databaseConnection, dossierIds).as("access"),
+  )
+    .select("access.dossier", "personne.email")
+    .join("edge_personne_follows_dossier as f", "f.dossier", "access.dossier")
+    .join("auth_user as personne", "personne.id", "f.personne")
     .whereNotNull("email")
     .where(function () {
       this.whereNot("access.access", "lecture").orWhere("personne.id", dossierListCap);

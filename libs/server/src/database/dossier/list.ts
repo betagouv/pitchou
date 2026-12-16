@@ -10,7 +10,8 @@ import { directDatabaseConnection } from "../../database.ts";
 import { getNotificationsForUser } from "../notification.ts";
 import { getDossiersSummariesForUser } from "./summary.ts";
 import { readParams } from "./list/params.ts";
-import { filteredQuery, pageQuery, scopedQuery } from "./list/query.ts";
+import { getRelationSuivis } from "../capabilities.ts";
+import { filteredQuery, pageQuery } from "./list/query.ts";
 import { loadOptions } from "./list/options.ts";
 
 /** Each SQL statement of a list, options or export read is cancelled past this duration. */
@@ -58,23 +59,10 @@ export async function getDossiersListPage(
       const followRelations: DossiersListPage["followRelations"] = [];
       let notifications: DossiersListPage["notifications"] = [];
       if (ids.length > 0) {
-        const followers: { dossier: DossierId; email: string }[] = await scopedQuery(
-          trx,
-          userId,
-          scope,
-        )
-          .from("scoped_dossiers as access")
-          .join("edge_personne_follows_dossier as f", "f.dossier", "access.id")
-          .join("auth_user as u", "u.id", "f.personne")
-          .select("f.dossier", "u.email")
-          .whereNotNull("u.email")
-          .whereIn("access.id", ids)
-          .where(function () {
-            this.whereNot("access.access", "lecture").orWhere("f.personne", userId);
-          });
-        const byEmail = Map.groupBy(followers, ({ email }) => email);
-        for (const [email, follows] of byEmail)
-          followRelations.push([email, follows.map(({ dossier }) => dossier)]);
+        // These ids have already passed the scope filter in this repeatable-read snapshot.
+        const followers = await getRelationSuivis(userId, trx, ids);
+        for (const { personneEmail, followedDossierIds } of followers)
+          followRelations.push([personneEmail!, followedDossierIds]);
         notifications = await getNotificationsForUser(userId, trx, ids);
       }
       return { ...result, items, pageSize: query.pageSize, followRelations, notifications };

@@ -11,6 +11,7 @@
     "@odfjs/odfjs": "catalog:",
     "@pitchou/types": "workspace:*",
     "date-fns": "catalog:",
+    "fflate": "catalog:",
     "xlsx": "catalog:"
   },
   "devDependencies": {

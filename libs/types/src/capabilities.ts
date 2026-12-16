@@ -106,9 +106,9 @@ export interface PitchouInstructeurCapabilities {
     dossierId: DossierFull["id"],
     readOnly?: boolean,
   ) => Promise<DossierFull>;
-  listFollowRelations: () => Promise<
-    { personneEmail: Personne["email"]; followedDossierIds: Dossier["id"][] }[]
-  >;
+  listFollowRelations: (
+    dossierId?: Dossier["id"],
+  ) => Promise<{ personneEmail: Personne["email"]; followedDossierIds: Dossier["id"][] }[]>;
   updateFollowRelation: (
     direction: "suivre" | "laisser",
     personneEmail: NonNullable<Personne["email"]>,
@@ -160,7 +160,7 @@ export interface PitchouInstructeurCapabilities {
   creerEvenementMetrique: (evenement: EvenementMetrique) => Promise<void>;
   /** The instructeur's last 3 distinct search-bar texts, most recent first */
   listRecentSearches: () => Promise<string[]>;
-  listerNotifications: () => Promise<DossierNotification[]>;
+  listerNotifications: (dossierId?: Dossier["id"]) => Promise<DossierNotification[]>;
   updateNotificationForDossier: (notification: NotificationUpdate) => Promise<DossierNotification>;
 }
 

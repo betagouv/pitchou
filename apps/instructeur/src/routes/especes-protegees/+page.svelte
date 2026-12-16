@@ -1,10 +1,10 @@
 <script lang="ts">
   import Loader from "@pitchou/ui/Loader.svelte";
-  import { loadEspecesProtegeesList } from "#lib/especes/activitesMethodesMoyensDePoursuite.ts";
+  import { loadSpeciesCatalogue } from "#lib/especes/activitesMethodesMoyensDePoursuite.ts";
 
   import ListEspecesProtegees from "./ListEspecesProtegees.svelte";
 
-  const initP = loadEspecesProtegeesList();
+  const initP = loadSpeciesCatalogue();
 </script>
 
 <svelte:head>
@@ -13,8 +13,8 @@
 
 {#await initP}
   <Loader></Loader>
-{:then { espèceByCD_REF: especeByCD_REF }}
-  <ListEspecesProtegees especes={[...especeByCD_REF.values()]} />
+{:then especes}
+  <ListEspecesProtegees {especes} />
 {:catch error}
   <div class="fr-alert fr-alert--error fr-mb-3w">
     <h3 class="fr-alert__title">Erreur lors du chargement des espèces protégées :</h3>

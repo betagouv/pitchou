@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "@pitchou/ui/Loader.svelte";
   import SaisieEspeces from "./SaisieEspeces.svelte";
   import {
     importDescriptionMenacesEspecesFromOdsArrayBuffer,
@@ -9,10 +10,15 @@
     loadActivitesMethodesMoyensDePoursuite,
   } from "#lib/especes/activitesMethodesMoyensDePoursuite.ts";
 
-  const initP = Promise.all([loadEspecesProtegeesList(), loadActivitesMethodesMoyensDePoursuite()]);
+  function loadReferences() {
+    return Promise.all([loadEspecesProtegeesList(), loadActivitesMethodesMoyensDePoursuite()]);
+  }
+  let initP = $state.raw(loadReferences());
 </script>
 
-{#await initP then [especesData, actMetTrans]}
+{#await initP}
+  <div role="status"><Loader />Chargement des espèces protégées…</div>
+{:then [especesData, actMetTrans]}
   {@const {
     espècesProtégéesParClassification: especesProtegeesParClassification,
     espèceByCD_REF: especeByCD_REF,
@@ -47,4 +53,9 @@
       []}
     floresAtteintes={(etresVivantsAtteints && etresVivantsAtteints["flore"]) || []}
   />
+{:catch}
+  <div class="fr-alert fr-alert--error" role="alert">
+    <p>Impossible de charger les espèces protégées ou les types d’impact.</p>
+    <button class="fr-btn fr-mt-2w" onclick={() => (initP = loadReferences())}>Réessayer</button>
+  </div>
 {/await}

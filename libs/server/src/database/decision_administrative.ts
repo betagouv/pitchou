@@ -75,7 +75,9 @@ export function getDecisionsAdministratives(
     })
     .whereIn(
       "dossier",
-      dossierAccessQuery(cap_dossier, databaseConnection).clearSelect().select("dossier.id"),
+      dossierAccessQuery(cap_dossier, databaseConnection, dossierIds)
+        .clearSelect()
+        .select("dossier.id"),
     );
 }
 

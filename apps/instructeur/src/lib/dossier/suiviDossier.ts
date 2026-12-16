@@ -47,7 +47,7 @@ export function instructeurFollowsDossier(
 
     // The metric event is recorded server-side, with the historique entry.
     try {
-      await loadNotificationByDossierForCurrentInstructeur();
+      await loadNotificationByDossierForCurrentInstructeur(dossierId);
     } catch (error) {
       console.warn("Failed to reload dossier notifications", error);
     }
@@ -80,7 +80,7 @@ export function instructeurLeavesDossier(
     }
 
     try {
-      await loadNotificationByDossierForCurrentInstructeur();
+      await loadNotificationByDossierForCurrentInstructeur(dossierId);
     } catch (error) {
       console.warn("Failed to reload dossier notifications", error);
     }

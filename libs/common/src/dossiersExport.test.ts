@@ -182,3 +182,13 @@ test("exports the local DDEP calendar day while leaving an unknown creation date
   expect(row[3]).toBe("");
   expect(row[dossiersExportHeaders.indexOf("Date de dépôt du DDEP")]).toBe("15/07/2026");
 });
+
+test("ODS starts with an uncompressed MIME marker and no ZIP extra field", () => {
+  const bytes = tableToOds([["Dossier"]]);
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  expect(header.getUint32(0, true)).toBe(0x04034b50);
+  expect(header.getUint16(8, true)).toBe(0);
+  expect(header.getUint16(28, true)).toBe(0);
+  const marker = "mimetypeapplication/vnd.oasis.opendocument.spreadsheet";
+  expect(new TextDecoder().decode(bytes.subarray(30, 30 + marker.length))).toBe(marker);
+});

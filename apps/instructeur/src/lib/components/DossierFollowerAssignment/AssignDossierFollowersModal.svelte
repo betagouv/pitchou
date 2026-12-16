@@ -88,7 +88,7 @@
 
       const notificationPromise = onSaved
         ? undefined
-        : loadNotificationByDossierForCurrentInstructeur();
+        : loadNotificationByDossierForCurrentInstructeur(dossierId);
       notificationPromise?.catch((error) =>
         console.warn("Failed to reload dossier notifications", error),
       );

@@ -7,10 +7,39 @@ import type { EspeceProtegee } from "@pitchou/types/especes.d.ts";
 import type { default as EspeceProtegeeRow } from "@pitchou/types/database/public/EspeceProtegee.ts";
 import type { ReferentielRows } from "@pitchou/common/referentielTypeImpactMethodeMoyenDePoursuite.ts";
 
-export async function loadEspecesProtegeesList(): Promise<{
+// Let users retry a stalled form request instead of waiting for the browser's network timeout.
+const referenceTimeout = 20_000;
+
+async function fetchSpecies(withDocuments: boolean): Promise<EspeceProtegeeRow[]> {
+  const response = await fetch(
+    withDocuments ? "/api/especes-protegees" : "/api/especes-protegees?documents=0",
+    withDocuments ? undefined : { signal: AbortSignal.timeout(referenceTimeout) },
+  );
+  if (!response.ok) throw new Error("Échec du chargement des espèces protégées");
+  return response.json();
+}
+
+// The public catalogue displays citations. Keep it independent of the smaller form cache.
+let catalogue: Promise<EspeceProtegee[]> | undefined;
+
+export function loadSpeciesCatalogue() {
+  catalogue ??= fetchSpecies(true)
+    .then((rows) => rows.map((row) => dbRowToEspeceProtegee(row)))
+    .catch((error) => {
+      catalogue = undefined;
+      throw error;
+    });
+  return catalogue;
+}
+
+type SpeciesIndex = {
   espècesProtégéesParClassification: NonNullable<PitchouState["espècesProtégéesParClassification"]>;
   espèceByCD_REF: NonNullable<PitchouState["espèceByCD_REF"]>;
-}> {
+};
+
+let pendingSpecies: Promise<SpeciesIndex> | undefined;
+
+export async function loadEspecesProtegeesList(): Promise<SpeciesIndex> {
   if (store.espècesProtégéesParClassification && store.espèceByCD_REF) {
     const {
       espècesProtégéesParClassification: especesProtegeesParClassification,
@@ -23,12 +52,14 @@ export async function loadEspecesProtegeesList(): Promise<{
     };
   }
 
-  const response = await fetch("/api/especes-protegees");
-  if (!response.ok) {
-    throw new Error(`Échec du chargement des espèces protégées (${response.status})`);
-  }
-  const rows: EspeceProtegeeRow[] = await response.json();
+  pendingSpecies ??= loadSpeciesIndex().finally(() => {
+    pendingSpecies = undefined;
+  });
+  return pendingSpecies;
+}
 
+async function loadSpeciesIndex(): Promise<SpeciesIndex> {
+  const rows = await fetchSpecies(false);
   const especesProtegeesParClassification: NonNullable<
     PitchouState["espècesProtégéesParClassification"]
   > = {
@@ -102,7 +133,9 @@ let referentielRowsP: Promise<ReferentielRows> | undefined;
  */
 export function loadReferentielRows(): Promise<ReferentielRows> {
   if (!referentielRowsP) {
-    referentielRowsP = fetch("/api/referentiel-type-impact-methode-moyen-de-poursuite")
+    referentielRowsP = fetch("/api/referentiel-type-impact-methode-moyen-de-poursuite", {
+      signal: AbortSignal.timeout(referenceTimeout),
+    })
       .then((response) => {
         if (!response.ok) {
           throw new Error(

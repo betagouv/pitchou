@@ -2,10 +2,7 @@ import { error } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
 import { RequestError } from "#lib/shared/http.ts";
 import { getDossierFull } from "#lib/dossier/dossier.ts";
-import {
-  loadNotificationByDossierForCurrentInstructeur,
-  loadRelationSuivi,
-} from "#lib/shared/main.ts";
+import { loadRelationSuivi } from "#lib/shared/main.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import { requireDossierAccess } from "#lib/requireDossierAccess.ts";
 
@@ -19,14 +16,12 @@ export const load: PageLoad = async ({ params, parent, url }) => {
   await parent();
   requireDossierAccess();
 
-  loadNotificationByDossierForCurrentInstructeur();
-
   // Reading the parameter here is what makes SvelteKit re-run this load when the
   // mode changes — and the mode decides which payload the server sends.
   const readOnly = url.searchParams.get("lecture") === "1";
 
   try {
-    await Promise.all([getDossierFull(id, { readOnly }), loadRelationSuivi()]);
+    await Promise.all([getDossierFull(id, { readOnly }), loadRelationSuivi(id)]);
   } catch (failure) {
     if (failure instanceof RequestError && [401, 403, 404].includes(failure.status))
       error(failure.status, "Ce dossier n’est pas accessible.");

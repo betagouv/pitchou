@@ -15,16 +15,33 @@
     style,
   }: Props = $props();
 
+  let downloading = $state(false);
+  let failed = $state(false);
+
   async function onClick() {
-    const link = document.createElement("a");
-    link.download = makeFilename();
-    link.href = URL.createObjectURL(await makeFileContentBlob());
-    document.body.append(link);
-    link.click();
-    link.remove();
+    downloading = true;
+    failed = false;
+    try {
+      const link = document.createElement("a");
+      link.download = makeFilename();
+      link.href = URL.createObjectURL(await makeFileContentBlob());
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    } catch {
+      failed = true;
+    } finally {
+      downloading = false;
+    }
   }
 </script>
 
-<button class={classname} onclick={onClick} {style}>
+<button type="button" class={classname} onclick={onClick} disabled={downloading} {style}>
   {label}
 </button>
+{#if failed}
+  <p role="alert" class="fr-error-text">
+    Le téléchargement a échoué. Vérifiez votre connexion et réessayez.
+  </p>
+{/if}

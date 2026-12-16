@@ -179,7 +179,7 @@ export function getAvisExpertFilesForUser(
     })
     .whereIn(
       "dossier",
-      dossierAccessQuery(userId, databaseConnection).clearSelect().select("dossier.id"),
+      dossierAccessQuery(userId, databaseConnection, dossierIds).clearSelect().select("dossier.id"),
     );
 }
 
