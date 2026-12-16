@@ -11,6 +11,7 @@
   };
   let { id, groups, selected, saving }: Props = $props();
   const assigned = $derived(groups.filter((group) => selected.has(group.id)));
+  const keepLastGroup = $derived(assigned.length === 1 && groups.some((group) => group.assigned));
   const available = $derived(groups.filter((group) => !selected.has(group.id)).map(groupOption));
 </script>
 
@@ -45,7 +46,7 @@
           class="flex min-h-12 items-center justify-between gap-4 border-b border-[color:var(--border-default-grey)] fr-py-1w fr-px-2w last:border-b-0"
         >
           <span class="min-w-0 [overflow-wrap:anywhere]">{group.name}</span>
-          {#if assigned.length > 1}
+          {#if !keepLastGroup}
             <button
               type="button"
               class="fr-btn fr-btn--tertiary-no-outline fr-btn--sm fr-icon-close-line flex-none"
@@ -58,7 +59,7 @@
         </li>
       {/each}
     </ul>
-    {#if assigned.length === 1}
+    {#if keepLastGroup}
       <p class="fr-hint-text fr-mt-1w fr-mb-0">
         Le dossier doit rester attribué à au moins un groupe instructeur.
       </p>

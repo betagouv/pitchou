@@ -67,3 +67,45 @@ test("an old or unversioned acknowledgment leaves the next group arrival unread"
   expect(await acknowledge()).toEqual({ detected_at: second });
   expect(await acknowledge(second)).toBeNull();
 });
+
+test("an assignment refreshes the receiving group's session but leaves unrelated groups alone", async () => {
+  const { actor, receiver, read, save } = await setup();
+  async function revision(cap: string) {
+    const response = await fetchAuthenticated(cap, INTEGRATION_BASE_URL + "/api/session");
+    expect(response.status).toBe(200);
+    return (await response.json()).authorizationVersion;
+  }
+  const original = await revision(actor.cap);
+  const before = await revision(receiver.cap);
+  const share = await save((await read()).version, [actor.groupeId, receiver.groupeId]);
+  expect(share.status).toBe(200);
+  expect(await share.json()).toEqual({ previous: original, current: original });
+  const granted = await revision(receiver.cap);
+  expect(granted).not.toEqual(before);
+  expect((await save((await read()).version, [actor.groupeId])).status).toBe(200);
+  expect(await revision(receiver.cap)).not.toEqual(granted);
+  expect(await revision(actor.cap)).toEqual(original);
+});
+
+test("a stale choice cannot overwrite a new exclusion or use outdated departments", async () => {
+  const { actor, receiver, dossier, read, save } = await setup();
+  const selection = [actor.groupeId, receiver.groupeId];
+  const initial = await read();
+  await db("groupe_departement").insert({
+    groupe_instructeurs: receiver.groupeId,
+    department: "44",
+  });
+  expect((await save(initial.version, selection)).status).toBe(409);
+  const current = await read();
+  await db("dossier_group_override").insert({
+    dossier,
+    groupe_instructeurs: receiver.groupeId,
+    mode: "exclude",
+    access_level: "instruct",
+  });
+  expect((await save(current.version, selection, [actor.email])).status).toBe(409);
+  expect(await db("dossier_group_override").where({ dossier })).toMatchObject([
+    { mode: "exclude" },
+  ]);
+  expect(await db("edge_personne_follows_dossier").where({ dossier })).toHaveLength(0);
+});

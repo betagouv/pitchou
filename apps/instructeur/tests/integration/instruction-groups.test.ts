@@ -5,11 +5,12 @@ import { db } from "../setup/db.ts";
 import { sessionUserId } from "../helpers/auth.ts";
 import {
   attachDossierToGroupe,
+  createCapDossier,
   createDossier,
   createGroupeInstructeurs,
+  createPersonne,
 } from "../factories/index.ts";
 import { notificationFor } from "./dossier-followers-http.ts";
-
 import { setup } from "./instruction-groups.ts";
 
 test("a transfer marks even a historical dossier new only for the receiving group", async () => {
@@ -51,20 +52,22 @@ test("a transfer marks even a historical dossier new only for the receiving grou
       db,
     ),
   ).toContain(dossier);
-  expect(
-    await db("email_notification_outbox").where({
-      personne: receiver.id,
-      dossier,
-      kind: "arrival",
-    }),
-  ).toMatchObject([
-    {
-      attempt_count: 1,
-      message: {
-        htmlContent: expect.stringContaining("attribué à votre groupe instructeur"),
+  await expect
+    .poll(() =>
+      db("email_notification_outbox").where({
+        personne: receiver.id,
+        dossier,
+        kind: "arrival",
+      }),
+    )
+    .toMatchObject([
+      {
+        attempt_count: 1,
+        message: {
+          htmlContent: expect.stringContaining("attribué à votre groupe instructeur"),
+        },
       },
-    },
-  ]);
+    ]);
   expect(await db("edge_personne_follows_dossier").where({ dossier })).toMatchObject([
     { personne: actor.id },
   ]);
@@ -108,6 +111,37 @@ test("rejects empty, hidden, duplicated and unauthorized changes without side ef
   expect(await db("dossier_group_override").where({ dossier })).toMatchObject([
     { access_level: "read" },
   ]);
+});
+
+test("a direct instructor can transfer a dossier without changing a read-only grant", async () => {
+  const { receiver, dossier, load, save } = await setup();
+  const instructor = await createPersonne(db);
+  const { cap } = await createCapDossier(db, instructor.codeAcces);
+  const reader = await createGroupeInstructeurs(db, { name: "Lecture" });
+  const grant = { dossier, groupe_instructeurs: reader.id, mode: "include", access_level: "read" };
+  await changeAssignments(db, async (trx) => {
+    await trx("dossier_user_access").insert({
+      dossier,
+      user_id: instructor.id,
+      access_level: "instruct",
+    });
+    await trx("dossier_group_override").insert(grant);
+  });
+  const assignment = await load(cap);
+  expect(assignment.status).toBe(200);
+  const { version, groups } = await assignment.json();
+  expect(groups).not.toContainEqual(expect.objectContaining({ id: reader.id }));
+  const transfer = await save(version, [receiver.groupeId], undefined, cap);
+  expect(transfer.status).toBe(200);
+  expect(await transfer.json()).toMatchObject({ current: expect.any(String) });
+  expect(await db("dossier_group_override").where(grant)).toHaveLength(1);
+  expect(
+    await db("edge_groupe_instructeurs__dossier").where({
+      dossier,
+      groupe_instructeurs: reader.id,
+      access_level: "read",
+    }),
+  ).toHaveLength(1);
 });
 
 test("a transfer changes only the selected dossier in a project", async () => {

@@ -7,6 +7,7 @@ import { SCHEMA_DS_88444 } from "#lib/shared/dataPaths.ts";
 
 import createCapObjectFromURLs from "#lib/shared/createCapObjectFromURLs.ts";
 import { sendEvenement } from "#lib/shared/aarri.ts";
+import { readCommentDraft, reloadAfterAccessChange } from "#lib/dossier/commentDraft.ts";
 import { refreshNotifications } from "#lib/dossier/notification.ts";
 
 import type {
@@ -92,13 +93,14 @@ let authorizationVersion: string | undefined;
 let pendingAssignment: Promise<unknown> | undefined;
 
 // Only accept the authorization change made by this tab and only while the
-// actor can still instruct the whole project. Reload for any other change.
+// actor can still instruct this dossier. Reload for any other change.
 export async function applyGroupAssignment(request: Promise<AssignmentAuthorization | undefined>) {
   pendingAssignment = request;
   try {
     const change = await request;
     if (!change?.current || change.previous !== authorizationVersion) {
-      window.location.reload();
+      if (change?.current) reloadAfterAccessChange();
+      else window.location.reload();
       return false;
     }
     authorizationVersion = change.current;
@@ -117,11 +119,11 @@ async function refreshAuthorization(): Promise<void> {
     const response = await fetch("/api/session");
     const current = response.ok ? await response.json() : null;
     if (pendingAssignment || version !== authorizationVersion) return refreshAuthorization();
-    if (
-      (response.status === 401 && store.identité) ||
-      (current && current.authorizationVersion !== authorizationVersion)
-    )
-      window.location.reload();
+    if (response.status === 401 && store.identité) window.location.reload();
+    else if (current && current.authorizationVersion !== authorizationVersion) {
+      if (current.identité?.email === store.identité?.email) reloadAfterAccessChange();
+      else window.location.reload();
+    }
   } catch {
     /* A disconnected browser will retry on the next focus. */
   }
@@ -162,6 +164,7 @@ function initCapabilities() {
 }
 
 export function init() {
+  readCommentDraft();
   window.addEventListener("focus", refreshAuthorization);
   return Promise.all([
     removeStorage(PITCHOU_SECRET_STORAGE_KEY).then(() => initCapabilities()),

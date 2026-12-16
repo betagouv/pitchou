@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { takeCommentDraft, trackCommentDraft } from "#lib/dossier/commentDraft.ts";
   import { tick } from "svelte";
   import { setDossierFull, store } from "#lib/state/store.svelte.ts";
   import { recordLocalWrite } from "#lib/dossier/dossier.ts";
@@ -23,6 +24,10 @@
   let errorMessage = $state("");
   let newCommentInput: HTMLTextAreaElement | undefined = $state();
 
+  $effect(() =>
+    trackCommentDraft({ dossier: dossier.id, email, newContent, editingId, editContent }),
+  );
+
   $effect(() => {
     let active = true;
     invalidateList = () => {
@@ -32,6 +37,8 @@
       .listerCommentaires?.(dossier.id)
       .then((list) => {
         if (!active) return;
+        const draft = takeCommentDraft(dossier.id, email, list);
+        if (draft && !readOnly.current) ({ newContent, editingId, editContent } = draft);
         commentaires = list;
         loaded = true;
       })

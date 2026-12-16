@@ -100,3 +100,25 @@ test("share a dossier by department, keep both drafts and notify the receiving g
   await expect(dialog.getByText("DREAL Bretagne")).toBeVisible();
   await expect(dialog.getByText("DREAL Pays de la Loire")).toBeVisible();
 });
+
+test("rechecking group access preserves a draft on a different dossier", async ({ page, db }) => {
+  const actor = await createInstructeurWithDossier(db);
+  await loginBrowser(page, db, actor.codeAcces, `/dossier/${actor.dossier.id}?tab=instruction`);
+  const comment = page.getByLabel("Laissez un commentaire");
+  await comment.fill("Brouillon de mon dossier");
+  await db("administration_event").insert({
+    actor: actor.id,
+    action: "dossier_assignment_saved",
+    data: JSON.stringify({
+      dossier: actor.dossier.id + 1,
+      groupe_instructeurs: actor.groupeId.toUpperCase(),
+    }),
+  });
+  const reload = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame());
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await reload;
+  await expect(comment).toHaveValue("Brouillon de mon dossier");
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("pitchou:comment-before-access-refresh")),
+  ).toBeNull();
+});

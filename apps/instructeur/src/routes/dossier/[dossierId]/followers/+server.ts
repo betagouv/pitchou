@@ -19,7 +19,6 @@ import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
 import {
   instructionScope,
-  listInstructionGroups,
   updateInstructionGroups,
 } from "@pitchou/server/dossierRouting/instructionGroups.ts";
 
@@ -65,7 +64,7 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
       if (!followers) error(403, "Accès au dossier refusé.");
       if (url.searchParams.get("includeGroups") !== "true") return json(followers);
       const scope = await instructionScope(trx, dossierId, followers);
-      return json({ followers, ...(await listInstructionGroups(trx, scope)) });
+      return json({ followers, ...scope });
     },
     { readOnly: true, isolationLevel: "repeatable read" },
   );
@@ -146,8 +145,13 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
         : null;
     return { ...updated, authorization: { previous, current } };
   });
-  if (personneEmails) await dispatchAssignmentEmailsAfterCommit(dossierId);
-  if (!result) return new Response(null, { status: 204 });
-  if (result.hasArrivals) await dispatchArrivalEmailsAfterCommit(dossierId);
+  if (!result) {
+    await dispatchAssignmentEmailsAfterCommit(dossierId);
+    return new Response(null, { status: 204 });
+  }
+  // The committed outbox is retried by the worker. Refresh access immediately
+  // even when a group has many recipients or the provider is slow.
+  if (personneEmails) void dispatchAssignmentEmailsAfterCommit(dossierId);
+  if (result.hasArrivals) void dispatchArrivalEmailsAfterCommit(dossierId);
   return json(result.authorization);
 };

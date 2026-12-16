@@ -15,6 +15,9 @@ export async function instructionScope(
     .leftJoin("edge_groupe_instructeurs__dossier as e", (join) =>
       join.on("e.groupe_instructeurs", "g.id").andOnVal("e.dossier", dossierId),
     )
+    .leftJoin("dossier_group_override as o", (join) =>
+      join.on("o.groupe_instructeurs", "g.id").andOnVal("o.dossier", dossierId),
+    )
     .where("g.active", true)
     .whereRaw("e.access_level IS DISTINCT FROM 'read'")
     .orderBy(["g.name", "g.id"])
@@ -22,30 +25,10 @@ export async function instructionScope(
       "g.id",
       "g.name",
       "g.demarche_number",
+      "o.mode",
+      "o.access_level",
       trx.raw("e.dossier IS NOT NULL as assigned"),
     );
-  const byName = Map.groupBy(rows, (row) => row.name);
-  const groups = rows.map(({ id, name, assigned, demarche_number }) => {
-    if (byName.get(name)!.length > 1) {
-      const suffix = demarche_number === null ? id.slice(0, 8) : `démarche n° ${demarche_number}`;
-      name = `${name} (${suffix})`;
-    }
-    return { id, name, assigned };
-  });
-  // Both tabs replace a selection. Include every available choice, even if
-  // the user edited only one tab, so an unseen follow cannot be removed.
-  const version = createHash("sha256")
-    .update(JSON.stringify([dossierId, rows, followers]))
-    .digest("hex");
-  return { groups, version };
-}
-
-type InstructionScope = Awaited<ReturnType<typeof instructionScope>>;
-
-export async function listInstructionGroups(
-  trx: Knex.Transaction,
-  { groups, version }: InstructionScope,
-) {
   const coverage = await trx("groupe_departement")
     .select("groupe_instructeurs", "department")
     .union(
@@ -55,14 +38,23 @@ export async function listInstructionGroups(
     )
     .orderBy("department");
   const byGroup = Map.groupBy(coverage, (row) => row.groupe_instructeurs);
-  return {
-    version,
-    groups: groups.map((group): InstructionGroup => ({
-      ...group,
-      departments: byGroup.get(group.id)?.map((row) => row.department) ?? [],
-    })),
-  };
+  const byName = Map.groupBy(rows, (row) => row.name);
+  const groups = rows.map(({ id, name, assigned, demarche_number }): InstructionGroup => {
+    if (byName.get(name)!.length > 1) {
+      const suffix = demarche_number === null ? id.slice(0, 8) : `démarche n° ${demarche_number}`;
+      name = `${name} (${suffix})`;
+    }
+    return { id, name, assigned, departments: byGroup.get(id)?.map((row) => row.department) ?? [] };
+  });
+  // Both tabs replace a selection. Include every available choice, even if
+  // the user edited only one tab, so an unseen follow cannot be removed.
+  const version = createHash("sha256")
+    .update(JSON.stringify([dossierId, rows, groups, followers]))
+    .digest("hex");
+  return { groups, version };
 }
+
+type InstructionScope = Awaited<ReturnType<typeof instructionScope>>;
 
 // A personal arrival also covers dossiers predating notification_arrival. Never reset
 // the read state of other groups or acknowledge any changes made by the applicant.
