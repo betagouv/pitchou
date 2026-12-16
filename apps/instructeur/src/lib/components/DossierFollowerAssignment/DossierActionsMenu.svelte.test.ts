@@ -102,7 +102,7 @@ test("keyboard opens on the first item, navigates all entries and restores focus
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
-test.each(["Faire suivre le dossier", "Modifier la date de la prochaine échéance"])(
+test.each(["Attribuer le dossier", "Modifier la date de la prochaine échéance"])(
   "%s still opens its dialog and restores trigger focus on close",
   async (label) => {
     render(DossierActionsMenu, props);

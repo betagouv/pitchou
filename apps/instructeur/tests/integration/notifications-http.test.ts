@@ -119,6 +119,8 @@ test("the endpoint rejects manual read/unread and client-supplied personal ident
   const { cap, dossier } = await createInstructeurWithDossier(db);
   for (const body of [
     { dossier: dossier.id, viewed: true },
+    { dossier: dossier.id, arrival: true, arrivalAt: "invalid" },
+    { dossier: dossier.id, arrivalAt: new Date().toISOString() },
     { dossier: dossier.id, viewed: false },
     { dossier: dossier.id, arrival: true, personne: 1 },
     { dossier: dossier.id, revisions: ["latest"] },

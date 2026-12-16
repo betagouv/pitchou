@@ -11,6 +11,7 @@ export function notificationEmailMessage(
     name: string | null;
     enjeu: boolean | null;
     restricted?: boolean;
+    groupArrival?: boolean;
   },
   siteUrl: string,
 ): EmailMessage {
@@ -34,7 +35,9 @@ export function notificationEmailMessage(
       : `${context.kind === "assignment" ? "Suivi dossier" : "Nouveauté"}: ${number} - ${enjeu} - ${context.name ?? "Dossier sans titre"}`;
   const introduction =
     context.kind === "arrival"
-      ? "Un nouveau dossier vient d’arriver dans Pitchou et attend d'être suivi par un-e instructeur-trice:"
+      ? context.groupArrival
+        ? "Ce dossier a été attribué à votre groupe instructeur dans Pitchou."
+        : "Un nouveau dossier vient d’arriver dans Pitchou et attend d'être suivi par un-e instructeur-trice:"
       : context.kind === "assignment"
         ? "Vous suivez désormais ce dossier dans Pitchou:"
         : "Il y a du nouveau sur votre dossier:";

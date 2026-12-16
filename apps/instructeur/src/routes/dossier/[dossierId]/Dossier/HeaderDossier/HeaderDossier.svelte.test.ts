@@ -120,7 +120,7 @@ test("the header has no demande selector, and the actions menu omits demande cha
   render(HeaderDossier, props());
   await fireEvent.click(screen.getByRole("button", { name: /Plus d’actions/u }));
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent?.trim())).toEqual([
-    "Faire suivre le dossier",
+    "Attribuer le dossier",
     "Ajouter une pièce jointe",
     "Voir le dossier en lecture seule",
   ]);

@@ -65,7 +65,7 @@ export async function getNotificationsForUser(
     aggregateNotification(
       dossier,
       byDossier.get(dossier),
-      arrivalByDossier.get(dossier),
+      byDossier.get(dossier)?.group_arrival_at ?? arrivalByDossier.get(dossier),
       actionsByDossier.get(dossier) ?? [],
       latestByDossier.get(dossier) ?? null,
     ),
@@ -95,7 +95,13 @@ export async function updateNotificationDossier(
           viewed_at: new Date(),
         })
         .onConflict(["dossier", "personne"])
-        .merge(["arrival_viewed", "viewed_at"]);
+        .merge(["arrival_viewed", "viewed_at"])
+        // Older clients can acknowledge the original arrival only. A delayed
+        // timer must never clear a more recent transfer to the same person.
+        .whereRaw(
+          "notification.group_arrival_at IS NULL OR date_trunc('milliseconds', notification.group_arrival_at) = ?::timestamptz",
+          [update.arrivalAt ?? null],
+        );
     }
     if (update.followRevision) {
       await trx("notification")

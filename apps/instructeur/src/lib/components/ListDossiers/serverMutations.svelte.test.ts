@@ -39,17 +39,18 @@ beforeEach(() => {
   legacy = vi
     .fn<() => Promise<never>>()
     .mockRejectedValue(new Error("Must not fetch full collections"));
+  const followers = [{ email, followsDossier: true }];
+  const assignment = { version: "initial", followers, groups: [] };
+  const unfollow = async (): Promise<undefined> => {
+    followed = false;
+  };
   store.capabilities = {
     listerDossiers: legacy,
     listerNotifications: legacy,
     listFollowRelations: legacy,
-    updateFollowRelation: vi.fn().mockImplementation(async () => {
-      followed = false;
-    }),
-    listDossierFollowerCandidates: vi.fn().mockResolvedValue([{ email, followsDossier: true }]),
-    updateDossierFollowers: vi.fn().mockImplementation(async () => {
-      followed = false;
-    }),
+    updateFollowRelation: vi.fn(unfollow),
+    getDossierAssignment: vi.fn().mockResolvedValue(assignment),
+    updateDossierFollowers: vi.fn(unfollow),
     modifierDossier: vi.fn().mockImplementation(async (_id, update) => {
       dueDate = update.next_due_date;
     }),
@@ -92,14 +93,17 @@ afterEach(() => {
   store.dossierSummaries.clear();
   vi.unstubAllGlobals();
 });
+async function renderFollowedProject() {
+  render(MesPage);
+  await screen.findByText("Followed project");
+}
 async function openAction(name: string) {
   await fireEvent.click(screen.getByRole("button", { name: /Plus d’actions/u }));
   await fireEvent.click(screen.getByRole("menuitem", { name }));
 }
 
 test("publishes page badges and reloads membership/options after unfollowing without global loaders", async () => {
-  render(MesPage);
-  await screen.findByText("Followed project");
+  await renderFollowedProject();
   expect(screen.getByText("Nouveau suivi")).toBeTruthy();
   expect(screen.getByTestId("card-dossier")).toHaveClass("unread");
   await fireEvent.click(screen.getByRole("button", { name: "Ne plus suivre" }));
@@ -115,8 +119,7 @@ test("publishes page badges and reloads membership/options after unfollowing wit
 });
 
 test("unfollowing a dossier that leaves the list moves the focus to the results", async () => {
-  render(MesPage);
-  await screen.findByText("Followed project");
+  await renderFollowedProject();
   const star = screen.getByRole("button", { name: "Ne plus suivre" });
   star.focus();
   await fireEvent.click(star);
@@ -127,8 +130,7 @@ test("unfollowing a dossier that leaves the list moves the focus to the results"
 
 test("a follow change clicked without focusing the star leaves the focus alone", async () => {
   // Safari and Firefox on macOS do not focus a button clicked with the mouse.
-  render(MesPage);
-  await screen.findByText("Followed project");
+  await renderFollowedProject();
   (document.activeElement as HTMLElement | null)?.blur();
   await fireEvent.click(screen.getByRole("button", { name: "Ne plus suivre" }));
   await screen.findByText(/Vous ne suivez aucun dossier/u);
@@ -138,23 +140,24 @@ test("a follow change clicked without focusing the star leaves the focus alone",
 });
 
 test("assignment save invalidates the server page and filter choices without full notifications", async () => {
-  render(MesPage);
-  await screen.findByText("Followed project");
-  await openAction("Faire suivre le dossier");
+  await renderFollowedProject();
+  await openAction("Attribuer le dossier");
   const remove = await screen.findByRole("button", {
     name: `Retirer ${email} des personnes qui suivent le dossier`,
   });
   await fireEvent.click(remove);
   await fireEvent.click(screen.getByRole("button", { name: "Attribuer le dossier" }));
   await screen.findByText(/Vous ne suivez aucun dossier/u);
-  expect(store.capabilities.updateDossierFollowers).toHaveBeenCalledWith(dossierId(1), []);
+  expect(store.capabilities.updateDossierFollowers).toHaveBeenCalledWith(dossierId(1), {
+    version: "initial",
+    personneEmails: [],
+  });
   expect(fetcher.mock.calls.filter(([url]) => url.startsWith("/dossiers/options"))).toHaveLength(2);
   expect(legacy).not.toHaveBeenCalled();
 });
 
 test("due-date editor starts from the current page and refreshes after a successful save", async () => {
-  render(MesPage);
-  await screen.findByText("Followed project");
+  await renderFollowedProject();
   await openAction("Modifier la date de la prochaine échéance");
   const input = screen.getByRole("textbox", { name: "Date de la prochaine échéance" });
   expect(input).toHaveValue("12/12/2026");
@@ -169,8 +172,7 @@ test("due-date editor starts from the current page and refreshes after a success
 });
 
 test("closing the due-date editor without saving keeps the page and returns the focus", async () => {
-  render(MesPage);
-  await screen.findByText("Followed project");
+  await renderFollowedProject();
   await openAction("Modifier la date de la prochaine échéance");
   await fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
   await expect.poll(() => screen.queryByRole("dialog")).toBeNull();
@@ -183,8 +185,7 @@ test("closing the due-date editor without saving keeps the page and returns the 
 });
 
 test("a failed unfollow is reported on its card, and an unfollow waits for the reloaded list", async () => {
-  render(MesPage);
-  await screen.findByText("Followed project");
+  await renderFollowedProject();
   vi.mocked(store.capabilities.updateFollowRelation!).mockRejectedValueOnce(new Error("Refusé"));
   const star = screen.getByRole("button", { name: "Ne plus suivre" });
   await fireEvent.click(star);

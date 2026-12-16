@@ -10,7 +10,13 @@ import { directDatabaseConnection } from "@pitchou/server/database.ts";
 import { personneFollowsDossier } from "@pitchou/server/database/relation_suivi.ts";
 import type { NotificationUpdate } from "@pitchou/types/notification.ts";
 
-const notificationUpdateProperties = new Set(["dossier", "arrival", "followRevision", "revisions"]);
+const notificationUpdateProperties = new Set([
+  "dossier",
+  "arrival",
+  "arrivalAt",
+  "followRevision",
+  "revisions",
+]);
 
 function parseNotificationUpdate(value: Record<string, unknown>): NotificationUpdate {
   rejectUnknownProperties(value, notificationUpdateProperties);
@@ -20,6 +26,15 @@ function parseNotificationUpdate(value: Record<string, unknown>): NotificationUp
   }
   if (value.arrival !== undefined && value.arrival !== true) {
     error(400, "La propriété 'arrival' doit valoir true.");
+  }
+  if (
+    value.arrivalAt !== undefined &&
+    (!value.arrival ||
+      typeof value.arrivalAt !== "string" ||
+      !Number.isFinite(Date.parse(value.arrivalAt)) ||
+      new Date(value.arrivalAt).toISOString() !== value.arrivalAt)
+  ) {
+    error(400, "Date d’arrivée invalide.");
   }
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
   if (

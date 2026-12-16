@@ -24,7 +24,7 @@
   let menuElement: HTMLUListElement | undefined = $state();
   const items = $derived([
     {
-      label: "Faire suivre le dossier",
+      label: "Attribuer le dossier",
       icon: "fr-icon-share-forward-fill",
       onClick: () => (activeModal = "assignment"),
     },

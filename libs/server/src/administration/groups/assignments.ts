@@ -10,7 +10,7 @@ import type { Knex } from "knex";
 import { directDatabaseConnection as db } from "../../database/connection.ts";
 import { recalculateAssignments } from "../../dossierRouting.ts";
 import { groupAccessSql, groupMatchesSql, ruleMatchesSql } from "../../dossierRouting/sql.ts";
-import { audit } from "../audit.ts";
+import { writeGroupOverride } from "../../dossierRouting/overrides.ts";
 import { requireGroupManager } from "./access.ts";
 
 export async function listDossierAssignments(
@@ -71,20 +71,8 @@ export async function saveDossierAssignment(
       throw new TypeError("Dossier introuvable");
     if (!(await trx("groupe_instructeurs").where({ id: groupId }).first()))
       throw new TypeError("Groupe introuvable");
-    const key = { dossier: dossierId, groupe_instructeurs: groupId };
-    const before = await trx("dossier_group_override").where(key).first();
-    if (mode === "auto") await trx("dossier_group_override").where(key).delete();
-    else
-      await trx("dossier_group_override")
-        .insert({ ...key, mode, access_level: accessLevel })
-        .onConflict(["groupe_instructeurs", "dossier"])
-        .merge();
+    await writeGroupOverride(trx, actor, dossierId, groupId, mode, accessLevel);
     await recalculateAssignments(trx, { dossiers: [dossierId] });
-    await audit(trx, actor, "dossier_assignment_saved", {
-      ...key,
-      before: before ?? { mode: "auto" },
-      after: mode === "auto" ? { mode } : { mode, access_level: accessLevel },
-    });
     return listDossierAssignments(dossierId, trx);
   });
 }

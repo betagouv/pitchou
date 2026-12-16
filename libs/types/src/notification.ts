@@ -25,6 +25,7 @@ export type DossierNotification = {
 export type NotificationUpdate = {
   dossier: DossierId;
   arrival?: true;
+  arrivalAt?: string;
   followRevision?: string;
   revisions?: ActionDossierId[];
 };

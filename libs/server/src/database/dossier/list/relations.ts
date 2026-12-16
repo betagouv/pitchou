@@ -46,7 +46,7 @@ export function notificationDates(db: Knex, userId: UserId) {
     .select("d.id", "changes.updated_at")
     .select(
       db.raw(`not (
-      (arrival.dossier is not null and not coalesce(n.arrival_viewed, false))
+      ((arrival.dossier is not null or n.group_arrival_at is not null) and not coalesce(n.arrival_viewed, false))
       or (n.follow_revision is not null and n.follow_at is not null)
       or coalesce(changes.has_changes, false)
     ) as viewed`),

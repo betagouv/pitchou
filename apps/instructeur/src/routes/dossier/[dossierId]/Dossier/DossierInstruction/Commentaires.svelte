@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { takeCommentDraft, trackCommentDraft } from "#lib/dossier/commentDraft.ts";
   import { tick } from "svelte";
   import { setDossierFull, store } from "#lib/state/store.svelte.ts";
   import { recordLocalWrite } from "#lib/dossier/dossier.ts";
-  import { formatDateAbsolute } from "#lib/dossier/displayDossier.ts";
-  import { authorInitials, authorName, avatarClass } from "./commentaires.ts";
+  import { authorInitials, authorName, avatarClass, dateLabel } from "./commentaires.ts";
   import CommentaireActions from "./CommentaireActions.svelte";
   import CommentaireEditor from "./CommentaireEditor.svelte";
   import NouveauCommentaireForm from "./NouveauCommentaireForm.svelte";
@@ -24,6 +24,10 @@
   let errorMessage = $state("");
   let newCommentInput: HTMLTextAreaElement | undefined = $state();
 
+  $effect(() =>
+    trackCommentDraft({ dossier: dossier.id, email, newContent, editingId, editContent }),
+  );
+
   $effect(() => {
     let active = true;
     invalidateList = () => {
@@ -33,6 +37,8 @@
       .listerCommentaires?.(dossier.id)
       .then((list) => {
         if (!active) return;
+        const draft = takeCommentDraft(dossier.id, email, list);
+        if (draft && !readOnly.current) ({ newContent, editingId, editContent } = draft);
         commentaires = list;
         loaded = true;
       })
@@ -41,15 +47,6 @@
       });
     return invalidateList;
   });
-
-  function dateLabel({ author_email, created_at, updated_at }: DossierCommentaire): string {
-    // The migrated free comment predates the comment feature.
-    if (!author_email) return "avant 09/2026";
-    const written = `Le ${formatDateAbsolute(new Date(created_at), "dd/MM/yyyy")}`;
-    return updated_at
-      ? `${written} · modifié le ${formatDateAbsolute(new Date(updated_at), "dd/MM/yyyy")}`
-      : written;
-  }
 
   // Keep the cached dossier's latest comment in sync with the thread.
   function syncLatestCommentaire() {
@@ -140,7 +137,10 @@
     {authorInitials(authorEmail)}
   </span>
 {/snippet}
-<section class="fr-mt-4w fr-mb-4w max-w-[48rem]">
+<section
+  class="fr-mt-4w fr-mb-4w max-w-[48rem]"
+  data-comment-draft={newContent.trim() || editingId ? dossier.id : undefined}
+>
   <h4 class="fr-mb-2w fr-text--lg">Commentaires</h4>
   {#if errorMessage}
     <div class="fr-alert fr-alert--error fr-alert--sm fr-mb-2w"><p>{errorMessage}</p></div>

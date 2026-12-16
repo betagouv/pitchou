@@ -20,6 +20,30 @@ import type { EvenementMetrique } from "./evenement.ts";
 import type { DossierCnpnEmailSentEvent, SendCnpnEmailRequest } from "./API_Pitchou.ts";
 import type { DossiersExportFormat, DossiersExportScope } from "./dossierExport.ts";
 
+export type InstructionGroup = {
+  id: string;
+  name: string;
+  departments: string[];
+  assigned: boolean;
+};
+
+export type DossierAssignment = {
+  followers: DossierFollowerCandidate[];
+  groups: InstructionGroup[];
+  version: string;
+};
+
+export type DossierAssignmentUpdate = {
+  version: string;
+  personneEmails?: string[];
+  groups?: string[];
+};
+
+export type AssignmentAuthorization = {
+  previous: string;
+  current: string | null;
+};
+
 export type DossierFollowerCandidate = {
   email: NonNullable<Personne["email"]>;
   firstNames: Personne["first_names"];
@@ -91,10 +115,11 @@ export interface PitchouInstructeurCapabilities {
     dossierId: Dossier["id"],
   ) => Promise<void>;
   listDossierFollowerCandidates: (dossierId: Dossier["id"]) => Promise<DossierFollowerCandidate[]>;
+  getDossierAssignment: (dossierId: Dossier["id"]) => Promise<DossierAssignment>;
   updateDossierFollowers: (
     dossierId: Dossier["id"],
-    personneEmails: NonNullable<Personne["email"]>[],
-  ) => Promise<void>;
+    update: DossierAssignmentUpdate,
+  ) => Promise<AssignmentAuthorization | undefined>;
   listerEvenementsPhaseDossier: () => Promise<any[]>;
   listerActionsDossier: (dossierId: Dossier["id"]) => Promise<DossierAction[]>;
   /** Records in the historique the documents the browser just generated. */

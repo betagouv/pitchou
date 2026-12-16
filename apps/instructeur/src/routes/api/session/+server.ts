@@ -1,3 +1,4 @@
+import { authorizationVersion } from "#lib/server/authorizationVersion.ts";
 import { canReadDossiers } from "#lib/server/dossierEntry.ts";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
 import { json, error } from "@sveltejs/kit";
@@ -10,6 +11,7 @@ const endpoints = {
   listFollowRelations: "/dossiers/relation-suivis",
   updateFollowRelation: "/dossiers/relation-suivis",
   listDossierFollowerCandidates: "/dossier/:dossierId/followers",
+  getDossierAssignment: "/dossier/:dossierId/followers?includeGroups=true",
   updateDossierFollowers: "/dossier/:dossierId/followers",
   listerEvenementsPhaseDossier: "/dossiers/evenements-phases",
   listerActionsDossier: "/dossier/:dossierId/historique",
@@ -55,9 +57,8 @@ export const GET: RequestHandler = async ({ locals }) => {
   if (!user) error(401, "Authentification requise");
   const canRead = await canReadDossiers(user);
   const canInstruct = canRead && user.permissions.includes("dossier:instruct");
-  const revision = await db("administration_event").max("id as id").first();
   return json({
-    authorizationVersion: JSON.stringify([user.id, user.groupes, user.permissions, revision?.id]),
+    authorizationVersion: await authorizationVersion(db, user),
     getEmailNotificationPreferences: "/parametres/notifications",
     updateEmailNotificationPreferences: "/parametres/notifications",
     ...(canRead

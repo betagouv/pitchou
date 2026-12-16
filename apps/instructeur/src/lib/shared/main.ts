@@ -7,9 +7,11 @@ import { SCHEMA_DS_88444 } from "#lib/shared/dataPaths.ts";
 
 import createCapObjectFromURLs from "#lib/shared/createCapObjectFromURLs.ts";
 import { sendEvenement } from "#lib/shared/aarri.ts";
+import { readCommentDraft, reloadAfterAccessChange } from "#lib/dossier/commentDraft.ts";
 import { refreshNotifications } from "#lib/dossier/notification.ts";
 
 import type {
+  AssignmentAuthorization,
   PitchouInstructeurCapabilities,
   IdentiteInstructeurPitchou,
 } from "@pitchou/types/capabilities.ts";
@@ -88,16 +90,40 @@ function clearLocalSession() {
 
 let authorizationVersion: string | undefined;
 
-async function refreshAuthorization() {
+let pendingAssignment: Promise<unknown> | undefined;
+
+// Only accept the authorization change made by this tab and only while the
+// actor can still instruct this dossier. Reload for any other change.
+export async function applyGroupAssignment(request: Promise<AssignmentAuthorization | undefined>) {
+  pendingAssignment = request;
+  try {
+    const change = await request;
+    if (!change?.current || change.previous !== authorizationVersion) {
+      if (change?.current) reloadAfterAccessChange();
+      else window.location.reload();
+      return false;
+    }
+    authorizationVersion = change.current;
+    return true;
+  } finally {
+    pendingAssignment = undefined;
+  }
+}
+
+async function refreshAuthorization(): Promise<void> {
   if (document.visibilityState !== "visible") return;
   try {
+    // A focus event can arrive between commit and the assignment response.
+    if (pendingAssignment) await pendingAssignment.catch(() => {});
+    const version = authorizationVersion;
     const response = await fetch("/api/session");
     const current = response.ok ? await response.json() : null;
-    if (
-      (response.status === 401 && store.identité) ||
-      (current && current.authorizationVersion !== authorizationVersion)
-    )
-      window.location.reload();
+    if (pendingAssignment || version !== authorizationVersion) return refreshAuthorization();
+    if (response.status === 401 && store.identité) window.location.reload();
+    else if (current && current.authorizationVersion !== authorizationVersion) {
+      if (current.identité?.email === store.identité?.email) reloadAfterAccessChange();
+      else window.location.reload();
+    }
   } catch {
     /* A disconnected browser will retry on the next focus. */
   }
@@ -138,6 +164,7 @@ function initCapabilities() {
 }
 
 export function init() {
+  readCommentDraft();
   window.addEventListener("focus", refreshAuthorization);
   return Promise.all([
     removeStorage(PITCHOU_SECRET_STORAGE_KEY).then(() => initCapabilities()),

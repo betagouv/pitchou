@@ -67,9 +67,9 @@ test("assigning a dossier adds and removes followers and marks it as new", async
   await page.goto("/tous-les-dossiers");
   card = page.getByTestId("card-dossier").filter({ hasText: assigner.dossier.name! });
   await card.getByRole("button", { name: /Plus d’actions/u }).click();
-  await page.getByRole("menuitem", { name: "Faire suivre le dossier" }).click();
+  await page.getByRole("menuitem", { name: "Attribuer le dossier" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "Faire suivre le dossier" });
+  const dialog = page.getByRole("dialog", { name: "Attribuer le dossier" });
   await expect(dialog).toBeVisible();
   await expect(
     dialog.getByRole("heading", { name: "Instructeur·ice(s) suivant le dossier" }),
@@ -157,8 +157,8 @@ test("assigning oneself while viewing a dossier marks it as viewed after the rea
 
   await loginBrowser(page, db, assigner.codeAcces, `/dossier/${assigner.dossier.id}`);
   await page.getByRole("button", { name: /Plus d’actions/u }).click();
-  await page.getByRole("menuitem", { name: "Faire suivre le dossier" }).click();
-  const dialog = page.getByRole("dialog", { name: "Faire suivre le dossier" });
+  await page.getByRole("menuitem", { name: "Attribuer le dossier" }).click();
+  const dialog = page.getByRole("dialog", { name: "Attribuer le dossier" });
   const followerSelector = dialog.getByLabel("Ajouter une personne au suivi du dossier");
   await followerSelector.fill(assigner.email);
   await dialog.getByRole("option", { name: assigner.email, exact: true }).click();
