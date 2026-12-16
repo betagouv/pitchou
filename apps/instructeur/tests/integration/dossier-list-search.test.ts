@@ -82,3 +82,20 @@ test("the search matches déposants, mandataires and bénéficiaires, not the ot
   expect(await search("leroy")).toEqual([]);
   expect(await search("odile")).toEqual([]);
 });
+
+test("terms can span multiple species, repeated impacts and dossier fields up to the term limit", async () => {
+  const dossier = data.dossiers[4]!.id;
+  const terms = Array.from({ length: 19 }, (_, i) => `taxon${i + 1}x`);
+  await fixture.db("espece_protegee_reference").insert({
+    cd_ref: "54321",
+    classification: "oiseau",
+    noms_vernaculaires: terms,
+    noms_scientifiques: [],
+  });
+  await fixture
+    .db("impact_espece")
+    .insert(["54321", "54321"].map((cd_ref) => ({ dossier, cd_ref, classification: "oiseau" })));
+  expect(await search([...terms, "héron"].join(" "))).toEqual([dossier]);
+  expect(await search([...terms, "Bordeaux"].join(" "))).toEqual([dossier]);
+  expect(await search([...terms, "absent"].join(" "))).toEqual([]);
+});

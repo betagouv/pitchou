@@ -42,7 +42,7 @@ export const POST: RequestHandler = async ({ url, request, locals }) => {
   const dossiers = await getDossiersForExport(userId, scope, selectedIds);
   if (!dossiers) error(403, "Accès aux dossiers non autorisé.");
   const table = dossiersExportTable(dossiers);
-  const body = format === "csv" ? tableToCsv(table) : tableToOds(table);
+  const body = format === "csv" ? tableToCsv(table) : await tableToOds(table);
   const prefix =
     scope === "followed"
       ? "mes-dossiers"

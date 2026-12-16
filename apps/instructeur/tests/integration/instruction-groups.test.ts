@@ -13,6 +13,28 @@ import {
 import { notificationFor } from "./dossier-followers-http.ts";
 import { setup } from "./instruction-groups.ts";
 
+// Transfers return before the notification worker finishes writing history. Wait for
+// the claim to be released so the next test can safely truncate the database.
+async function expectArrivalDispatch(dossier: number, personne: number) {
+  await expect
+    .poll(() =>
+      db("email_notification_outbox").where({
+        personne,
+        dossier,
+        kind: "arrival",
+      }),
+    )
+    .toMatchObject([
+      {
+        attempt_count: 1,
+        claimed_at: null,
+        message: {
+          htmlContent: expect.stringContaining("attribué à votre groupe instructeur"),
+        },
+      },
+    ]);
+}
+
 test("a transfer marks even a historical dossier new only for the receiving group", async () => {
   const { actor, receiver, dossier, read, save } = await setup();
   await db("notification_arrival").where({ dossier }).delete();
@@ -52,22 +74,7 @@ test("a transfer marks even a historical dossier new only for the receiving grou
       db,
     ),
   ).toContain(dossier);
-  await expect
-    .poll(() =>
-      db("email_notification_outbox").where({
-        personne: receiver.id,
-        dossier,
-        kind: "arrival",
-      }),
-    )
-    .toMatchObject([
-      {
-        attempt_count: 1,
-        message: {
-          htmlContent: expect.stringContaining("attribué à votre groupe instructeur"),
-        },
-      },
-    ]);
+  await expectArrivalDispatch(dossier, receiver.id);
   expect(await db("edge_personne_follows_dossier").where({ dossier })).toMatchObject([
     { personne: actor.id },
   ]);
@@ -133,6 +140,7 @@ test("a direct instructor can transfer a dossier without changing a read-only gr
   expect(groups).not.toContainEqual(expect.objectContaining({ id: reader.id }));
   const transfer = await save(version, [receiver.groupeId], undefined, cap);
   expect(transfer.status).toBe(200);
+  await expectArrivalDispatch(dossier, receiver.id);
   expect(await transfer.json()).toMatchObject({ current: expect.any(String) });
   expect(await db("dossier_group_override").where(grant)).toHaveLength(1);
   expect(
@@ -157,6 +165,7 @@ test("a transfer changes only the selected dossier in a project", async () => {
   const { version } = await read();
   const transfer = await save(version, [receiver.groupeId]);
   expect(transfer.status).toBe(200);
+  await expectArrivalDispatch(dossier, receiver.id);
   expect(await transfer.json()).toMatchObject({ current: null });
   expect((await load(actor.cap)).status).toBe(403);
   expect((await load(receiver.cap)).status).toBe(200);

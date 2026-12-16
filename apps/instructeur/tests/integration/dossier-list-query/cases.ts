@@ -53,6 +53,10 @@ export const searches: [search: string, expected: number[]][] = [
   ["action=Pétitionnaire&action=Instructeur", except(12, 14)],
   ["enjeu=1", where((index) => index % 3 === 0)],
   ["nouveaute=oui", [7, 5, 4, 1]],
+  ["nouveaute=oui&sort=lastModified", [7, 4, 1, 5]],
+  ["nouveaute=non&dateField=lastModified&from=2025-03-05", [8, 6]],
+  ["dateField=lastModified", VISIBLE],
+  ["dateField=phaseStart", VISIBLE],
   ["nouveaute=non", except(7, 5, 4, 1)],
   // 15 is only followed by an account without email, which does not count as an instructeur.
   ["instructeur=sans-instructeur", except(0, 1, 4, 5)],

@@ -183,8 +183,8 @@ test("exports the local DDEP calendar day while leaving an unknown creation date
   expect(row[dossiersExportHeaders.indexOf("Date de dépôt du DDEP")]).toBe("15/07/2026");
 });
 
-test("ODS starts with an uncompressed MIME marker and no ZIP extra field", () => {
-  const bytes = tableToOds([["Dossier"]]);
+test("ODS starts with an uncompressed MIME marker and no ZIP extra field", async () => {
+  const bytes = await tableToOds([["Dossier"]]);
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   expect(header.getUint32(0, true)).toBe(0x04034b50);
   expect(header.getUint16(8, true)).toBe(0);
