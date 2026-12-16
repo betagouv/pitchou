@@ -172,5 +172,3 @@ export async function especesImpacteesFromFichierOdsArrayBuffer(
 
   return parseFichierEspecesImpactees(fichierArrayBuffer, especeByCD_REF, referentiel);
 }
-
-export { loadDossiers } from "./list.ts";

@@ -164,17 +164,36 @@ test("an unrelated cached refresh does not block navigation or acknowledgments",
   expect(store.notificationByDossier.get(first)?.changes).toHaveLength(1);
 });
 
-test("navigation does not wait for a list request and its snapshot supersedes the old list", async () => {
-  const response = Promise.withResolvers<DossierNotification[]>();
-  const read = { ...state(first), viewed: true, new_arrival: null };
-  store.capabilities = {
-    listerNotifications: () => response.promise,
-    recupérerDossierComplet: async () => fakeDossierFull({ id: first, notificationSnapshot: read }),
-  };
-  const refreshing = refreshNotifications();
-  await refreshDossierFull(first);
-  response.resolve([state(first), state(other)]);
-  await refreshing;
-  expect(store.notificationByDossier.get(first)?.viewed).toBe(true);
-  expect(store.notificationByDossier.get(other)?.viewed).toBe(false);
+test.each([undefined, first])(
+  "navigation supersedes an in-flight notification GET for %s",
+  async (id) => {
+    const response = Promise.withResolvers<DossierNotification[]>();
+    const list = vi.fn(() => response.promise);
+    const read = { ...state(first), viewed: true, new_arrival: null };
+    store.capabilities = {
+      listerNotifications: list,
+      recupérerDossierComplet: async () =>
+        fakeDossierFull({ id: first, notificationSnapshot: read }),
+    };
+    const refreshing = refreshNotifications(id);
+    await vi.waitFor(() => expect(list).toHaveBeenCalledOnce());
+    await refreshDossierFull(first);
+    response.resolve([state(first), state(other)]);
+    await refreshing;
+    expect(store.notificationByDossier.get(first)?.viewed).toBe(true);
+    expect(store.notificationByDossier.has(other)).toBe(id === undefined);
+  },
+);
+
+test("refreshing one follow leaves other dossiers' notifications untouched", async () => {
+  const list = vi.fn().mockResolvedValue([]);
+  list.mockResolvedValueOnce([state(first)]);
+  store.capabilities = { listerNotifications: list };
+  store.notificationByDossier.set(other, state(other));
+  await refreshNotifications(first);
+  expect(list).toHaveBeenCalledWith(first);
+  expect(store.notificationByDossier.has(first)).toBe(true);
+  await refreshNotifications(first);
+  expect(store.notificationByDossier.has(first)).toBe(false);
+  expect(store.notificationByDossier.has(other)).toBe(true);
 });

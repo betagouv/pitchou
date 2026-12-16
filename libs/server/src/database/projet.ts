@@ -13,15 +13,16 @@ export async function getDossierWorkspace(
 ): Promise<DossierWorkspace | undefined> {
   return db.transaction(
     async (trx) => {
+      const linked = await trx("edge_dossier__projet")
+        .whereIn(
+          "projet",
+          trx("edge_dossier__projet").select("projet").where({ dossier: dossierId }),
+        )
+        .pluck<DossierId[]>("dossier");
+      const ids = linked.length > 0 ? linked : [dossierId];
       const dossiers = await trx("dossier as d")
-        .join(dossierAccessQuery(userId, trx).as("access"), "access.dossier", "d.id")
+        .join(dossierAccessQuery(userId, trx, ids).as("access"), "access.dossier", "d.id")
         .leftJoin("edge_dossier__projet as m", "m.dossier", "d.id")
-        .where(function () {
-          this.where("d.id", dossierId).orWhereIn(
-            "m.projet",
-            trx("edge_dossier__projet").select("projet").where({ dossier: dossierId }),
-          );
-        })
         .select("d.id", trx.raw("coalesce(m.label, d.name, 'Demande') as label"))
         .select(
           trx("evenement_phase_dossier")

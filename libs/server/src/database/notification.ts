@@ -14,7 +14,8 @@ export async function getNotificationsForUser(
 ): Promise<DossierNotification[]> {
   const personne = await getUserById(userId, db);
   if (!personne) throw new Error("Utilisateur inconnu");
-  const accessible = db(dossierAccessQuery(userId, db).as("access"))
+  const ids = dossierId === undefined || Array.isArray(dossierId) ? dossierId : [dossierId];
+  const accessible = db(dossierAccessQuery(userId, db, ids).as("access"))
     .select("access.dossier")
     .where(function () {
       this.whereNot("access.access", "lecture").orWhereExists(
@@ -24,8 +25,6 @@ export async function getNotificationsForUser(
           .where("follow.dossier", db.ref("access.dossier")),
       );
     });
-  if (Array.isArray(dossierId)) accessible.whereIn("access.dossier", dossierId);
-  else if (dossierId !== undefined) accessible.where("access.dossier", dossierId);
   const applicantChanges = db("action_dossier as a")
     .whereIn("a.dossier", accessible.clone())
     .where("a.author_petitionnaire", true)

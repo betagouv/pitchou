@@ -23,7 +23,7 @@
                 <span class="fr-text--lg"
                   >Télécharger le document récapitulatif de votre saisie.</span
                 >
-                <div class="flex justify-center">
+                <div class="flex flex-col items-center">
                   <DownloadButton
                     classname="fr-btn fr-mt-4v"
                     label={`Télécharger le document récapitulatif (${count} espèce${count > 1 ? "s" : ""})`}

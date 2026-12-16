@@ -1,4 +1,3 @@
-import { tableRawContentToObjects } from "@odfjs/odfjs";
 import type {
   FichierEspecesImpacteesOds_V1,
   FauneNonOiseauAtteinteOds_V1,
@@ -40,7 +39,10 @@ async function parseSpreadsheet(
   maps: ReferentielMaps,
   report: ReportAnomalie,
 ): Promise<DescriptionMenacesEspeces> {
-  const raw = await getTableRawContent(file);
+  const [{ tableRawContentToObjects }, raw] = await Promise.all([
+    import("@odfjs/odfjs"),
+    getTableRawContent(file),
+  ]);
   const content = tableRawContentToObjects(raw) as FichierEspecesImpacteesOds_V1;
 
   const oiseaux = filledLines(content.get("oiseau") as OiseauAtteintOds_V1[] | undefined);

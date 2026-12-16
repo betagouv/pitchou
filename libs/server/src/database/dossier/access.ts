@@ -32,7 +32,11 @@ export function permissionQuery(
     );
 }
 
-export function dossierAccessQuery(userId: UserId, db: Knex.Transaction | Knex) {
+export function dossierAccessQuery(
+  userId: UserId,
+  db: Knex.Transaction | Knex,
+  dossierIds?: Dossier["id"][],
+) {
   const membership = db("user_groupe as m")
     .join("groupe_instructeurs as g", "g.id", "m.groupe_instructeurs")
     .select("m.groupe_instructeurs")
@@ -43,6 +47,12 @@ export function dossierAccessQuery(userId: UserId, db: Knex.Transaction | Knex) 
   const directGrants = db("dossier_user_access as direct")
     .select("direct.dossier", "access_level")
     .where("user_id", userId);
+  // Restrict both sides before the aggregate. A page or detail lookup should never
+  // group every grant held by the account.
+  if (dossierIds) {
+    groupGrants.whereRaw("e.dossier = any(?::integer[])", [dossierIds]);
+    directGrants.whereRaw("direct.dossier = any(?::integer[])", [dossierIds]);
+  }
   const grants = db(db.unionAll([groupGrants, directGrants], true).as("grants"))
     .select("dossier")
     .select(db.raw("bool_or(access_level = 'instruct') as instruction"))
@@ -59,6 +69,9 @@ export function dossierAccessQuery(userId: UserId, db: Knex.Transaction | Knex) 
         [permissionQuery(userId, "dossier:instruct", db)],
       ),
     )
+    .modify((query) => {
+      if (dossierIds) query.whereIn("dossier.id", dossierIds);
+    })
     .whereExists(permissionQuery(userId, "dossier:read", db))
     .where(function () {
       this.whereExists(membership).orWhereNotNull("dossier_grant.dossier");
@@ -70,10 +83,8 @@ export async function dossiersAccessibleToUser(
   userId: UserId,
   db: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<Map<Dossier["id"], DossierAccess>> {
-  const rows = await dossierAccessQuery(userId, db).whereIn(
-    "dossier.id",
-    Array.isArray(dossierIds) ? dossierIds : [dossierIds],
-  );
+  const ids = Array.isArray(dossierIds) ? dossierIds : [dossierIds];
+  const rows = await dossierAccessQuery(userId, db, ids);
   return new Map(
     rows.map(({ dossier, access }: { dossier: Dossier["id"]; access: DossierAccess }) => [
       dossier,
@@ -89,7 +100,10 @@ export async function getLatestEvenementsPhaseDossiers(
 ): Promise<EvenementPhaseDossier[]> {
   return db("evenement_phase_dossier")
     .select("dossier", "phase", "timestamp", "recorded_at")
-    .whereIn("dossier", dossierAccessQuery(userId, db).clearSelect().select("dossier.id"))
+    .whereIn(
+      "dossier",
+      dossierAccessQuery(userId, db, dossierIds).clearSelect().select("dossier.id"),
+    )
     .modify((query) => {
       if (dossierIds) query.whereIn("dossier", dossierIds);
     })

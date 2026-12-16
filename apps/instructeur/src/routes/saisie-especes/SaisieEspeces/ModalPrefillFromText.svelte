@@ -42,7 +42,8 @@
   const idModalPrefillFromText = "modale-préremplir-depuis-texte";
 
   function searchEspecesInText(text: string): Set<EspeceProtegee> {
-    let foundEspeces: Set<EspeceProtegee> = new Set();
+    const foundEspeces = new Set<EspeceProtegee>();
+    if (!text) return foundEspeces;
 
     for (const [name, espClassif] of nameToEspeceClassif) {
       if (text.includes(name)) {

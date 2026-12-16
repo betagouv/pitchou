@@ -1,6 +1,10 @@
 import type { Knex } from "knex";
 import type { UserId } from "@pitchou/types/permissions.ts";
-import type { DossiersExportScope, ExportDossier } from "@pitchou/types/dossierExport.ts";
+import type {
+  DossiersExportScope,
+  ExportDossier,
+  ExportEspece,
+} from "@pitchou/types/dossierExport.ts";
 import { directDatabaseConnection } from "../../database.ts";
 import { getUserById } from "../personne.ts";
 import { dossierAccessQuery } from "./access.ts";
@@ -29,27 +33,23 @@ export async function getDossiersForExport(
     async (trx) => {
       const personne = await getUserById(userId, trx);
       if (!personne) return;
-      const ids = trx("dossier")
-        .select("dossier.id")
-        .join(
-          dossierAccessQuery(userId, trx).as("dossier_access"),
-          "dossier_access.dossier",
-          "dossier.id",
-        )
-        // One array parameter: a filtered export can select more ids than a query has parameters.
-        .whereRaw("dossier.id = any(?::integer[])", [selectedIds]);
-      if (scope === "service") ids.whereNot("dossier_access.access", "lecture");
+      const selected = dossierAccessQuery(userId, trx).whereRaw("dossier.id = any(?::integer[])", [
+        selectedIds,
+      ]);
       if (scope === "followed") {
-        ids.whereExists(
+        selected.whereExists(
           trx("edge_personne_follows_dossier")
             .select("dossier")
             .whereRaw("edge_personne_follows_dossier.dossier = dossier.id")
             .where("personne", personne.id),
         );
       }
-      const accessRows = await trx(dossierAccessQuery(userId, trx).as("access")).select(
-        "dossier",
-        "access",
+      const access = trx(selected.as("access")).select("dossier", "access");
+      if (scope === "service") access.whereNot("access", "lecture");
+      const accessRows = await access;
+      // Reuse the authorized ids for every relation in this repeatable-read snapshot.
+      const ids = trx.select(
+        trx.raw("unnest(?::integer[])", [accessRows.map(({ dossier }) => dossier)]),
       );
       const restrictedIds = new Set(
         accessRows.filter(({ access }) => access === "lecture").map(({ dossier }) => dossier),
@@ -57,7 +57,14 @@ export async function getDossiersForExport(
       const dossiers = await exportDossiersQuery(ids, trx);
       const relations = await exportRelationsQueries(ids, trx);
       const followers = groupBy(relations.followers, (row) => row.dossier);
-      const especes = groupBy(relations.especes, (row) => row.dossier);
+      const especes = new Map<DossierId, ExportEspece[]>();
+      for (const { dossiers: dossierIds, ...espece } of relations.especes) {
+        for (const id of dossierIds) {
+          const values = especes.get(id) ?? [];
+          values.push(espece);
+          especes.set(id, values);
+        }
+      }
       const avis = groupBy(relations.avis, (row) => row.dossier);
       const decisions = groupBy(relations.decisions, (row) => row.dossier);
       const prescriptions = groupBy(relations.prescriptions, (row) => row.dossier);

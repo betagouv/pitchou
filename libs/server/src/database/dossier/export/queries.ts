@@ -60,17 +60,21 @@ export async function exportRelationsQueries(ids: Knex.QueryBuilder, trx: Knex.T
     .join("auth_user as personne", "personne.id", "edge_personne_follows_dossier.personne")
     .whereIn("dossier", ids.clone())
     .whereNotNull("personne.email");
-  const especes = await trx("impact_espece")
-    .distinct<(ExportEspece & { dossier: Dossier["id"] })[]>(
-      "dossier",
-      "impact_espece.cd_ref",
+  // Transfer the names and flags once per species, even if thousands of dossiers share it.
+  const impacts = trx("impact_espece")
+    .select("cd_ref", trx.raw("array_agg(distinct dossier) as dossiers"))
+    .whereIn("dossier", ids.clone())
+    .groupBy("cd_ref");
+  const especes = await trx(impacts.as("impact"))
+    .select<(ExportEspece & { dossiers: Dossier["id"][] })[]>(
+      "impact.dossiers",
+      "impact.cd_ref",
       "noms_vernaculaires",
       "noms_scientifiques",
       "espece_cnpn",
       "espece_ministerielle",
     )
-    .leftJoin("espece_protegee", "espece_protegee.cd_ref", "impact_espece.cd_ref")
-    .whereIn("dossier", ids.clone());
+    .leftJoin("espece_protegee", "espece_protegee.cd_ref", "impact.cd_ref");
   const avis = await trx("avis_expert")
     .select<(ExportDossier["avis"][number] & { dossier: Dossier["id"] })[]>(
       "dossier",

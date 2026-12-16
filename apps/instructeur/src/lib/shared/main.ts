@@ -15,26 +15,25 @@ import type {
   PitchouInstructeurCapabilities,
   IdentiteInstructeurPitchou,
 } from "@pitchou/types/capabilities.ts";
+import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { StringValues } from "@pitchou/types/tools.d.ts";
 
 export const PITCHOU_SECRET_STORAGE_KEY = "secret-pitchou";
 
-export function loadRelationSuivi() {
-  if (store.capabilities?.listFollowRelations) {
-    return store.capabilities.listFollowRelations().then((followRelationsDB) => {
-      if (!followRelationsDB || !Array.isArray(followRelationsDB)) {
-        throw new TypeError("On attendait un tableau de relation suivis ici !");
-      }
-
-      const followRelations: NonNullable<typeof store.followRelations> = new SvelteMap();
-
-      for (const { personneEmail, followedDossierIds } of followRelationsDB) {
-        followRelations.set(personneEmail!, new SvelteSet(followedDossierIds));
-      }
-
-      store.followRelations = followRelations;
-    });
+export async function loadRelationSuivi(dossierId: DossierId) {
+  const capabilities = store.capabilities;
+  if (!capabilities.listFollowRelations) return;
+  const rows = await capabilities.listFollowRelations(dossierId);
+  if (capabilities !== store.capabilities) return;
+  const relations = store.followRelations ?? new SvelteMap();
+  for (const ids of relations.values()) ids.delete(dossierId);
+  for (const { personneEmail, followedDossierIds } of rows) {
+    if (!personneEmail || !followedDossierIds.includes(dossierId)) continue;
+    const ids = relations.get(personneEmail) ?? new SvelteSet();
+    ids.add(dossierId);
+    relations.set(personneEmail, ids);
   }
+  store.followRelations = relations;
 }
 
 export function loadRecentSearches() {
@@ -47,8 +46,8 @@ export function loadRecentSearches() {
   });
 }
 
-export function loadNotificationByDossierForCurrentInstructeur() {
-  return refreshNotifications();
+export function loadNotificationByDossierForCurrentInstructeur(dossierId: DossierId) {
+  return refreshNotifications(dossierId);
 }
 
 export function loadSchemaDS88444() {
@@ -163,12 +162,29 @@ function initCapabilities() {
     });
 }
 
-export function init() {
+// A failed background request on the public form must be retryable on navigation.
+// Keep successful and in-flight requests so retries cannot start a second session.
+function loadOnce(load: () => Promise<unknown>) {
+  let pending: Promise<unknown> | undefined;
+  return () => {
+    pending ??= load().catch((error) => {
+      pending = undefined;
+      throw error;
+    });
+    return pending;
+  };
+}
+
+const startSession = loadOnce(async () => {
   readCommentDraft();
+  await removeStorage(PITCHOU_SECRET_STORAGE_KEY);
+  await initCapabilities();
+  // Only compare authorization versions once the initial session is known.
   window.addEventListener("focus", refreshAuthorization);
-  return Promise.all([
-    removeStorage(PITCHOU_SECRET_STORAGE_KEY).then(() => initCapabilities()),
-    loadSchemaDS88444(),
-    loadSynchronizationResults(),
-  ]);
+});
+const ensureSchema = loadOnce(loadSchemaDS88444);
+const ensureSynchronization = loadOnce(loadSynchronizationResults);
+
+export function init() {
+  return Promise.all([startSession(), ensureSchema(), ensureSynchronization()]);
 }

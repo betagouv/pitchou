@@ -13,7 +13,7 @@ export async function loadOptions(
   userId: UserId,
   scope: DossiersListScope,
 ): Promise<DossiersListOptions> {
-  const activites: DossiersListOptions["activites"] = await scopedQuery(db, userId, scope)
+  const activityQuery = db
     .from("scoped_dossiers as access")
     .join("dossier as d", "d.id", "access.id")
     .leftJoin("activite_label as label", (join) =>
@@ -31,16 +31,15 @@ export async function loadOptions(
     });
   // Assignment territories include accessible dossiers that the user does not personally follow;
   // France entière also offers the unofficial codes of the dossiers it shows read-only.
-  const departments: { code: string; assigned: boolean }[] = await scopedQuery(db, userId, "all")
-    .from("scoped_dossiers as access")
-    .join("dossier as d", "d.id", "access.id")
+  const departmentQuery = db("accessible_dossiers as access")
+    .join("dossier as d", "d.id", "access.dossier")
     .joinRaw(
       `cross join lateral json_array_elements_text(${jsonArraySql("d.departments")}) as dep(code)`,
     )
     .select("dep.code", db.raw("bool_or(access.access <> 'lecture') as assigned"))
     .whereNotNull("dep.code")
     .groupBy("dep.code");
-  const followers: { email: string }[] = await scopedQuery(db, userId, scope)
+  const followerQuery = db
     .from("scoped_dossiers as access")
     .join("edge_personne_follows_dossier as f", "f.dossier", "access.id")
     .join("auth_user as u", "u.id", "f.personne")
@@ -49,6 +48,17 @@ export async function loadOptions(
     .where(function () {
       this.whereNot("access.access", "lecture").orWhere("f.personne", userId);
     });
+  // Share the access calculation between all three option sets, including the
+  // departments outside the followed scope.
+  const [{ activites, departments, followers }] = (await scopedQuery(db, userId, scope).select(
+    db.raw("array(select row_to_json(a) from (?) a) as activites", [activityQuery]),
+    db.raw("array(select row_to_json(d) from (?) d) as departments", [departmentQuery]),
+    db.raw("array(select email from (?) f) as followers", [followerQuery]),
+  )) as {
+    activites: DossiersListOptions["activites"];
+    departments: { code: string; assigned: boolean }[];
+    followers: string[];
+  }[];
   return {
     activites: activites.sort((a, b) =>
       a.code === "autre" ? 1 : b.code === "autre" ? -1 : a.label.localeCompare(b.label, "fr"),
@@ -61,6 +71,6 @@ export async function loadOptions(
       .map(({ code }) => code)
       .filter((code) => !officialCodes.has(code))
       .sort(byCode),
-    instructeurs: followers.map(({ email }) => email).sort((a, b) => a.localeCompare(b, "fr")),
+    instructeurs: followers.sort((a, b) => a.localeCompare(b, "fr")),
   };
 }

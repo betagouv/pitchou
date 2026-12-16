@@ -9,18 +9,19 @@ import { applySearch } from "./search.ts";
 import type { ListParams } from "./params.ts";
 
 export function scopedQuery(db: Knex, userId: UserId, scope: DossiersListScope) {
-  const scoped = db("dossier as d")
-    .join("accessible_dossiers as access", "access.dossier", "d.id")
-    .select("d.id", "access.access");
+  const scoped = db("accessible_dossiers as access").select(
+    "access.dossier as id",
+    "access.access",
+  );
   if (scope === "followed")
     scoped.whereExists(
       db("edge_personne_follows_dossier as own")
         .select(db.raw("1"))
-        .whereRaw("own.dossier = d.id")
+        .whereRaw("own.dossier = access.dossier")
         .where("own.personne", userId),
     );
   return db
-    .withMaterialized("accessible_dossiers", dossierAccessQuery(userId, db))
+    .with("accessible_dossiers", dossierAccessQuery(userId, db))
     .withMaterialized("scoped_dossiers", scoped);
 }
 

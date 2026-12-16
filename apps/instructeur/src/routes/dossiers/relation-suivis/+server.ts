@@ -1,5 +1,6 @@
 import { dispatchAssignmentEmailsAfterCommit } from "@pitchou/server/dossierNotificationEmails.ts";
 import { error, json } from "@sveltejs/kit";
+import { optionalDossierId } from "#lib/server/dossierListRequest.ts";
 import type { RequestHandler } from "./$types";
 import { requireUserId } from "#lib/server/auth.ts";
 import { getRelationSuivis, createTransaction } from "@pitchou/server/database.ts";
@@ -13,9 +14,14 @@ import { logDossierActions } from "@pitchou/server/database/action_dossier.ts";
 import { getUserById } from "@pitchou/server/database/personne.ts";
 import type { PitchouInstructeurCapabilities } from "@pitchou/types/capabilities.ts";
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
   const userId = requireUserId(locals);
-  const followRelations = await getRelationSuivis(userId);
+  const id = optionalDossierId(url.searchParams);
+  const followRelations = await getRelationSuivis(
+    userId,
+    undefined,
+    id === undefined ? undefined : [id],
+  );
   if (!followRelations) {
     error(403, `Le paramètre 'userId' est invalide`);
   }

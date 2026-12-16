@@ -1,5 +1,5 @@
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
-import { dossierAccessQuery } from "@pitchou/server/database/dossier/access.ts";
+import { permissionQuery } from "@pitchou/server/database/dossier/access.ts";
 import type { SessionUser } from "@pitchou/types/permissions.ts";
 import type { Knex } from "knex";
 
@@ -10,5 +10,10 @@ export async function canReadDossiers(
 ): Promise<boolean> {
   if (!user?.active || !user.permissions.includes("dossier:read")) return false;
   if (user.groupes.length > 0) return true;
-  return Boolean(await dossierAccessQuery(user.id, connection).first());
+  return Boolean(
+    await connection("dossier_user_access")
+      .where("user_id", user.id)
+      .whereExists(permissionQuery(user.id, "dossier:read", connection))
+      .first("dossier"),
+  );
 }

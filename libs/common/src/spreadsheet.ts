@@ -1,3 +1,4 @@
+import { unzipSync, zipSync } from "fflate";
 import * as XLSX from "xlsx";
 
 export type SpreadsheetTable = (string | number)[][];
@@ -21,8 +22,16 @@ export function tableToCsv(table: SpreadsheetTable): string {
   );
 }
 
-export function tableToOds(table: SpreadsheetTable): ArrayBuffer {
+export function tableToOds(table: SpreadsheetTable): Uint8Array<ArrayBuffer> {
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(table), "Dossiers");
-  return XLSX.write(workbook, { bookType: "ods", type: "array" });
+  XLSX.utils.book_append_sheet(
+    workbook,
+    XLSX.utils.aoa_to_sheet(table, { dense: true }),
+    "Dossiers",
+  );
+  // SheetJS sorts ZIP entries and applies compression to every file. ODF requires
+  // the mimetype to come first, uncompressed, so package the generated parts explicitly.
+  const parts = XLSX.write(workbook, { bookType: "ods", type: "buffer" });
+  const { mimetype, ...files } = unzipSync(parts);
+  return zipSync({ mimetype: [mimetype, { level: 0 }], ...files }, { level: 1 });
 }

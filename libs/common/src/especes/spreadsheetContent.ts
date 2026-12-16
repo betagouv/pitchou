@@ -1,5 +1,4 @@
-import { getODSTableRawContent } from "@odfjs/odfjs";
-import * as XLSX from "xlsx";
+import type { getODSTableRawContent } from "@odfjs/odfjs";
 
 export type TableRawContent = Awaited<ReturnType<typeof getODSTableRawContent>>;
 type SheetRawContent = TableRawContent extends Map<string, infer V> ? V : never;
@@ -9,7 +8,8 @@ function isODSFile(file: ArrayBuffer): boolean {
   return new TextDecoder("latin1").decode(start).includes("opendocument.spreadsheet");
 }
 
-function getXLSXTableRawContent(file: ArrayBuffer): TableRawContent {
+async function getXLSXTableRawContent(file: ArrayBuffer): Promise<TableRawContent> {
+  const XLSX = await import("xlsx");
   const workbook = XLSX.read(file, { type: "array", cellDates: true });
   const tableMap: TableRawContent = new Map();
   for (const sheetName of workbook.SheetNames) {
@@ -36,10 +36,10 @@ function getXLSXTableRawContent(file: ArrayBuffer): TableRawContent {
   return tableMap;
 }
 
-export function getTableRawContent(file: ArrayBuffer): Promise<TableRawContent> {
-  return isODSFile(file)
-    ? getODSTableRawContent(file)
-    : Promise.resolve(getXLSXTableRawContent(file));
+export async function getTableRawContent(file: ArrayBuffer): Promise<TableRawContent> {
+  if (!isODSFile(file)) return getXLSXTableRawContent(file);
+  const { getODSTableRawContent } = await import("@odfjs/odfjs");
+  return getODSTableRawContent(file);
 }
 
 export async function assertSpeciesSpreadsheet(file: ArrayBuffer): Promise<void> {

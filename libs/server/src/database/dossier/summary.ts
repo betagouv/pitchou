@@ -107,8 +107,10 @@ function loadDossierSummaries(
   transaction: Knex.Transaction,
   dossierIds?: Dossier["id"][],
 ): Promise<DossierSummary[]> {
-  const accessible = dossierAccessQuery(userId, transaction);
-  if (dossierIds) accessible.whereIn("dossier.id", dossierIds);
+  const accessible = dossierAccessQuery(userId, transaction, dossierIds);
+  // For a page, feed the small id list directly to each indexed relation. The
+  // final join to accessible_dossiers remains authoritative for every returned row.
+  const relatedIds = () => dossierIds ?? transaction("accessible_dossiers").select("dossier");
   return (
     joinDossierActivite(joinPorteurDeProjet(transaction("dossier")))
       .withMaterialized("accessible_dossiers", accessible)
@@ -127,7 +129,7 @@ function loadDossierSummaries(
         transaction("impact_espece")
           .select("dossier")
           .select(transaction.raw("array_agg(distinct cd_ref) as cd_refs"))
-          .whereIn("dossier", transaction("accessible_dossiers").select("dossier"))
+          .whereIn("dossier", relatedIds())
           .groupBy("dossier")
           .as("impacts"),
         "impacts.dossier",
@@ -137,7 +139,7 @@ function loadDossierSummaries(
         transaction("commentaire")
           .distinctOn("dossier")
           .select("dossier", "content")
-          .whereIn("dossier", transaction("accessible_dossiers").select("dossier"))
+          .whereIn("dossier", relatedIds())
           .orderBy("dossier")
           .orderBy("created_at", "desc")
           .orderBy("id", "desc")
@@ -151,7 +153,7 @@ function loadDossierSummaries(
           .distinctOn("dossier")
           .select("dossier", "content")
           .where("kind", "demande_creator")
-          .whereIn("dossier", transaction("accessible_dossiers").select("dossier"))
+          .whereIn("dossier", relatedIds())
           .orderBy("dossier")
           .orderBy("created_at")
           .orderBy("id")

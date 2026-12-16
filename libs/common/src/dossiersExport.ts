@@ -26,11 +26,13 @@ export const dossiersExportHeaders = [
   "Date de dépôt du DDEP",
 ];
 
+const dateFormatter = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" });
+
 function dateLabel(value: Date | string | null): string {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+  return dateFormatter.format(date);
 }
 
 function yesNo(value: boolean | null): string {

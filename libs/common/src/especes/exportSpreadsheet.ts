@@ -1,4 +1,3 @@
-import { createOdsFile } from "@odfjs/odfjs";
 import type {
   DescriptionMenacesEspeces,
   FauneNonOiseauAtteinte,
@@ -130,7 +129,7 @@ function floresToTable(rows: FloreAtteinte[]) {
   return table;
 }
 
-export function descriptionMenacesEspecesToOdsArrayBuffer(
+export async function descriptionMenacesEspecesToOdsArrayBuffer(
   description: DescriptionMenacesEspeces,
 ): Promise<ArrayBuffer> {
   const content = new Map();
@@ -142,5 +141,6 @@ export function descriptionMenacesEspecesToOdsArrayBuffer(
     ["version fichier", "version TaxRef", "schema rapportage européen"].map(cell),
     ["1.1.0", "17.0", "http://dd.eionet.europa.eu/schemas/habides-2.0/derogations.xsd"].map(cell),
   ]);
+  const { createOdsFile } = await import("@odfjs/odfjs");
   return createOdsFile(content);
 }

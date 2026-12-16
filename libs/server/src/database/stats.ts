@@ -12,21 +12,21 @@ export async function getPublicStats(): Promise<PublicStats> {
   const transaction = await createTransaction({ readOnly: true });
   const today = formatISO(startOfToday());
   try {
-    // Fetch all the dossiers
-    const allDossiers = await transaction("dossier").select("id");
+    const [counts] = await transaction("dossier")
+      .count("* as total")
+      .select(
+        transaction.raw(`count(distinct (demandeur_personne_morale, demandeur_personne_physique))
+         filter (where depot_date >= '2024-09-01') as petitionnaires`),
+      );
 
-    // Fetch the dossiers currently in the contrôle phase
-    const controlePhaseDossiers = await transaction("evenement_phase_dossier")
-      .select("dossier")
-      .max("timestamp as latest_timestamp")
-      .where("phase", "Contrôle")
-      .groupBy("dossier")
-      .orderBy("latest_timestamp", "desc");
-
-    const petitionnairesSinceSeptember2024 = await transaction("dossier")
-      .select(["demandeur_personne_morale", "demandeur_personne_physique"])
-      .where("depot_date", ">=", "2024-09-01")
-      .groupBy("demandeur_personne_morale", "demandeur_personne_physique");
+    // Preserve the public metric: any recorded Contrôle phase, counted once per dossier.
+    const [controle] = await transaction("evenement_phase_dossier as epd")
+      .leftJoin("decision_administrative as da", (join) =>
+        join.on("da.dossier", "epd.dossier").onNotNull("da.type"),
+      )
+      .where("epd.phase", "Contrôle")
+      .countDistinct("epd.dossier as total")
+      .countDistinct("da.dossier as decisions");
 
     const { controllablePrescriptionsP, controlesP } = getControllablePrescriptions(
       transaction,
@@ -44,29 +44,19 @@ export async function getPublicStats(): Promise<PublicStats> {
     );
 
     const conformiteStats = await getConformiteStats(transaction, controlesP);
-    const controllablePrescriptions = await controllablePrescriptionsP;
-
-    const controllablePrescriptionCount = controllablePrescriptions.length;
+    const prescriptions = await transaction
+      .from(controllablePrescriptionsP)
+      .count("* as total")
+      .first();
     const prescriptionWithControleCount = Number(prescriptionWithControleCountRow?.count);
 
-    const controlePhaseDossierIds = controlePhaseDossiers.map((row) => row.dossier);
-
-    // Fetch the décisions administratives for the dossiers in the Controle phase
-    const controlePhaseDossiersWithDecision = await transaction("evenement_phase_dossier as epd")
-      .join("decision_administrative as da", "da.dossier", "epd.dossier")
-      .whereIn("epd.dossier", controlePhaseDossierIds)
-      .whereNotNull("da.type")
-      .distinct("epd.dossier")
-      .select("epd.dossier");
-
     const stats: PublicStats = {
-      dossierCount: allDossiers.length,
-      controlePhaseDossierCount: controlePhaseDossiers.length,
-      controlePhaseDossierWithDecisionCount: controlePhaseDossiersWithDecision.length,
-      controlePhaseDossierWithoutDecisionCount:
-        controlePhaseDossiers.length - controlePhaseDossiersWithDecision.length,
-      porteurDeProjetCountSinceSeptember2024: petitionnairesSinceSeptember2024.length,
-      controllablePrescriptionCount,
+      dossierCount: Number(counts.total),
+      controlePhaseDossierCount: Number(controle.total),
+      controlePhaseDossierWithDecisionCount: Number(controle.decisions),
+      controlePhaseDossierWithoutDecisionCount: Number(controle.total) - Number(controle.decisions),
+      porteurDeProjetCountSinceSeptember2024: Number(counts.petitionnaires),
+      controllablePrescriptionCount: Number(prescriptions.total),
       prescriptionWithControleCount,
       conformiteStats,
       biodiversiteImpactStats,

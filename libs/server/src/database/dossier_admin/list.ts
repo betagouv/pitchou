@@ -45,10 +45,10 @@ function latestPhase(db: Knex.Transaction | Knex) {
     .modify(orderPhaseEvents)
     .as("latest_phase");
 }
-function withRelations(query: Knex.QueryBuilder, db: Knex.Transaction | Knex) {
+function withRelations(query: Knex.QueryBuilder, db: Knex.Transaction | Knex, needsPhase: boolean) {
+  if (needsPhase) query.leftJoin(latestPhase(db), { "latest_phase.dossier": "dossier.id" });
   return (
     joinPorteurDeProjet(query)
-      .leftJoin(latestPhase(db), { "latest_phase.dossier": "dossier.id" })
       // Only reviewed labels resolve to an activity; labels pending review keep their raw display
       // through the fallback in `withResolvedActivite`.
       .leftJoin("activite_label", (join) =>
@@ -59,7 +59,7 @@ function withRelations(query: Knex.QueryBuilder, db: Knex.Transaction | Knex) {
       .leftJoin("activite", { "activite.code": "activite_label.activite_code" })
   );
 }
-function summaryColumns(db: Knex.Transaction | Knex) {
+function summaryColumns(db: Knex.Transaction | Knex, needsPhase: boolean) {
   return [
     "dossier.id",
     "dossier.name",
@@ -69,7 +69,14 @@ function summaryColumns(db: Knex.Transaction | Knex) {
     "dossier.main_activite",
     "activite.code as activite_code",
     "activite.label as activite_label",
-    "latest_phase.phase as phase",
+    needsPhase
+      ? "latest_phase.phase as phase"
+      : db("evenement_phase_dossier")
+          .select("phase")
+          .whereRaw("dossier = dossier.id")
+          .modify(orderPhaseEvents)
+          .limit(1)
+          .as("phase"),
     ...porteurDeProjetColumns,
     db.raw(
       "(select string_agg(g.name, ', ' order by g.name) from edge_groupe_instructeurs__dossier e join groupe_instructeurs g on g.id = e.groupe_instructeurs where e.dossier = dossier.id) as groupe_name",
@@ -120,13 +127,16 @@ export async function listDossiersForAdmin(
 ): Promise<{ dossiers: AdminDossierSummary[]; total: number }> {
   const page = Math.max(1, Math.trunc(options.page) || 1);
   const pageSize = Math.min(200, Math.max(1, Math.trunc(options.pageSize) || 50));
-  const count = await withRelations(db("dossier"), db)
+  const matching = db("dossier");
+  if (options.search) joinPorteurDeProjet(matching);
+  if (options.phase) matching.leftJoin(latestPhase(db), { "latest_phase.dossier": "dossier.id" });
+  filter(matching, options);
+  const count = await matching.count<{ count: string }>({ count: "dossier.id" }).first();
+  // A display-only phase needs just one indexed lookup per returned card.
+  const needsPhase = Boolean(options.phase) || options.sort === "phase";
+  const dossiers: AdminDossierSummary[] = await withRelations(db("dossier"), db, needsPhase)
     .modify((q) => filter(q, options))
-    .count<{ count: string }>({ count: "dossier.id" })
-    .first();
-  const dossiers: AdminDossierSummary[] = await withRelations(db("dossier"), db)
-    .modify((q) => filter(q, options))
-    .select(summaryColumns(db))
+    .select(summaryColumns(db, needsPhase))
     .modify((q) => orderResults(q, options))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
@@ -142,15 +152,24 @@ export function listGroupesInstructeursForAdmin(
   return db("groupe_instructeurs").select(["id", "name", "demarche_number"]).orderBy("name", "asc");
 }
 
-export function listUnmatchedDossiersForAdmin(
+export async function listUnmatchedDossiersForAdmin(
   db: Knex.Transaction | Knex = directDatabaseConnection,
+  requestedPage = 1,
 ) {
-  return db("dossier as d")
+  const pageSize = 20;
+  const unmatched = db("dossier as d").whereNotExists(
+    db("edge_groupe_instructeurs__dossier as e")
+      .select("e.dossier")
+      .where("e.dossier", db.ref("d.id")),
+  );
+  const count = await unmatched.clone().count("* as total").first();
+  const total = Number(count?.total);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(pageCount, Math.max(1, Math.trunc(requestedPage) || 1));
+  const items = await unmatched
     .select("d.id", "d.name", "d.primary_department")
-    .whereNotExists(
-      db("edge_groupe_instructeurs__dossier as e")
-        .select("e.dossier")
-        .where("e.dossier", db.ref("d.id")),
-    )
-    .orderBy("d.id");
+    .orderBy("d.id")
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return { items, total, page, pageCount };
 }

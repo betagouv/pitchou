@@ -8,6 +8,16 @@ export function wrapGETUrl(url: string | undefined): any {
   return url ? () => json(url, commonRequestInit) : undefined;
 }
 
+export function wrapDossierListUrl<T>(url: string | undefined) {
+  if (!url) return undefined;
+  return async (dossierId?: number): Promise<T[]> => {
+    const target = dossierId === undefined ? url : url + "?dossierId=" + dossierId;
+    const rows = await json<T[]>(target, commonRequestInit);
+    if (!Array.isArray(rows)) throw new TypeError("Liste de dossiers invalide");
+    return rows;
+  };
+}
+
 export function wrapPOSTUrl(url: string | undefined, extraInit: RequestInit = {}): any {
   if (!url) return undefined;
   return (args: any) =>

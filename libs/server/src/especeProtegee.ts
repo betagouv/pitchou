@@ -42,7 +42,7 @@ export function loadEspeceByCD_REF(
   let promise = especeByCD_REFByConnection.get(databaseConnection);
 
   if (!promise) {
-    promise = getEspecesProtegees(databaseConnection)
+    promise = getEspecesProtegeesWithoutDocuments(databaseConnection)
       .then((rows) => new Map(rows.map((row) => [row.cd_ref, dbRowToEspeceProtegee(row)])))
       .catch((error) => {
         // Don't keep a rejected promise cached
@@ -63,13 +63,8 @@ export function loadEspeceByCD_REF(
 export async function getEspecesProtegees(
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<EspeceProtegeeAvecStatutsProtection[]> {
-  const rows = (await databaseConnection<EspeceProtegee>("espece_protegee").select("*")).map(
-    normalizeViewRow,
-  );
-  const documentsByCdRef = await getDocumentsProtectionByCdRef(
-    rows.map((row) => row.cd_ref),
-    databaseConnection,
-  );
+  const rows = await getEspecesProtegeesWithoutDocuments(databaseConnection);
+  const documentsByCdRef = await getDocumentsProtectionByCdRef(rows, databaseConnection);
   return rows.map((row) => ({
     ...row,
     statuts_protection: row.cd_type_statuts.map((cd_type_statut) => ({
@@ -77,6 +72,14 @@ export async function getEspecesProtegees(
       documents: documentsByCdRef.get(row.cd_ref)?.get(cd_type_statut) ?? [],
     })),
   }));
+}
+
+/** The form and dossier filters only need the merged names, flags and status codes. */
+export async function getEspecesProtegeesWithoutDocuments(
+  databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
+): Promise<EspeceProtegee[]> {
+  const rows = await databaseConnection<EspeceProtegee>("espece_protegee").select("*");
+  return rows.map(normalizeViewRow);
 }
 
 /**
@@ -106,24 +109,25 @@ type BdcDocumentRow = {
 };
 
 async function getDocumentsProtectionByCdRef(
-  cdRefs: string[],
+  species: EspeceProtegee[],
   databaseConnection: Knex.Transaction | Knex,
 ): Promise<Map<string, Map<string, ProtectionDocument[]>>> {
-  if (cdRefs.length === 0) return new Map();
+  const statuses = new Set(species.flatMap((row) => row.cd_type_statuts));
+  if (statuses.size === 0) return new Map();
 
+  // BDC also contains unrelated statuses and repeats documents for taxonomic synonyms.
+  // Limit the sort to relevant rows and only send one citation per document to Node.
+  const key = ["cd_ref", "cd_type_statut", "cd_doc", "doc_url"];
   const rows: BdcDocumentRow[] = await databaseConnection("espece_bdc_statut")
-    .select("cd_ref", "cd_type_statut", "cd_doc", "full_citation", "doc_url")
-    .whereIn("cd_ref", cdRefs)
+    .distinctOn(key)
+    .select(...key, "full_citation")
+    .whereIn("cd_type_statut", [...statuses])
+    .whereRaw("cd_ref = any(?::text[])", [species.map((row) => row.cd_ref)])
     .whereNot("doc_url", "")
-    .orderBy(["cd_ref", "cd_type_statut", "cd_doc", "doc_url"]);
+    .orderBy([...key, "id"]);
 
   const result = new Map<string, Map<string, ProtectionDocument[]>>();
-  const seen = new Set<string>();
   for (const row of rows) {
-    const key = [row.cd_ref, row.cd_type_statut, row.cd_doc, row.doc_url].join("|");
-    if (seen.has(key)) continue;
-    seen.add(key);
-
     const byStatut = result.get(row.cd_ref) ?? new Map<string, ProtectionDocument[]>();
     const documents = byStatut.get(row.cd_type_statut) ?? [];
     documents.push({

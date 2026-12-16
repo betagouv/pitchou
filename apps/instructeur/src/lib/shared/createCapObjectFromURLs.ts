@@ -14,6 +14,7 @@ import { wrapExportDossiers } from "./createCapObjectFromURLs/exportDossiers.ts"
 import {
   RequestError,
   wrapDeleteById,
+  wrapDossierListUrl,
   wrapGETUrl,
   wrapJsonPOST,
   wrapPOSTUrl,
@@ -152,7 +153,7 @@ export default function (
     listerDossiers: wrapGETUrl(capURLs.listerDossiers),
     exporterDossiers: wrapExportDossiers(capURLs.exporterDossiers),
     recupérerDossierComplet: wrapGetDossierFull(capURLs.recupérerDossierComplet),
-    listFollowRelations: wrapGETUrl(capURLs.listFollowRelations),
+    listFollowRelations: wrapDossierListUrl(capURLs.listFollowRelations),
     updateFollowRelation: wrapUpdateFollowRelation(capURLs.updateFollowRelation),
     ...createDossierFollowerCapabilities(capURLs),
     ...createDossierCommentaireCapabilities(capURLs),
@@ -184,7 +185,7 @@ export default function (
     identité: capURLs.identité,
     getEmailNotificationPreferences: wrapGETUrl(capURLs.getEmailNotificationPreferences),
     updateEmailNotificationPreferences: wrapJsonPOST(capURLs.updateEmailNotificationPreferences),
-    listerNotifications: wrapGETUrl(capURLs.listerNotifications),
+    listerNotifications: wrapDossierListUrl(capURLs.listerNotifications),
     updateNotificationForDossier: wrapPOSTUrl(capURLs.updateNotificationForDossier),
   };
 }
