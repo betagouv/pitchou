@@ -14,19 +14,36 @@
     class="rounded-[0.25rem] border border-[color:var(--border-default-grey)] bg-[var(--background-default-grey)] fr-p-2w"
   >
     <h3 class="fr-text--sm fr-mb-1w">Besoin d’aide pour utiliser Pitchou ?</h3>
-    <p class="fr-text--sm fr-mb-2w">
-      <a class="fr-link fr-text--sm" href="mailto:support@pitchou.beta.gouv.fr">
-        support@pitchou.beta.gouv.fr
+    <p class="@container fr-text--sm fr-mb-1w">
+      <a
+        class="fr-link fr-text--sm [overflow-wrap:anywhere]"
+        href="mailto:support@pitchou.beta.gouv.fr"
+      >
+        support@<wbr />pitchou.beta.gouv.fr
+      </a>
+      <span class="hidden @min-[20rem]:inline" aria-hidden="true"> – </span>
+      <br class="@min-[20rem]:hidden" />
+      <a class="fr-link fr-text--sm whitespace-nowrap" href="tel:+33775664398">07 75 66 43 98</a>
+    </p>
+    <p class="fr-text--sm fr-mb-2w text-balance">
+      <a
+        class="fr-link fr-text--sm"
+        href="https://rencontre-territoires.jamespot.pro/group/132"
+        target="_blank"
+        rel="noopener external"
+        title="Communauté Pitchou sur Rencontre des territoires - nouvelle fenêtre"
+      >
+        Communauté Pitchou sur Rencontre des territoires
       </a>
     </p>
     <a
       class="fr-btn fr-btn--secondary fr-btn--sm"
-      href="https://betagouv.github.io/pitchou/"
+      href="https://docs.pitchou.beta.gouv.fr/"
       target="_blank"
       rel="noopener external"
-      title="Documentation d’aide - nouvelle fenêtre"
+      title="Documentation et FAQ - nouvelle fenêtre"
     >
-      Documentation d’aide
+      Documentation et FAQ
     </a>
   </section>
 
