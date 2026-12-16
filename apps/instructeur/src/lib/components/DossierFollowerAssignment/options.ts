@@ -34,11 +34,5 @@ export function followerOption({
 }
 
 export function groupOption({ id, name, departments }: InstructionGroup): AssignmentOption {
-  const keywords = departments.join(", ");
-  return {
-    value: id,
-    title: name,
-    keywords,
-    detail: departments.length > 20 ? departments.length + " départements" : keywords,
-  };
+  return { value: id, title: name, keywords: departments.join(", ") };
 }

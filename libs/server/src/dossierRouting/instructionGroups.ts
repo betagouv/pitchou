@@ -6,6 +6,25 @@ import { recalculateAssignments } from "../dossierRouting.ts";
 import { permissionSql } from "./access.ts";
 import { writeGroupOverride } from "./overrides.ts";
 
+function distinguishNames(groups: InstructionGroup[]) {
+  // Compare all eligible groups before separating selected groups from search results.
+  for (const matches of Map.groupBy(groups, (group) => group.name).values()) {
+    if (matches.length === 1) continue;
+    const byCoverage = Map.groupBy(matches, ({ departments }) =>
+      departments.length > 20 ? `${departments.length} départements` : departments.join(", "),
+    );
+    for (const [coverage, peers] of byCoverage) {
+      const label = coverage || "sans département défini";
+      const prefixes = new Set(peers.map(({ id }) => id.slice(0, 8)));
+      for (const group of peers) {
+        const id = prefixes.size === peers.length ? group.id.slice(0, 8) : group.id;
+        const suffix = peers.length === 1 ? label : `${label} · ${id}`;
+        group.name = `${group.name} (${suffix})`;
+      }
+    }
+  }
+}
+
 export async function instructionScope(
   trx: Knex.Transaction,
   dossierId: number,
@@ -21,10 +40,9 @@ export async function instructionScope(
     .where("g.active", true)
     .whereRaw("e.access_level IS DISTINCT FROM 'read'")
     .orderBy(["g.name", "g.id"])
-    .select<{ id: string; name: string; demarche_number: number | null; assigned: boolean }[]>(
+    .select<{ id: string; name: string; assigned: boolean }[]>(
       "g.id",
       "g.name",
-      "g.demarche_number",
       "o.mode",
       "o.access_level",
       trx.raw("e.dossier IS NOT NULL as assigned"),
@@ -38,14 +56,13 @@ export async function instructionScope(
     )
     .orderBy("department");
   const byGroup = Map.groupBy(coverage, (row) => row.groupe_instructeurs);
-  const byName = Map.groupBy(rows, (row) => row.name);
-  const groups = rows.map(({ id, name, assigned, demarche_number }): InstructionGroup => {
-    if (byName.get(name)!.length > 1) {
-      const suffix = demarche_number === null ? id.slice(0, 8) : `démarche n° ${demarche_number}`;
-      name = `${name} (${suffix})`;
-    }
-    return { id, name, assigned, departments: byGroup.get(id)?.map((row) => row.department) ?? [] };
-  });
+  const groups = rows.map(({ id, name, assigned }) => ({
+    id,
+    name,
+    assigned,
+    departments: byGroup.get(id)?.map((row) => row.department) ?? [],
+  }));
+  distinguishNames(groups);
   // Both tabs replace a selection. Include every available choice, even if
   // the user edited only one tab, so an unseen follow cannot be removed.
   const version = createHash("sha256")

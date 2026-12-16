@@ -22,20 +22,40 @@ test("a stale follower-only save cannot remove an unseen follower", async () => 
   ).toBe(204);
 });
 
-test("identical names are distinguishable and renaming invalidates the displayed choice", async () => {
+test("only identical group names display department coverage and renaming invalidates stale choices", async () => {
   const { actor, receiver, read, save } = await setup();
+  const [other] = await db("groupe_instructeurs").insert({ name: "Loire" }).returning("id");
+  await db("groupe_instructeurs").insert([{ name: "LOIRE" }, { name: "Loiré" }]);
+  await db("groupe_departement").insert([
+    { groupe_instructeurs: receiver.groupeId, department: "44" },
+    { groupe_instructeurs: other.id, department: "49" },
+  ]);
+  await db("group_routing_rule").insert({
+    groupe_instructeurs: other.id,
+    departments: ["85", "49"],
+    access_level: "instruct",
+  });
   const { version } = await read();
-  await db("groupe_instructeurs")
-    .where({ id: receiver.groupeId })
-    .update({ name: "Bretagne", demarche_number: null });
+  await db("groupe_instructeurs").where({ id: receiver.groupeId }).update({ name: "Loire" });
   const { groups } = await read();
   expect(groups.map(({ name }) => name)).toEqual(
-    expect.arrayContaining([
-      "Bretagne (démarche n° 88444)",
-      `Bretagne (${receiver.groupeId.slice(0, 8)})`,
-    ]),
+    expect.arrayContaining(["Bretagne", "LOIRE", "Loiré", "Loire (44)", "Loire (49, 85)"]),
   );
   expect((await save(version, [actor.groupeId, receiver.groupeId])).status).toBe(409);
+});
+
+test("an ineligible namesake is ignored and matching coverage uses a short Pitchou ID", async () => {
+  const { receiver, read } = await setup();
+  const name = "Pays de la Loire";
+  const [other] = await db("groupe_instructeurs").insert({ name, active: false }).returning("id");
+  expect((await read()).groups).toContainEqual(expect.objectContaining({ name }));
+  await db("groupe_instructeurs").where({ id: other.id }).update({ active: true });
+  const { groups } = await read();
+  for (const id of [receiver.groupeId, other.id]) {
+    expect(groups.find((group) => group.id === id)?.name).toBe(
+      `${name} (sans département défini · ${id.slice(0, 8)})`,
+    );
+  }
 });
 
 test("an old or unversioned acknowledgment leaves the next group arrival unread", async () => {
