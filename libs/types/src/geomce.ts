@@ -1,7 +1,16 @@
 import type { default as Dossier } from "./database/public/Dossier.ts";
 import type { default as DecisionAdministrative } from "./database/public/DecisionAdministrative.ts";
 
-export type DossierForGeoMCE = Dossier &
+export type DossierForGeoMCE = Pick<
+  Dossier,
+  | "id"
+  | "name"
+  | "description"
+  | "communes"
+  | "demandeur_personne_morale"
+  | "depot_date"
+  | "especes_impactees"
+> &
   Pick<DecisionAdministrative, "signature_date"> & { instructeurs: GeoMceInstructeur[] } & {
     specimens_faunes: GeoMceSpecimenFaune[];
     specimens_flores: GeoMceSpecimenFlores[];

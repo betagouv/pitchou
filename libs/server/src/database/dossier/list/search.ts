@@ -1,17 +1,8 @@
 import type { Knex } from "knex";
 import type { UserId } from "@pitchou/types/permissions.ts";
-import { departements } from "@pitchou/common/departements.ts";
 import { summaryInvolvements } from "@pitchou/common/dossierActeur.ts";
-import { jsonArraySql, normalizedSql } from "./params.ts";
+import { normalizedSql } from "./params.ts";
 import { visibleFollows } from "./relations.ts";
-
-// Same rule as onagreDemandeCreatorName in libs/common/src/onagre/demandeCreator.ts.
-// `\\?` keeps knex from reading the regex option `(?n)` as a binding.
-const onagreCreatorNameSql = `select regexp_replace(btrim(substring(note.content from '(\\?n)^Nom : (.*)$')),
-    '^#+\\s*(.*\\S)\\s*-\\s*Ne pas utiliser$', '\\1', 'i')
-  from onagre_dossier_note note
-  where note.dossier = d.id and note.kind = 'demande_creator'
-  order by note.created_at, note.id limit 1`;
 
 /** Build one searchable value per dossier inside PostgreSQL, never transfer full summaries. */
 export function applySearch(
@@ -35,7 +26,21 @@ export function applySearch(
   addSpeciesCoverage(root, db, terms);
   // A full match on species alone skips all per-dossier text and private note lookups.
   const allTermsMask = 2 ** terms.length - 1;
-  const departments = jsonArraySql("d.departments");
+  // Only row-local text is stored. Read related data and enforce visibility in this snapshot.
+  const relatedText = normalizedSql(`concat_ws(' ',
+    project.name, member.label, activite.label,
+    case when porteur.personne_morale is not null then company.legal_name else person.last_name end,
+    case when porteur.personne_morale is not null then company.siret else person.first_names end,
+    sans_siret.name, sans_siret.siren,
+    (select string_agg(decision.number, ' ') from decision_administrative decision where decision.dossier = d.id),
+    case when access.access <> 'lecture' then
+      (select content from commentaire where dossier = d.id order by created_at desc, id desc limit 1) end,
+    case when access.access <> 'lecture' then
+      (select note.creator_name from onagre_dossier_note note
+       where note.dossier = d.id and note.kind = 'demande_creator'
+       order by note.created_at, note.id limit 1) end,
+    (?), (?)
+  )`);
   query
     .leftJoin("species_matches", "species_matches.dossier", "d.id")
     .leftJoin("projet as project", "project.id", "member.projet")
@@ -49,28 +54,9 @@ export function applySearch(
     .leftJoin("personne_physique as person", "person.id", "porteur.personne_physique")
     .crossJoin(
       db.raw(
-        `lateral (select case when species_matches.terms = ? then '' else ${normalizedSql(`concat_ws(' ',
-      d.name, project.name, member.label, d.main_activite, activite.label,
-      d.demarche_numerique_number, d.onagre_demande_identifier,
-      case when porteur.personne_morale is not null then company.legal_name else person.last_name end,
-      case when porteur.personne_morale is not null then company.siret else person.first_names end,
-      sans_siret.name, sans_siret.siren,
-      (select string_agg(concat_ws(' ', dep.value, ?::jsonb->>dep.value), ' ') from json_array_elements_text(${departments}) dep(value)),
-      (select string_agg(reg.value, ' ') from json_array_elements_text(${jsonArraySql("d.regions")}) reg(value)),
-      (select string_agg(concat_ws(' ', commune->>'name', commune->>'postalCode'), ' ')
-        from json_array_elements(${jsonArraySql("d.communes")}) commune),
-      (select string_agg(decision.number, ' ') from decision_administrative decision where decision.dossier = d.id),
-      case when access.access <> 'lecture' then
-        (select content from commentaire where dossier = d.id order by created_at desc, id desc limit 1) end,
-      case when access.access <> 'lecture' then (${onagreCreatorNameSql}) end,
-      (?), (?)
-    )`)} end as text) searchable`,
-        [
-          allTermsMask,
-          JSON.stringify(Object.fromEntries(departements.map(({ code, name }) => [code, name]))),
-          acteurs,
-          follows,
-        ],
+        `lateral (select case when species_matches.terms = ? then ''
+          else concat_ws(' ', d.search_text, ${relatedText}) end as text) searchable`,
+        [allTermsMask, acteurs, follows],
       ),
     );
   query.select("searchable.text as search_text", "species_matches.terms as species_terms");

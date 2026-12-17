@@ -1,4 +1,4 @@
-import type Dossier from "@pitchou/types/database/public/Dossier.ts";
+import type { default as Dossier, DossierMutator } from "@pitchou/types/database/public/Dossier.ts";
 import type { EvenementPhaseDossierInitializer } from "@pitchou/types/database/public/EvenementPhaseDossier.ts";
 import type { AuthUser as Personne } from "@pitchou/types/permissions.ts";
 import type { Knex } from "knex";
@@ -51,9 +51,13 @@ export function getDossierInstructionState(
     .first();
 }
 
+export type DossierUpdate = DossierMutator & {
+  evenementsPhase?: EvenementPhaseDossierInitializer[];
+};
+
 export async function updateDossier(
   id: Dossier["id"],
-  dossierParams: Partial<Dossier & { evenementsPhase: EvenementPhaseDossierInitializer[] }>,
+  dossierParams: DossierUpdate,
   causePersonne: Personne["id"],
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<any> {

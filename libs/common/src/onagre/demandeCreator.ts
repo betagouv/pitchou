@@ -1,6 +1,6 @@
 // Matches the `Nom : …` line written by scripts/onagre/local-import/notes.mjs.
 const NAME_LINE = /^Nom : (.+)$/mu;
-// Kept in sync with the SQL version in libs/server/src/database/dossier/list/search.ts.
+// Kept in sync with the generated onagre_dossier_note.creator_name expression.
 const DEACTIVATED = /^#+\s*(.*\S)\s*-\s*Ne pas utiliser$/iu;
 
 /**
