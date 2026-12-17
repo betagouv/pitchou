@@ -95,6 +95,9 @@ for (const width of [1600, 320]) {
     await expect(page.getByRole("tab", { name: /Règles/u })).toBeFocused();
     await expect(page.getByLabel("Nom du groupe")).toBeHidden();
     await page.keyboard.press("End");
+    await expect(page.getByRole("tab", { name: "Dossiers 0" })).toBeFocused();
+    await expect(page.getByText("Aucun dossier n’est affecté à ce groupe.")).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
     await expect(page.getByRole("tab", { name: /Membres/u })).toBeFocused();
     const selectedMembers = page.getByRole("region", { name: "Membres sélectionnés" });
     await expect(selectedMembers.getByRole("listitem")).toHaveCount(1);
@@ -127,6 +130,7 @@ for (const width of [1600, 320]) {
     );
     await page.goto(`${E2E_ADMIN_BASE_URL}/groupes-instructeurs/nouveau`);
     await expect(page.getByLabel("Nom du groupe")).toHaveValue("");
+    await expect(page.getByRole("tab", { name: /Dossiers/u })).toHaveCount(0);
     await page.getByRole("button", { name: "Annuler", exact: true }).click();
     await expect(page).toHaveURL(`${E2E_ADMIN_BASE_URL}/groupes-instructeurs`);
     for (const path of ["utilisateurs/invalid", "groupes-instructeurs/invalid"]) {
@@ -148,6 +152,7 @@ test("editor pages require the same permissions as their directories", async ({
     `utilisateurs/${actor.id}`,
     "groupes-instructeurs/nouveau",
     "groupes-instructeurs/invalid",
+    `api/groupes-instructeurs/${actor.groupeId}/dossiers`,
   ]) {
     expect((await page.goto(`${E2E_ADMIN_BASE_URL}/${path}`))?.status()).toBe(403);
   }

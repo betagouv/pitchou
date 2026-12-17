@@ -14,5 +14,6 @@ export {
 export { listDossierUserAccess, saveDossierUserAccess } from "./administration/dossierAccess.ts";
 export {
   listDossierAssignments,
+  listGroupDossiers,
   saveDossierAssignment,
 } from "./administration/groups/assignments.ts";

@@ -107,6 +107,7 @@ export function canAccessAdminRoute(
   if (/^\/(?:api\/users|utilisateurs)(?:\/|$)/u.test(path))
     return permissions.includes("users:manage");
   if (
+    path === "/api/groupes-instructeurs/[groupId]/dossiers" ||
     /^\/groupes-instructeurs(?:\/|$)/u.test(path) ||
     (/^\/api\/groupes-instructeurs(?:\/|$)/u.test(path) && method !== "GET")
   )

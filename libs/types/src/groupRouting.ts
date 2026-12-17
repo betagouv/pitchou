@@ -9,6 +9,16 @@ export type GroupRule = {
 
 export type AssignmentMode = "auto" | "include" | "exclude";
 
+export const GROUP_DOSSIERS_PAGE_SIZE = 10;
+
+export type GroupDossiersPage = {
+  dossiers: { id: number; name: string | null; accessLevel: AccessLevel }[];
+  total: number;
+  page: number;
+  pageCount: number;
+  pageSize: number;
+};
+
 export const GROUP_PREVIEW_PAGE_SIZE = 25;
 
 export type PreviewCategory = "added" | "removed" | "upgraded" | "downgraded";
