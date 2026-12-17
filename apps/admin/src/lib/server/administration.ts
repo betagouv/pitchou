@@ -3,6 +3,13 @@ import { error } from "@sveltejs/kit";
 import type { GroupUpdate, UserUpdate } from "@pitchou/server/administration.ts";
 import { DEPARTEMENT_VALUES } from "./dossierValidation/columnAcceptedValues.ts";
 
+export function isGroupId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value)
+  );
+}
+
 function strings(value: unknown): string[] {
   if (!Array.isArray(value) || value.some((v) => typeof v !== "string"))
     error(400, "Liste invalide");
@@ -15,12 +22,7 @@ export function parseUser(body: Record<string, unknown>): UserUpdate {
   if (body.id !== undefined && (!Number.isSafeInteger(body.id) || Number(body.id) < 1))
     error(400, "Identifiant invalide");
   const groupIds = body.groupIds === undefined ? undefined : strings(body.groupIds);
-  if (
-    groupIds?.some(
-      (id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(id),
-    )
-  )
-    error(400, "Identifiant de groupe invalide");
+  if (groupIds?.some((id) => !isGroupId(id))) error(400, "Identifiant de groupe invalide");
   return {
     id: body.id as number | undefined,
     email: body.email,
@@ -35,12 +37,7 @@ export function parseGroup(body: Record<string, unknown>): GroupUpdate {
   if (!body || typeof body !== "object" || Array.isArray(body)) error(400, "Groupe invalide");
   if (typeof body.name !== "string" || body.name.length > 200 || typeof body.active !== "boolean")
     error(400, "Groupe invalide");
-  if (
-    body.id !== undefined &&
-    (typeof body.id !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(body.id))
-  )
-    error(400, "Identifiant invalide");
+  if (body.id !== undefined && !isGroupId(body.id)) error(400, "Identifiant invalide");
   let rules;
   try {
     rules = body.rules === undefined ? undefined : parseGroupRules(body.rules);

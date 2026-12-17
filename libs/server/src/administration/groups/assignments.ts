@@ -1,8 +1,10 @@
 import { parseAccessLevel } from "@pitchou/common/groupRouting.ts";
+import { GROUP_DOSSIERS_PAGE_SIZE } from "@pitchou/types/groupRouting.ts";
 import type {
   AccessLevel,
   AssignmentMode,
   GroupAssignment,
+  GroupDossiersPage,
   GroupRule,
 } from "@pitchou/types/groupRouting.ts";
 import type { UserId } from "@pitchou/types/permissions.ts";
@@ -12,6 +14,29 @@ import { recalculateAssignments } from "../../dossierRouting.ts";
 import { groupAccessSql, groupMatchesSql, ruleMatchesSql } from "../../dossierRouting/sql.ts";
 import { writeGroupOverride } from "../../dossierRouting/overrides.ts";
 import { requireGroupManager } from "./access.ts";
+
+export async function listGroupDossiers(
+  groupId: string,
+  requestedPage: number,
+  database: Knex = db,
+): Promise<GroupDossiersPage> {
+  const pageSize = GROUP_DOSSIERS_PAGE_SIZE;
+  const assignments = database("edge_groupe_instructeurs__dossier as e").where(
+    "e.groupe_instructeurs",
+    groupId,
+  );
+  const count = await assignments.clone().count("* as total").first();
+  const total = Number(count?.total);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(pageCount, Math.max(1, Math.trunc(requestedPage) || 1));
+  const dossiers = await assignments
+    .join("dossier as d", "d.id", "e.dossier")
+    .select("d.id", "d.name", "e.access_level as accessLevel")
+    .orderBy("d.id", "desc")
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return { dossiers, total, page, pageCount, pageSize };
+}
 
 export async function listDossierAssignments(
   dossierId: number,

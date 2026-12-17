@@ -228,6 +228,15 @@
     text-align: center;
   }
   @media (max-width: 36rem) {
+    .tabs.with-dossiers {
+      gap: 0;
+    }
+    .tabs.with-dossiers button {
+      flex: 1;
+      flex-direction: column;
+      gap: 0.125rem;
+      padding: 0.5rem 0.125rem;
+    }
     .tabs button {
       padding: 0.75rem 0.5rem;
     }
