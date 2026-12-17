@@ -219,6 +219,8 @@ export default interface Dossier {
 
   /** Date on which the DDEP was submitted, independent of the initial deposit or first contact. */
   ddep_depot_date: Date | null;
+
+  search_text: string;
 }
 
 /** Represents the initializer for the table public.dossier */

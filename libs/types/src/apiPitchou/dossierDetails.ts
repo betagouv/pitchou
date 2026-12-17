@@ -96,6 +96,7 @@ export type FrontEndImpactOnEspecesWithSourceFile = {
 
 export type DossierFull = Omit<
   Dossier,
+  | "search_text"
   | "communes"
   | "departments"
   | "regions"
