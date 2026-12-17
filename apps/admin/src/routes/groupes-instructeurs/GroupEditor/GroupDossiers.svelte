@@ -21,6 +21,7 @@
   });
 
   async function loadPage(page: number) {
+    const moveFocus = !!result || failedPage !== undefined;
     loadingPage = page;
     failedPage = undefined;
     try {
@@ -28,7 +29,6 @@
         signal: controller.signal,
       });
       if (!response.ok) throw new Error();
-      const moveFocus = !!result;
       const data: GroupDossiersPage = await response.json();
       if (controller.signal.aborted) return;
       result = data;
@@ -98,7 +98,9 @@
     {/each}
   </ul>
 {:else if !failedPage}
-  <p class="empty">Aucun dossier n’est affecté à ce groupe.</p>
+  <p class="empty scroll-mt-48" tabindex="-1" bind:this={range}>
+    Aucun dossier n’est affecté à ce groupe.
+  </p>
 {/if}
 {#if result && result.pageCount > 1}
   <fieldset class="mt-4 min-w-0 border-0 p-0 [&_nav]:flex-wrap" disabled={!!loadingPage}>

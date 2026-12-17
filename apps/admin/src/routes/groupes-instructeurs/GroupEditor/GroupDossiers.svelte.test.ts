@@ -74,6 +74,29 @@ test("dossiers load on demand, retry the failed page and preserve the group draf
   await expect.element(name).toHaveValue("Modification");
 });
 
+test.each([0, 1])("retrying the initial load focuses the result for %i dossiers", async (total) => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          dossiers: total ? [{ id: 8, name: "Inventaire", accessLevel: "read" }] : [],
+          page: 1,
+          total,
+          pageCount: 1,
+          pageSize: 10,
+        }),
+      ),
+  );
+  renderFields(total);
+  await page.getByRole("tab", { name: /Dossiers/u }).click();
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  const summary = total ? "Dossiers 1 à 1 sur 1" : "Aucun dossier n’est affecté à ce groupe.";
+  await expect.element(page.getByText(summary)).toHaveFocus();
+});
+
 test("empty groups show a zero count and no pagination", async () => {
   vi.stubGlobal(
     "fetch",

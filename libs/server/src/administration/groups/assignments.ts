@@ -20,22 +20,26 @@ export async function listGroupDossiers(
   requestedPage: number,
   database: Knex = db,
 ): Promise<GroupDossiersPage> {
-  const pageSize = GROUP_DOSSIERS_PAGE_SIZE;
-  const assignments = database("edge_groupe_instructeurs__dossier as e").where(
-    "e.groupe_instructeurs",
-    groupId,
-  );
-  const count = await assignments.clone().count("* as total").first();
-  const total = Number(count?.total);
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const page = Math.min(pageCount, Math.max(1, Math.trunc(requestedPage) || 1));
-  const dossiers = await assignments
-    .join("dossier as d", "d.id", "e.dossier")
-    .select("d.id", "d.name", "e.access_level as accessLevel")
-    .orderBy("d.id", "desc")
-    .limit(pageSize)
-    .offset((page - 1) * pageSize);
-  return { dossiers, total, page, pageCount, pageSize };
+  async function read(trx: Knex.Transaction) {
+    const pageSize = GROUP_DOSSIERS_PAGE_SIZE;
+    const assignments = trx("edge_groupe_instructeurs__dossier as e").where(
+      "e.groupe_instructeurs",
+      groupId,
+    );
+    const count = await assignments.clone().count("* as total").first();
+    const total = Number(count?.total);
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(pageCount, Math.max(1, Math.trunc(requestedPage) || 1));
+    const dossiers = await assignments
+      .join("dossier as d", "d.id", "e.dossier")
+      .select("d.id", "d.name", "e.access_level as accessLevel")
+      .orderBy("d.id", "desc")
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+    return { dossiers, total, page, pageCount, pageSize };
+  }
+  if (database.isTransaction) return read(database as Knex.Transaction);
+  return database.transaction(read, { readOnly: true, isolationLevel: "repeatable read" });
 }
 
 export async function listDossierAssignments(
