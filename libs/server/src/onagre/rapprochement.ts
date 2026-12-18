@@ -21,6 +21,7 @@ export async function listRapprochementProjets(
     nom: string;
     statuts: string[];
     lies: (number | null)[];
+    departements: string[];
   }[] = await db("onagre_rapprochement_projet as p")
     .join("onagre_rapprochement_demande as d", "d.onagre_projet_id", "p.onagre_projet_id")
     .groupBy("p.onagre_projet_id", "p.nom")
@@ -30,11 +31,18 @@ export async function listRapprochementProjets(
       "p.nom",
       db.raw("array_agg(d.statut ORDER BY d.onagre_demande_id) AS statuts"),
       db.raw("array_agg(d.dossier_lie ORDER BY d.onagre_demande_id) AS lies"),
+      db.raw(
+        `array(SELECT DISTINCT jsonb_array_elements_text(x.infos -> 'departements')
+          FROM onagre_rapprochement_demande x WHERE x.onagre_projet_id = p.onagre_projet_id
+            AND jsonb_typeof(x.infos -> 'departements') = 'array'
+          ORDER BY 1) AS departements`,
+      ),
     );
   return rows.map((row) => ({
     onagreProjetId: row.onagre_projet_id,
     nom: row.nom,
     demandes: row.statuts.length,
+    departements: row.departements,
     statut: projetStatut(
       row.statuts.map((statut, index) => effectiveStatut(statut, row.lies[index])),
     ),

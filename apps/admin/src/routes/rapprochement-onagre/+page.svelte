@@ -1,5 +1,8 @@
 <script lang="ts">
   import type { PageData } from "./$types";
+  import { departementLabel } from "@pitchou/common/departements.ts";
+  import SearchableSelect from "../dossiers/SearchableSelect.svelte";
+  import { departementFilterOptions, matchesDepartement } from "./departementFilter.ts";
   import { statutBadges } from "./labels.ts";
 
   let { data }: { data: PageData } = $props();
@@ -10,11 +13,13 @@
     { id: "tous", label: "Tous" },
   ] as const;
   let onglet = $state<(typeof onglets)[number]["id"]>("a_examiner");
+  let departement = $state("");
 
   const inOnglet = (statut: string, id: string) =>
     id === "tous" || (id === "a_examiner") === (statut === "a_examiner");
-  const count = (id: string) => data.projets.filter((p) => inOnglet(p.statut, id)).length;
-  let projets = $derived(data.projets.filter((p) => inOnglet(p.statut, onglet)));
+  let filtres = $derived(data.projets.filter((p) => matchesDepartement(p, departement)));
+  const count = (id: string) => filtres.filter((p) => inOnglet(p.statut, id)).length;
+  let projets = $derived(filtres.filter((p) => inOnglet(p.statut, onglet)));
 </script>
 
 <div class="flex flex-col gap-6">
@@ -45,6 +50,21 @@
     {/each}
   </div>
 
+  <div class="flex max-w-xl items-center gap-4 max-[768px]:flex-col max-[768px]:items-stretch">
+    <label class="fr-label mb-0 shrink-0" id="filtre-departement-label" for="filtre-departement">
+      Département
+    </label>
+    <div class="flex-auto">
+      <SearchableSelect
+        id="filtre-departement"
+        labelledBy="filtre-departement-label"
+        options={departementFilterOptions}
+        value={departement}
+        onChange={(value) => (departement = value)}
+      />
+    </div>
+  </div>
+
   {#if projets.length === 0}
     <p class="m-0 text-[var(--text-mention-grey)]">Aucun projet dans cette liste.</p>
   {:else}
@@ -56,6 +76,7 @@
             <th scope="col" class="px-4 py-2 font-medium">Action</th>
             <th scope="col" class="px-4 py-2 font-medium">Nom du projet</th>
             <th scope="col" class="px-4 py-2 font-medium">Numéro du projet Onagre</th>
+            <th scope="col" class="px-4 py-2 font-medium">Départements</th>
             <th scope="col" class="px-4 py-2 font-medium">Nb de demandes</th>
             <th scope="col" class="px-4 py-2 font-medium">Statut</th>
           </tr>
@@ -75,6 +96,9 @@
               </td>
               <th scope="row" class="px-4 py-3 text-left font-medium">{projet.nom}</th>
               <td class="px-4 py-3">{projet.onagreProjetId}</td>
+              <td class="px-4 py-3">
+                {projet.departements.map(departementLabel).join(", ") || "Non renseigné"}
+              </td>
               <td class="px-4 py-3">{projet.demandes}</td>
               <td class="px-4 py-3">
                 <span class={["fr-badge fr-badge--sm fr-badge--no-icon", badge.className]}>
