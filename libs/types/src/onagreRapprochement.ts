@@ -16,6 +16,8 @@ export type RapprochementProjetResume = {
   nom: string;
   demandes: number;
   statut: RapprochementProjetStatut;
+  /** Distinct departements of the project's demandes, as Onagre lists them. */
+  departements: string[];
 };
 
 /** What the Onagre bundle says of a demande, as the loader stores it. */
