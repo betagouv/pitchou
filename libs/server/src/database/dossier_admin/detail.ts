@@ -28,7 +28,7 @@ export type AdminPieceJointe = Pick<
   "id" | "name" | "media_type" | "created_at" | "demarche_numerique_created_at"
 > & { size: number | null };
 export type AdminDossierDetail = {
-  dossier: Dossier;
+  dossier: Omit<Dossier, "search_text">;
   source: DossierSource;
   managedByDn: boolean;
   phase: DossierPhase;
@@ -44,11 +44,9 @@ export async function getDossierDetailForAdmin(
   dossierId: DossierId,
   db: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<AdminDossierDetail> {
-  const dossier: Dossier | undefined = await db("dossier")
-    .select("*")
-    .where({ id: dossierId })
-    .first();
-  if (!dossier) throw new DossierNotFoundError(dossierId);
+  const row: Dossier | undefined = await db("dossier").select("*").where({ id: dossierId }).first();
+  if (!row) throw new DossierNotFoundError(dossierId);
+  const { search_text: _searchText, ...dossier } = row;
   dossier.ddep_depot_date = withCalendarDateJSON(dossier.ddep_depot_date);
   const porteurRow = await joinPorteurDeProjet(db("dossier"))
     .select(porteurDeProjetColumns)

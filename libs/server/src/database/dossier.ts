@@ -9,6 +9,7 @@ export {
   getLatestEvenementsPhaseDossiers,
 } from "./dossier/access.ts";
 export {
+  type DossierUpdate,
   deleteDossierByDSNumber,
   getDossierInstructionState,
   updateDossier,

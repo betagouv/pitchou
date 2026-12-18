@@ -5,13 +5,11 @@ import { rejectUnknownProperties } from "#lib/server/requestValidation.ts";
 import { phases, prochaineActionAttenduePar } from "@pitchou/common/phases.ts";
 
 import type { DossierNextActionExpectedFrom, DossierPhase } from "@pitchou/types/API_Pitchou.ts";
-import type Dossier from "@pitchou/types/database/public/Dossier.ts";
+import type { DossierUpdate } from "@pitchou/server/database/dossier.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { EvenementPhaseDossierInitializer } from "@pitchou/types/database/public/EvenementPhaseDossier.ts";
 
-export type DossierUpdate = Partial<
-  Dossier & { evenementsPhase: EvenementPhaseDossierInitializer[] }
->;
+export type { DossierUpdate };
 
 const dossierUpdateProperties = new Set([
   "next_action_expected_from",

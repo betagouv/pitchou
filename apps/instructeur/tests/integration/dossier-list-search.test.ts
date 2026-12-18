@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { changeDossierAccess } from "@pitchou/server/dossierRouting.ts";
 import { getDossiersListIds, getDossiersListPage } from "@pitchou/server/database/dossier/list.ts";
 import { disposableAccessDatabase } from "../helpers/disposableAccessDatabase.ts";
 import { seedList } from "./dossier-list-query/fixture.ts";
@@ -98,4 +99,67 @@ test("terms can span multiple species, repeated impacts and dossier fields up to
   expect(await search([...terms, "héron"].join(" "))).toEqual([dossier]);
   expect(await search([...terms, "Bordeaux"].join(" "))).toEqual([dossier]);
   expect(await search([...terms, "absent"].join(" "))).toEqual([]);
+});
+
+test("dossier edits replace search terms for both the page and the export", async () => {
+  const id = data.dossiers[22]!.id;
+  const query = "reserve cote or alesia 21150";
+  await fixture
+    .db("dossier")
+    .where({ id })
+    .update({
+      name: "Réserve",
+      departments: JSON.stringify(["21"]),
+      communes: JSON.stringify([{ name: "Alésia", postalCode: "21150" }]),
+    });
+  const params = new URLSearchParams({ q: query });
+  const page = () => getDossiersListPage(data.user, params, "all", fixture.db);
+  expect((await page()).items.map((item) => item.id)).toEqual([id]);
+  expect(await search(query)).toEqual([id]);
+
+  await fixture
+    .db("dossier")
+    .where({ id })
+    .update({
+      name: "Canal",
+      departments: JSON.stringify(["2A"]),
+      communes: null,
+    });
+  expect((await page()).total).toBe(0);
+  expect(await search("reserve")).toEqual([]);
+  expect(await search("alesia")).toEqual([]);
+  expect(await search("canal corse sud")).toEqual([id]);
+});
+
+test("creator search follows note changes and current access to the dossier", async () => {
+  const { db } = fixture;
+  const dossier = data.dossiers[23]!.id;
+  const note = (source_key: string, name: string, year: number) => ({
+    dossier,
+    kind: "demande_creator",
+    source_key,
+    content: `Nom : ${name}\nEmail : private@example.org`,
+    created_at: new Date(`${year}-01-01`),
+  });
+  await db("onagre_dossier_note").insert([
+    note("first", "Flavie", 2024),
+    note("second", "Béatrice", 2025),
+  ]);
+  expect(await search("flavie")).toEqual([dossier]);
+  expect(await search("beatrice")).toEqual([]);
+  await db("onagre_dossier_note").where({ source_key: "first" }).update({
+    content: "Nom : ### Loïc - Ne pas utiliser\nEmail : private@example.org",
+  });
+  expect(await search("flavie")).toEqual([]);
+  expect(await search("loic")).toEqual([dossier]);
+  expect(await search("private")).toEqual([]);
+  await db("onagre_dossier_note").where({ source_key: "first" }).delete();
+  expect(await search("loic")).toEqual([]);
+  expect(await search("beatrice")).toEqual([dossier]);
+
+  await changeDossierAccess(db, (trx) =>
+    trx("dossier_user_access").where({ dossier, user_id: data.user }).delete(),
+  );
+  expect(await search("projet 23", "france")).toContain(dossier);
+  expect(await search("beatrice", "france")).toEqual([]);
 });

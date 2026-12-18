@@ -24,6 +24,8 @@ export default interface OnagreDossierNote {
   created_at: Date;
 
   updated_at: Date | null;
+
+  creator_name: string | null;
 }
 
 /**
