@@ -2,15 +2,26 @@
   import Select from "@pitchou/ui/Select.svelte";
   import { phases } from "@pitchou/common/phases.ts";
 
-  import type { DossiersQuery } from "#lib/actions/adminDossiers.ts";
+  import type {
+    AdminGroupeInstructeurs,
+    DossiersFilters,
+    DossiersQuery,
+  } from "#lib/actions/adminDossierTypes.ts";
+  import SearchableSelect from "./SearchableSelect.svelte";
+  import { groupeFilterOptions, primaryDepartmentFilterOptions } from "./filterOptions.ts";
 
   type Props = {
-    selectedPhase: string;
-    selectedSource: DossiersQuery["source"];
-    onChange: (updates: { phase?: string; source?: DossiersQuery["source"] }) => void;
+    filters: DossiersFilters;
+    /** `null` until the groupes are loaded */
+    groupes: AdminGroupeInstructeurs[] | null;
+    groupesError: string | null;
+    onChange: (updates: Partial<DossiersFilters>) => void;
   };
 
-  let { selectedPhase, selectedSource, onChange }: Props = $props();
+  let { filters, groupes, groupesError, onChange }: Props = $props();
+
+  const departmentOptions = primaryDepartmentFilterOptions();
+  const groupeOptions = $derived(groupeFilterOptions(groupes ?? []));
 
   const rowClass =
     "flex flex-row items-center gap-4 max-[768px]:flex-col max-[768px]:items-stretch max-[768px]:gap-1 [&_.fr-label]:mb-0 [&_.fr-label]:flex-[0_0_18rem] [&_.fr-label]:max-[768px]:flex-none";
@@ -32,7 +43,7 @@
           { value: "", label: "Toutes les phases" },
           ...[...phases].map((phase) => ({ value: phase, label: phase })),
         ]}
-        value={selectedPhase}
+        value={filters.phase}
         onChange={(phase) => onChange({ phase })}
       />
     </div>
@@ -49,9 +60,45 @@
           { value: "onagre", label: "Importé d’Onagre" },
           { value: "unknown", label: "Source inconnue" },
         ]}
-        value={selectedSource}
+        value={filters.source}
         onChange={(source) => onChange({ source: source as DossiersQuery["source"] })}
       />
+    </div>
+    <div class={rowClass}>
+      <label class="fr-label" id="select-primary-department-label" for="select-primary-department"
+        >Département principal</label
+      >
+      <div class="flex-auto">
+        <SearchableSelect
+          id="select-primary-department"
+          labelledBy="select-primary-department-label"
+          options={departmentOptions}
+          value={filters.primaryDepartment}
+          onChange={(primaryDepartment) => onChange({ primaryDepartment })}
+        />
+      </div>
+    </div>
+    <div class={rowClass}>
+      <label class="fr-label" id="select-groupe-label" for="select-groupe">Groupe instructeur</label
+      >
+      <div class="flex-auto">
+        <SearchableSelect
+          id="select-groupe"
+          labelledBy="select-groupe-label"
+          options={groupeOptions}
+          value={filters.groupe}
+          placeholder={groupes
+            ? undefined
+            : groupesError
+              ? "Groupes indisponibles"
+              : "Chargement des groupes…"}
+          disabled={!groupes}
+          onChange={(groupe) => onChange({ groupe })}
+        />
+        {#if groupesError}
+          <p class="fr-error-text" role="alert">{groupesError}</p>
+        {/if}
+      </div>
     </div>
   </div>
 </fieldset>

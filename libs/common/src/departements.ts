@@ -130,3 +130,9 @@ export const departementNameByCode: Map<string, string> = new Map(
 export function departementName(code: string): string {
   return departementNameByCode.get(code) ?? code;
 }
+
+/** "34 - Hérault", or the bare code when it is not an official departement. */
+export function departementLabel(code: string): string {
+  const name = departementNameByCode.get(code);
+  return name ? `${code} - ${name}` : code;
+}
