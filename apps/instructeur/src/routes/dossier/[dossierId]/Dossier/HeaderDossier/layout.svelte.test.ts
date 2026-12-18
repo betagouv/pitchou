@@ -99,13 +99,13 @@ test.each([390, 1024, 1440])(
     expect(header.contains(switcher)).toBe(false);
     expect(screen.getByRole("tabpanel", { name: "Instruction" }).contains(switcher)).toBe(true);
     expect(switcher.getBoundingClientRect().top).toBeGreaterThan(
-      screen.getByLabelText("N° de dossier Onagre").getBoundingClientRect().bottom,
+      screen.getByLabelText("N° de demande Onagre").getBoundingClientRect().bottom,
     );
     expect(getComputedStyle(title).fontSize).toBe(width < 768 ? "28px" : "32px");
     expect(getComputedStyle(document.body).backgroundColor).toBe("rgb(246, 246, 246)");
     expectNoOverflow();
 
-    await fireEvent.input(screen.getByLabelText("N° de dossier Onagre"), {
+    await fireEvent.input(screen.getByLabelText("N° de demande Onagre"), {
       target: { value: `ONAGRE-${width}` },
     });
     await waitFor(() => expect(screen.getAllByText("Dossier mis à jour")).toHaveLength(1), {

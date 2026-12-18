@@ -102,7 +102,7 @@ const displayByType: Record<string, (data: ActionData) => ActionDisplay> = {
   }),
   onagre_renseigne: (d) => ({
     icon: "fr-icon-hashtag",
-    label: "N° de dossier Onagre renseigné :",
+    label: "N° de demande Onagre renseigné :",
     value: str(d, "value") ?? undefined,
   }),
   commentaire_ajoute: (d) => ({

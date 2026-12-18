@@ -36,7 +36,7 @@ afterEach(() => {
 test("afficher l'onglet instruction n'enregistre rien", async () => {
   render(DossierInstruction, { dossier: fakeDossier(), email: "instructeur@example.com" });
 
-  await expect.element(screen.getByLabelText("N° de dossier Onagre")).toBeVisible();
+  await expect.element(screen.getByLabelText("N° de demande Onagre")).toBeVisible();
 
   // Longer than the one-second debounce of the Onagre field, so a save queued
   // at mount would have landed by now.
@@ -53,7 +53,7 @@ test("saisir un numéro Onagre enregistre le dossier", async () => {
   const dossier = fakeDossier();
   render(DossierInstruction, { dossier, email: "instructeur@example.com" });
 
-  await page.getByLabelText("N° de dossier Onagre").fill("ONAGRE-98765");
+  await page.getByLabelText("N° de demande Onagre").fill("ONAGRE-98765");
 
   // The field is debounced by a second, so the save lands after typing.
   await vi.waitFor(

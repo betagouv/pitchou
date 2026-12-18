@@ -154,7 +154,7 @@ test("successful instruction saves show the header tag for three seconds and res
   vi.useFakeTimers();
   store.fullDossiers.set(FIRST, fakeDossierFull({ id: FIRST }));
   render(PageDossier, pageProps(FIRST));
-  const field = screen.getByLabelText("N° de dossier Onagre");
+  const field = screen.getByLabelText("N° de demande Onagre");
   expect(screen.queryByText("Dossier mis à jour")).toBeNull();
   await fireEvent.input(field, { target: { value: "ONAGRE-1" } });
   await vi.advanceTimersByTimeAsync(1000);

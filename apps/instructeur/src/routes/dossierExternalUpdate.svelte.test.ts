@@ -99,7 +99,7 @@ test("the numéro Onagre being typed survives a background refresh and is saved 
   render(PageDossier, dossierPageProps(DOSSIER_ID));
   await tick();
 
-  const input = screen.getByLabelText("N° de dossier Onagre") as HTMLInputElement;
+  const input = screen.getByLabelText("N° de demande Onagre") as HTMLInputElement;
   input.value = "2026";
   await fireEvent.input(input);
 
