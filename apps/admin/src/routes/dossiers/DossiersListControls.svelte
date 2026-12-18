@@ -1,6 +1,9 @@
 <script lang="ts">
   import ListToolbar from "#lib/components/ListToolbar.svelte";
+  import { loadGroupesInstructeurs } from "#lib/actions/adminDossiers.ts";
   import type {
+    AdminGroupeInstructeurs,
+    DossiersFilters,
     DossiersQuery,
     DossierSortKey,
     DossierSortOrder,
@@ -20,14 +23,35 @@
     total: number;
     loading: boolean;
     onSearch: (value: string) => void;
-    onFilter: (updates: { phase?: string; source?: DossiersQuery["source"] }) => void;
+    onFilter: (updates: Partial<DossiersFilters>) => void;
     onSort: (sort: DossierSortKey, order: DossierSortOrder) => void;
   } = $props();
 
   let filterPanelOpen = $state(false);
   let sortPanelOpen = $state(false);
 
-  const activeFilterCount = $derived((query.phase ? 1 : 0) + (query.source ? 1 : 0));
+  const activeFilterCount = $derived(
+    [query.phase, query.source, query.primaryDepartment, query.groupe].filter(Boolean).length,
+  );
+
+  let groupes = $state<AdminGroupeInstructeurs[] | null>(null);
+  let groupesError = $state<string | null>(null);
+  let groupesRequested = false;
+
+  // Groupes are only needed once the filter panel is opened.
+  $effect(() => {
+    if (!filterPanelOpen || groupesRequested) return;
+    groupesRequested = true;
+    loadGroupesInstructeurs()
+      .then((loaded) => {
+        groupes = loaded;
+        groupesError = null;
+      })
+      .catch((e: unknown) => {
+        groupesRequested = false;
+        groupesError = e instanceof Error ? e.message : String(e);
+      });
+  });
 </script>
 
 <div class="admin-list-controls">
@@ -43,8 +67,9 @@
       filterCount={activeFilterCount}
     />
     {#if filterPanelOpen}<DossiersFilterPanel
-        selectedPhase={query.phase}
-        selectedSource={query.source}
+        filters={query}
+        {groupes}
+        {groupesError}
         onChange={onFilter}
       />{/if}
     {#if sortPanelOpen}<DossiersSortPanel

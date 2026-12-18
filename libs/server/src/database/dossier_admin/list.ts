@@ -24,6 +24,7 @@ export type AdminDossierSummary = {
   activite_code: string | null;
   activite_label: string | null;
   porteur_de_projet: PorteurDeProjet | null;
+  primary_department: string | null;
   groupe_name: string | null;
 };
 export type AdminDossierSortKey = "depot_date" | "name" | "phase";
@@ -33,6 +34,10 @@ export type ListAdminDossiersOptions = {
   search?: string;
   phase?: DossierPhase;
   source?: "pitchou" | "dn" | "onagre" | "unknown";
+  /** A departement code, or `null` for dossiers without a primary departement. */
+  primaryDepartment?: string | null;
+  /** A groupe id, or `null` for dossiers attached to no groupe. */
+  groupe?: GroupeInstructeurs["id"] | null;
   sort?: AdminDossierSortKey;
   order?: "asc" | "desc";
 };
@@ -67,6 +72,7 @@ function summaryColumns(db: Knex.Transaction | Knex, needsPhase: boolean) {
     "dossier.source",
     "dossier.depot_date",
     "dossier.main_activite",
+    "dossier.primary_department",
     "activite.code as activite_code",
     "activite.label as activite_label",
     needsPhase
@@ -102,6 +108,22 @@ function filter(query: Knex.QueryBuilder, options: ListAdminDossiersOptions): vo
   else if (options.source === "dn") query.where("dossier.source", "demarche_numerique");
   else if (options.source === "onagre") query.where("dossier.source", "onagre");
   else if (options.source === "unknown") query.where("dossier.source", "unknown");
+  if (options.primaryDepartment === null) query.whereNull("dossier.primary_department");
+  else if (options.primaryDepartment)
+    query.where("dossier.primary_department", options.primaryDepartment);
+  if (options.groupe !== undefined) filterByGroupe(query, options.groupe);
+}
+
+function filterByGroupe(query: Knex.QueryBuilder, groupe: GroupeInstructeurs["id"] | null): void {
+  const groupeEdges = (edges: Knex.QueryBuilder) => {
+    edges
+      .select(1)
+      .from("edge_groupe_instructeurs__dossier as groupe_edge")
+      .whereRaw("?? = ??", ["groupe_edge.dossier", "dossier.id"]);
+    if (groupe) edges.where("groupe_edge.groupe_instructeurs", groupe);
+  };
+  if (groupe === null) query.whereNotExists(groupeEdges);
+  else query.whereExists(groupeEdges);
 }
 
 function orderResults(query: Knex.QueryBuilder, options: ListAdminDossiersOptions): void {
@@ -148,8 +170,10 @@ export async function listDossiersForAdmin(
 
 export function listGroupesInstructeursForAdmin(
   db: Knex.Transaction | Knex = directDatabaseConnection,
-): Promise<Pick<GroupeInstructeurs, "id" | "name" | "demarche_number">[]> {
-  return db("groupe_instructeurs").select(["id", "name", "demarche_number"]).orderBy("name", "asc");
+): Promise<Pick<GroupeInstructeurs, "id" | "name" | "demarche_number" | "active">[]> {
+  return db("groupe_instructeurs")
+    .select(["id", "name", "demarche_number", "active"])
+    .orderBy("name", "asc");
 }
 
 export async function listUnmatchedDossiersForAdmin(
