@@ -16,6 +16,7 @@ export type AdminDossierSummary = {
   activite_code: string | null;
   activite_label: string | null;
   porteur_de_projet: PorteurDeProjet | null;
+  primary_department: string | null;
   groupe_name: string | null;
 };
 
@@ -33,11 +34,23 @@ export type DossiersQuery = {
   /** "" for every phase */
   phase: string;
   source: "" | "pitchou" | "dn" | "onagre" | "unknown";
+  /** "" for every departement, WITHOUT_VALUE_FILTER for dossiers without one, otherwise a code */
+  primaryDepartment: string;
+  /** "" for every groupe, WITHOUT_VALUE_FILTER for dossiers without one, otherwise a groupe id */
+  groupe: string;
   sort: DossierSortKey;
   order: DossierSortOrder;
   page: number;
   pageSize: number;
 };
+
+/** Filter value selecting dossiers that have no value for the filtered field. */
+export const WITHOUT_VALUE_FILTER = "none";
+
+export type DossiersFilters = Pick<
+  DossiersQuery,
+  "phase" | "source" | "primaryDepartment" | "groupe"
+>;
 
 export type DossiersPage = {
   dossiers: AdminDossierSummary[];
@@ -48,6 +61,7 @@ export type AdminGroupeInstructeurs = {
   id: string;
   name: string;
   demarche_number: number | null;
+  active: boolean;
 };
 
 export type AdminPhaseHistoryEntry = {

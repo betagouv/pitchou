@@ -11,7 +11,11 @@
     type DossiersQuery,
     type AdminDossierSummary,
   } from "#lib/actions/adminDossiers.ts";
-  import type { DossierSortKey, DossierSortOrder } from "#lib/actions/adminDossierTypes.ts";
+  import type {
+    DossiersFilters,
+    DossierSortKey,
+    DossierSortOrder,
+  } from "#lib/actions/adminDossierTypes.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import DossierCards from "./DossierCards.svelte";
   import CreateDossierModal from "./CreateDossierModal.svelte";
@@ -86,9 +90,8 @@
     searchTimer = setTimeout(reload, 300);
   }
 
-  function onFilterChange(updates: { phase?: string; source?: DossiersQuery["source"] }) {
-    if (updates.phase !== undefined) query.phase = updates.phase;
-    if (updates.source !== undefined) query.source = updates.source;
+  function onFilterChange(updates: Partial<DossiersFilters>) {
+    Object.assign(query, updates);
     query.page = 1;
     reload();
   }

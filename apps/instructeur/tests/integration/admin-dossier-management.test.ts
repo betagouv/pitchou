@@ -61,6 +61,7 @@ test("un dossier créé depuis l'admin est visible par les instructeurs de son g
   const detail = await getDossierDetailForAdmin(id, db);
   expect(detail.managedByDn).toBe(false);
   expect(detail.source).toBe("pitchou");
+  expect(detail.dossier).not.toHaveProperty("search_text");
   expect(detail.dossier.source).toBe("pitchou");
   expect(detail.phase).toBe("Instruction");
   expect(detail.groupes[0]?.id).toBe(instructeur.groupeId);

@@ -131,6 +131,7 @@
       {#each members as member}<input type="hidden" name="members" value={member} />{/each}
       <GroupAssignmentFields
         {data}
+        {current}
         {formId}
         bind:name
         bind:active

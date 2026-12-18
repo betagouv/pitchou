@@ -120,7 +120,7 @@ export async function actionsFromSyncUpdates(
     const current = currentByNumber.get(update.demarche_numerique_number ?? undefined);
     if (!current?.id) continue;
 
-    for (const column of Object.keys(update) as (keyof Dossier)[]) {
+    for (const column of Object.keys(update) as (keyof typeof update)[]) {
       if (notPetitionnaireColumns.has(column)) continue;
       const before = current[column];
       const after = update[column];

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { departementName } from "./departements.ts";
+import { departementLabel, departementName } from "./departements.ts";
 
 describe("departementName", () => {
   it("resolves a mainland code", () => {
@@ -26,5 +26,16 @@ describe("departementName", () => {
 
   it("falls back to the code itself when it is unknown", () => {
     expect(departementName("999")).toBe("999");
+  });
+});
+
+describe("departementLabel", () => {
+  it("prefixes the name with the code", () => {
+    expect(departementLabel("34")).toBe("34 - Hérault");
+    expect(departementLabel("2A")).toBe("2A - Corse-du-Sud");
+  });
+
+  it("keeps an unknown code as is", () => {
+    expect(departementLabel("XX")).toBe("XX");
   });
 });

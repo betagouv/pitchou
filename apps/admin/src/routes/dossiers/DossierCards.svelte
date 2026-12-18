@@ -3,6 +3,7 @@
   import type { AdminDossierSummary } from "#lib/actions/adminDossiers.ts";
   import ActiviteIcon from "#lib/components/ActiviteIcon.svelte";
   import PhaseProgress from "./PhaseProgress.svelte";
+  import { departementLabel } from "@pitchou/common/departements.ts";
 
   type Props = {
     rows: AdminDossierSummary[];
@@ -58,6 +59,9 @@
               {dossier.depot_date
                 ? `Créé le ${formatDate(dossier.depot_date)}`
                 : "Date de création non renseignée"}
+              {#if dossier.primary_department}
+                · {departementLabel(dossier.primary_department)}
+              {/if}
               {#if dossier.groupe_name}
                 · {dossier.groupe_name}
               {:else if dossier.source === "pitchou"}

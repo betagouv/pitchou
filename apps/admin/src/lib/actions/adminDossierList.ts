@@ -6,6 +6,8 @@ export function defaultDossiersQuery(): DossiersQuery {
     search: "",
     phase: "",
     source: "",
+    primaryDepartment: "",
+    groupe: "",
     sort: "depot_date",
     order: "desc",
     page: 1,
@@ -21,6 +23,8 @@ export async function loadDossiers(query: DossiersQuery): Promise<DossiersPage> 
   if (query.search.trim()) params.set("search", query.search.trim());
   if (query.phase) params.set("phase", query.phase);
   if (query.source) params.set("source", query.source);
+  if (query.primaryDepartment) params.set("primaryDepartment", query.primaryDepartment);
+  if (query.groupe) params.set("groupe", query.groupe);
   params.set("sort", query.sort);
   params.set("order", query.order);
   const response = await fetch(`/api/dossiers?${params.toString()}`);

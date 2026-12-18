@@ -11,6 +11,17 @@ import type Personne from "@pitchou/types/database/public/Personne.ts";
 import type { DescriptionMenacesEspeces } from "@pitchou/types/especes.d.ts";
 import type { DossierForGeoMCE } from "@pitchou/types/geomce.ts";
 
+const geoMceColumns = [
+  "dossier.id",
+  "dossier.name",
+  "dossier.description",
+  "dossier.communes",
+  "dossier.demandeur_personne_morale",
+  "dossier.depot_date",
+  "dossier.especes_impactees",
+  "decision_administrative.signature_date",
+];
+
 const mediaTypes = new Set([
   "application/vnd.oasis.opendocument.spreadsheet",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -26,7 +37,7 @@ export async function getDossiersForGeoMCE(
 ): Promise<DossierForGeoMCE[] | undefined> {
   const ids = Array.isArray(dossierIds) ? dossierIds : [dossierIds];
   const dossiers = await databaseConnection("dossier")
-    .select(["dossier.*", "decision_administrative.signature_date"])
+    .select(geoMceColumns)
     .leftJoin("decision_administrative", { "decision_administrative.dossier": "dossier.id" })
     .where({ "decision_administrative.type": "Arrêté dérogation" })
     .whereIn("dossier.id", ids)
