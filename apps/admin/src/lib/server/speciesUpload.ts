@@ -3,7 +3,7 @@ import { assertSpeciesSpreadsheet } from "@pitchou/common/especesUtils.ts";
 import { loadPendingUploadContent } from "@pitchou/server/database/fichier_upload.ts";
 import type { AdminFileUpload } from "@pitchou/server/database/dossier_admin_files.ts";
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
-import { speciesFileError, speciesFileMediaType } from "#lib/speciesFile.ts";
+import { maxSpeciesFileBytes, speciesFileError, speciesFileMediaType } from "#lib/speciesFile.ts";
 import { throwUploadedFichierHttpError } from "./uploadedFichier.ts";
 
 /**
@@ -16,7 +16,7 @@ export async function validateSpeciesUpload(upload: UploadedFichier): Promise<Ad
 
   let content: Buffer;
   try {
-    content = await loadPendingUploadContent(upload);
+    content = await loadPendingUploadContent(upload, maxSpeciesFileBytes);
   } catch (err) {
     throwUploadedFichierHttpError(err);
   }

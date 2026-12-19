@@ -1,5 +1,7 @@
 <script lang="ts">
   import { can } from "#lib/access.svelte.ts";
+  import { maxSpeciesFileBytes, speciesFileError } from "#lib/speciesFile.ts";
+  import { uploadSizeError, uploadSizeHint } from "#lib/upload/uploadLimit.svelte.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import {
     uploadPieceJointe,
@@ -60,6 +62,11 @@
   function onEspecesSelected() {
     const file = especesInput?.files?.[0];
     if (!file) return;
+    fileError = speciesFileError(file) ?? uploadSizeError([file]);
+    if (fileError) {
+      if (especesInput) especesInput.value = "";
+      return;
+    }
     run(async () => {
       await uploadEspecesImpactees(detail.dossier.id, file);
       if (especesInput) especesInput.value = "";
@@ -152,7 +159,8 @@
         <label class="fr-label" for="upload-especes-impactees">
           {detail.especesImpactees ? "Remplacer le fichier" : "Ajouter le fichier"}
           <span class="fr-hint-text">
-            Fichier issu de l'outil de saisie des espèces (.ods) - il remplace l'actuel.
+            Fichier issu de l'outil de saisie des espèces (.ods, .xlsx). Il remplace l'actuel.
+            {uploadSizeHint(maxSpeciesFileBytes)}
           </span>
         </label>
         <input

@@ -1,3 +1,4 @@
+export const maxSpeciesFileBytes = 20 * 1024 * 1024;
 const ACCEPTED_EXTENSIONS = new Set(["ods", "xlsx"]);
 
 /**
@@ -9,6 +10,9 @@ export function speciesFileError(file: { name: string; size?: number }): string 
   const extension = file.name.split(".").at(-1)?.toLowerCase();
   if (!extension || !ACCEPTED_EXTENSIONS.has(extension)) {
     return "Le fichier doit être un tableur au format ODS ou XLSX.";
+  }
+  if (file.size !== undefined && file.size > maxSpeciesFileBytes) {
+    return "Le fichier tableur est trop volumineux.";
   }
   return null;
 }

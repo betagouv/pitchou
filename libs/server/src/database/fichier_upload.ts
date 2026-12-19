@@ -52,11 +52,25 @@ export async function headPendingUpload(upload: UploadedFichier): Promise<Pendin
 }
 
 /** The bytes of a pending upload, for routes that must inspect a file before registering it. */
-export async function loadPendingUploadContent(upload: UploadedFichier): Promise<Buffer> {
-  await headPendingUpload(upload);
+export async function loadPendingUploadContent(
+  upload: UploadedFichier,
+  maxBytes = Infinity,
+): Promise<Buffer> {
+  const pending = await headPendingUpload(upload);
+  const limit = Math.min(maxBytes, getMaxUploadSizeBytes());
+  function checkSize(size: number) {
+    if (size > limit) {
+      throw new UploadedFichierError(413, `Le fichier ${upload.name} est trop volumineux.`);
+    }
+  }
+  checkSize(pending.contentLength);
   const { body } = await getObject(pendingKey(upload.id));
   const chunks: Buffer[] = [];
+  // The pending object can change between the metadata check and the download.
+  let size = 0;
   for await (const chunk of body) {
+    size += chunk.length;
+    checkSize(size);
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
   return Buffer.concat(chunks);
