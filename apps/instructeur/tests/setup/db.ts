@@ -30,6 +30,4 @@ export function makeAdminKnex(): Knex {
   });
 }
 
-const targetDbName = process.env.PITCHOU_TEST_DB_NAME ?? INTEGRATION_DB_NAME;
-
-export const db: Knex = makeKnex(targetDbName);
+export const db: Knex = makeKnex(INTEGRATION_DB_NAME);
