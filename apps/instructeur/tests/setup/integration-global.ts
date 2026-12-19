@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 import { INTEGRATION_DB_NAME, databaseUrl, makeAdminKnex, makeKnex } from "./db.ts";
 import { initTestS3, testS3Environment, type TestS3Credentials } from "./init-test-s3.ts";
-import { TEST_EMAIL_ENVIRONMENT } from "./emailEnvironment.ts";
+import { testServerEnvironment } from "./serverEnvironment.ts";
 
 export const INTEGRATION_PORT = 32649;
 export const INTEGRATION_BASE_URL = `http://127.0.0.1:${INTEGRATION_PORT}`;
@@ -75,7 +75,7 @@ function spawnKit(
   const child = spawn("node", [`apps/${app}/build/index.js`], {
     cwd: repoRoot,
     env: {
-      ...process.env,
+      ...testServerEnvironment(process.env),
       PORT: String(port),
       HOST: "127.0.0.1",
       // Runtime changes must not override either origin check's build configuration.
@@ -83,16 +83,10 @@ function spawnKit(
       ORIGIN_ADMIN: "https://runtime-admin.invalid",
       ORIGIN_INSTRUCTEUR: "https://runtime-instructeur.invalid",
       DATABASE_URL: databaseUrl(dbName),
-      NODE_ENV: "production",
       // These tests exercise credential quotas and audit behavior independently of server load.
       EXTERNAL_API_REQUESTS_PER_SECOND: "1000",
       EXTERNAL_API_REQUEST_BURST: "1000",
       PITCHOU_ADMIN_EMAILS: TEST_ADMIN_EMAIL,
-      DEMARCHE_SIMPLIFIEE_API_TOKEN: "test",
-      ...TEST_EMAIL_ENVIRONMENT,
-      KEY_CHIFFREMENT_DONNEES_INSTRUCTIONS_DOSSIER:
-        process.env.KEY_CHIFFREMENT_DONNEES_INSTRUCTIONS_DOSSIER ??
-        "testtesttesttesttesttesttesttesttesttest",
       ADMIN_SESSION_SECRET: "integration-test-session-secret-at-least-32-characters",
       PUBLIC_SITE_URL_ADMIN: ADMIN_BASE_URL,
       PUBLIC_SITE_URL_PITCHOU: `http://127.0.0.1:${port}`,
