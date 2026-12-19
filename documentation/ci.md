@@ -34,7 +34,7 @@ aussi `TEST_S3_ENDPOINT` pour signer les URL d’envoi du navigateur, même si l
 n'ajuste pas ces variables automatiquement. Les configurations Vite chargent aussi le
 `.env` racine, même avec `just --no-dotenv`. Un checkout séparé sans ce fichier évite
 les envois Sentry et les accès accidentels à des services réels.
-À l'exécution, les serveurs de test des deux applications désactivent Sentry et Matomo
+À l'exécution, les serveurs de test des deux applications désactivent Sentry
 et utilisent une clé de test pour les données d'instruction des dossiers. Ces réglages
 ne s'appliquent pas à la compilation Vite.
 Les serveurs HTTP et E2E imposent aussi `PITCHOU_EMAIL_DELIVERY_DISABLED=true` et effacent

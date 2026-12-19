@@ -15,7 +15,6 @@
   import RevalidateOnHistoryRestore from "@pitchou/ui/RevalidateOnHistoryRestore.svelte";
   import Header from "./Layout/Header/Header.svelte";
   import Footer from "./Layout/Footer.svelte";
-  import { createPageViewTracker } from "./Layout/tracking.ts";
 
   let { children } = $props();
 
@@ -30,17 +29,6 @@
     const cleaned = new URL(to.url);
     cleaned.searchParams.delete("secret");
     void goto(cleaned, { replace: true, refreshAll: false, reset: false });
-  });
-
-  // Send a Matomo page view on every navigation, including client-side (SPA)
-  // navigations. The app.html snippet only bootstraps the tracker.
-  const matomoEnabled = Boolean(env.PUBLIC_MATOMO_SITE_ID);
-  const trackPageView = createPageViewTracker();
-  afterNavigate((navigation) => {
-    if (!matomoEnabled) return;
-    const paq = (window as Window & { _paq?: unknown[][] })._paq;
-    if (!paq) return;
-    trackPageView(paq, navigation, page.route.id);
   });
 </script>
 
