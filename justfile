@@ -199,16 +199,21 @@ test-component:
     {{ all }} vitest run --config tests/vitest.config.ts --project=component
 
 # Run end-to-end tests with playwright (optional flags passed to playwright, e.g. just test-e2e --grep "mon test" --headed)
-test-e2e *flags:
-    ORIGIN_ADMIN=http://127.0.0.1:32647 {{ admin }} vite build
-    ORIGIN_INSTRUCTEUR=http://127.0.0.1:32648 {{ instructeur }} vite build
+test-e2e *flags: (_test-build "http://127.0.0.1:32647" "http://127.0.0.1:32648")
     {{ instructeur }} playwright test --config tests/playwright.config.ts {{ flags }}
 
 # Run integration tests (endpoints + real DB)
-test-integration:
-    ORIGIN_ADMIN=http://127.0.0.1:32650 {{ admin }} vite build
-    ORIGIN_INSTRUCTEUR=http://127.0.0.1:32649 {{ instructeur }} vite build
+test-integration: (_test-build "http://127.0.0.1:32650" "http://127.0.0.1:32649")
     {{ instructeur }} vitest run --config tests/vitest.config.ts --project=integration
+
+# Keep deployment credentials from the shell and Just's dotenv loader out of both builds.
+_test-build admin_origin instructeur_origin:
+    env -i HOME="$HOME" PATH="$PATH" \
+      ${COREPACK_HOME:+"COREPACK_HOME=$COREPACK_HOME"} \
+      ${COREPACK_ENABLE_NETWORK:+"COREPACK_ENABLE_NETWORK=$COREPACK_ENABLE_NETWORK"} \
+      ORIGIN_ADMIN={{ quote(admin_origin) }} ORIGIN_INSTRUCTEUR={{ quote(instructeur_origin) }} \
+      PUBLIC_SITE_URL_ADMIN={{ quote(admin_origin) }} PUBLIC_SITE_URL_PITCHOU={{ quote(instructeur_origin) }} \
+      {{ all }} vite build --mode backend-test
 
 # Run unit tests with vitest (every app)
 test-unit:

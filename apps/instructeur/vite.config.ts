@@ -8,12 +8,15 @@ import tailwindcss from "@tailwindcss/vite";
 import { fleetNotifications } from "./preview/notificationPlugin.ts";
 import { resolveAppOrigin } from "@pitchou/server/requestOrigin.ts";
 
-// The app runs with CWD = this folder (apps/instructeur); the .env lives at the repo root.
-try {
-  process.loadEnvFile?.("../../.env");
-} catch {}
+export default defineConfig(({ command, isPreview, mode }) => {
+  const backendTest = mode === "backend-test";
+  if (!backendTest) {
+    // The app runs from its workspace, while the .env lives at the repo root.
+    try {
+      process.loadEnvFile?.("../../.env");
+    } catch {}
+  }
 
-export default defineConfig(({ command, isPreview }) => {
   const devOrigin =
     command === "serve" && !isPreview
       ? process.env.PUBLIC_SITE_URL_PITCHOU || undefined
@@ -31,21 +34,25 @@ export default defineConfig(({ command, isPreview }) => {
   }
 
   return {
+    envDir: backendTest ? false : undefined,
     define: { __PITCHOU_ORIGIN__: JSON.stringify(origin ?? null) },
     plugins: [
       fleetNotifications(),
-      sentrySvelteKit({
-        org: process.env.SENTRY_ORG,
-        project: process.env.SENTRY_PROJECT_INSTRUCTEUR,
-        authToken: process.env.SENTRY_AUTH_TOKEN,
-        adapter: "node",
-      }),
+      !backendTest &&
+        sentrySvelteKit({
+          org: process.env.SENTRY_ORG,
+          project: process.env.SENTRY_PROJECT_INSTRUCTEUR,
+          authToken: process.env.SENTRY_AUTH_TOKEN,
+          adapter: "node",
+        }),
       tailwindcss(),
       sveltekit({
         adapter: nodeAdapter,
         paths: { origin },
+        // SvelteKit loads its own env files independently of Vite's envDir.
+        env: backendTest ? { dir: "tests" } : undefined,
         preprocess: vitePreprocess(),
-        tracing: { server: true },
+        tracing: { server: !backendTest },
       }),
     ],
     server: {
