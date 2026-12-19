@@ -5,6 +5,10 @@ import { afterNavigate, goto, replaceState } from "$app/navigation";
 import { page as kitPage } from "$app/state";
 
 vi.mock("$app/state", () => ({ page: { state: {} } }));
+vi.mock(import("./dossier/[dossierId]/Dossier/DossierInstruction/projet.ts"), () => ({
+  fetchDossierWorkspace: async () => ({ dossiers: [] }),
+}));
+
 vi.mock("$app/env/public", () => ({ PUBLIC_PITCHOU_ENV: "" }));
 
 vi.mock(import("$app/navigation"), () => ({

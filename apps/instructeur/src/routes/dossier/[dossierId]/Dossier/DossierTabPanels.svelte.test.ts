@@ -9,6 +9,10 @@ import type { DossierTab } from "./dossierTabs.ts";
 import { store } from "#lib/state/store.svelte.ts";
 import type { ActionDossierId } from "@pitchou/types/database/public/ActionDossier.ts";
 
+vi.mock(import("./DossierInstruction/projet.ts"), () => ({
+  fetchDossierWorkspace: async () => ({ dossiers: [] }),
+}));
+
 vi.mock("$app/env/public", () => ({ PUBLIC_PITCHOU_ENV: "" }));
 vi.mock("#lib/shared/aarri.ts", () => ({ sendEvenement: vi.fn() }));
 vi.mock("#lib/especes/activitesMethodesMoyensDePoursuite.ts", () => ({

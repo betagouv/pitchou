@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/svelte";
 
+vi.mock(import("./DossierInstruction/projet.ts"), () => ({
+  fetchDossierWorkspace: async () => ({ dossiers: [] }),
+}));
+
 vi.mock("$app/env/public", () => ({ PUBLIC_PITCHOU_ENV: "" }));
 
 vi.mock(import("$app/navigation"), () => ({
@@ -23,7 +27,7 @@ vi.mock(import("#lib/especes/activitesMethodesMoyensDePoursuite.ts"), () => ({
 
 import Dossier from "../Dossier.svelte";
 import { store } from "#lib/state/store.svelte.ts";
-import { fakeReadOnlyDossier } from "./readOnly.testHelpers.ts";
+import { fakeReadOnlyDossier, writeActions } from "./readOnly.testHelpers.ts";
 
 import type { PitchouState } from "#lib/state/store.svelte.ts";
 
@@ -48,13 +52,6 @@ function renderDossier(
     onClose: vi.fn(),
   });
 }
-
-/** Every action writing to the dossier, across the header and the tabs. */
-const writeActions = [
-  "Ajouter un avis ou une saisine",
-  "Rajouter une décision administrative",
-  "Ajouter une pièce jointe",
-];
 
 beforeEach(() => {
   store.capabilities = {
