@@ -24,6 +24,8 @@ Arrêter les conteneurs avec `just docker-test-down` même si un test échoue.
 Les serveurs HTTP appartiennent aux tests, il ne faut pas lancer `just dev`.
 
 Les tests recréent leurs bases et vident leur bucket. Les services doivent être jetables.
+Les tests d'intégration créent et nettoient toujours la base `pitchou_test`. Ils ignorent
+`PITCHOU_TEST_DB_NAME` pour éviter de vider les tables d'une autre base.
 PostgreSQL écoute par défaut sur `127.0.0.1:5433`, RustFS sur `127.0.0.1:9100`.
 Les variables `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER`, `TEST_DB_PASSWORD` et
 `TEST_S3_ENDPOINT` permettent de changer ces adresses. Les serveurs de test utilisent
