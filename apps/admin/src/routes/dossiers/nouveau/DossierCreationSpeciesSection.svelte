@@ -3,7 +3,7 @@
   const fileAccess = getFileAccess();
   import type { Snippet } from "svelte";
 
-  import { speciesFileError } from "#lib/speciesFile.ts";
+  import { maxSpeciesFileBytes, speciesFileError } from "#lib/speciesFile.ts";
   import { uploadSizeError, uploadSizeHint } from "#lib/upload/uploadLimit.svelte.ts";
 
   import type { DossierCreationModel } from "./dossierCreationModel.ts";
@@ -55,7 +55,7 @@
       rel="noreferrer">https://pitchou.beta.gouv.fr/saisie-especes</a
     >
     <p class="fr-hint-text" id="species-file-hint">
-      {uploadSizeHint()} Formats acceptés : tableur (.ods, .xlsx).
+      {uploadSizeHint(maxSpeciesFileBytes)} Formats acceptés : tableur (.ods, .xlsx).
     </p>
 
     <div

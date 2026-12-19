@@ -108,18 +108,24 @@ describe("dossier creation sections", () => {
     expect(body).toContain('id="project-map-coordinates"');
   });
 
-  it("renders the required section 6 species spreadsheet upload", () => {
-    uploadLimit.maxBytes = 1024 * 1024 * 1024;
-    const { body } = render(DossierCreationSpeciesSection, {
-      props: { model: createDossierCreationModel() },
-    });
+  it.each([
+    { siteMiB: 1024, expectedMiB: 20 },
+    { siteMiB: 10, expectedMiB: 10 },
+  ])(
+    "shows the species upload limit with a $siteMiB MiB site limit",
+    ({ siteMiB, expectedMiB }) => {
+      uploadLimit.maxBytes = siteMiB * 1024 * 1024;
+      const { body } = render(DossierCreationSpeciesSection, {
+        props: { model: createDossierCreationModel() },
+      });
 
-    expect(body).toContain("6. Espèces concernées par la dérogation");
-    expect(body).toContain("Le remplissage de cette section est indispensable");
-    expect(body).toContain("https://pitchou.beta.gouv.fr/saisie-especes");
-    expect(body).toContain('id="species-file"');
-    expect(body).toContain("Taille maximale par fichier\u00A0: 1 Go.");
-  });
+      expect(body).toContain("6. Espèces concernées par la dérogation");
+      expect(body).toContain("Le remplissage de cette section est indispensable");
+      expect(body).toContain("https://pitchou.beta.gouv.fr/saisie-especes");
+      expect(body).toContain('id="species-file"');
+      expect(body).toContain(`Taille maximale par fichier\u00A0: ${expectedMiB} Mo.`);
+    },
+  );
 
   it("renders section 7 and its scientific choices conditionally", () => {
     const model = createDossierCreationModel();

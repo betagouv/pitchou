@@ -4,9 +4,9 @@ import { formatFileSize } from "@pitchou/common/fileSize.ts";
 export const uploadLimit = $state<{ maxBytes: number | undefined }>({ maxBytes: undefined });
 
 /** French UI hint like "Taille maximale par fichier : 1 Go." — empty when unknown. */
-export function uploadSizeHint(): string {
-  const { maxBytes } = uploadLimit;
-  if (maxBytes === undefined || !Number.isFinite(maxBytes)) return "";
+export function uploadSizeHint(fileLimit = Infinity): string {
+  const maxBytes = Math.min(fileLimit, uploadLimit.maxBytes ?? Infinity);
+  if (!Number.isFinite(maxBytes)) return "";
   return `Taille maximale par fichier : ${formatFileSize(maxBytes)}.`;
 }
 

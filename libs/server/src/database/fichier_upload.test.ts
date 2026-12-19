@@ -152,7 +152,7 @@ describe("loadPendingUploadContent", () => {
       })() as never,
     });
 
-    expect((await loadPendingUploadContent(upload)).toString()).toBe("abcdef");
+    expect((await loadPendingUploadContent(upload, 6)).toString()).toBe("abcdef");
     expect(objectStorage.getObject).toHaveBeenCalledWith(`pending/${uploadId}`);
   });
 
@@ -161,5 +161,23 @@ describe("loadPendingUploadContent", () => {
 
     await expect(loadPendingUploadContent(upload)).rejects.toBeInstanceOf(UploadedFichierError);
     expect(objectStorage.getObject).not.toHaveBeenCalled();
+  });
+
+  it("rejects oversized pending objects before downloading", async () => {
+    headObject.mockResolvedValue({ contentLength: 7 });
+    await expect(loadPendingUploadContent(upload, 6)).rejects.toMatchObject({ status: 413 });
+    expect(objectStorage.getObject).not.toHaveBeenCalled();
+  });
+
+  it("stops reading as soon as the pending stream exceeds the limit", async () => {
+    headObject.mockResolvedValue({ contentLength: 6 });
+    vi.mocked(objectStorage.getObject).mockResolvedValue({
+      body: (async function* () {
+        yield Buffer.alloc(4);
+        yield Buffer.alloc(3);
+        throw new Error("Read past the limit");
+      })() as never,
+    });
+    await expect(loadPendingUploadContent(upload, 6)).rejects.toMatchObject({ status: 413 });
   });
 });
