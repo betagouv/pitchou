@@ -26,7 +26,9 @@ Les serveurs HTTP appartiennent aux tests, il ne faut pas lancer `just dev`.
 Les tests recréent leurs bases et vident leur bucket. Les services doivent être jetables.
 PostgreSQL écoute par défaut sur `127.0.0.1:5433`, RustFS sur `127.0.0.1:9100`.
 Les variables `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER`, `TEST_DB_PASSWORD` et
-`TEST_S3_ENDPOINT` permettent de changer ces adresses. Une surcharge Compose locale
+`TEST_S3_ENDPOINT` permettent de changer ces adresses. Les serveurs de test utilisent
+aussi `TEST_S3_ENDPOINT` pour signer les URL d’envoi du navigateur, même si le shell définit
+`S3_PUBLIC_ENDPOINT_URL`. Une surcharge Compose locale
 n'ajuste pas ces variables automatiquement. Les configurations Vite chargent aussi le
 `.env` racine, même avec `just --no-dotenv`. Un checkout séparé sans ce fichier évite
 les envois Sentry et les accès accidentels à des services réels.

@@ -24,6 +24,17 @@ export type TestS3Credentials = {
   bucket: string;
 };
 
+export function testS3Environment(creds: TestS3Credentials) {
+  return {
+    AWS_ENDPOINT_URL_S3: creds.endpoint,
+    S3_PUBLIC_ENDPOINT_URL: creds.endpoint,
+    AWS_REGION: creds.region,
+    AWS_ACCESS_KEY_ID: creds.accessKeyId,
+    AWS_SECRET_ACCESS_KEY: creds.secretAccessKey,
+    S3_BUCKET: creds.bucket,
+  };
+}
+
 let cachedClient: S3Client | undefined;
 let cachedCreds: TestS3Credentials | undefined;
 
@@ -101,11 +112,7 @@ export async function initTestS3(): Promise<TestS3Credentials> {
   await waitForS3Ready(client, creds.bucket);
   await ensureBucket(client, creds.bucket);
 
-  process.env.AWS_ENDPOINT_URL_S3 = creds.endpoint;
-  process.env.AWS_REGION = creds.region;
-  process.env.AWS_ACCESS_KEY_ID = creds.accessKeyId;
-  process.env.AWS_SECRET_ACCESS_KEY = creds.secretAccessKey;
-  process.env.S3_BUCKET = creds.bucket;
+  Object.assign(process.env, testS3Environment(creds));
 
   cachedClient = client;
   cachedCreds = creds;
