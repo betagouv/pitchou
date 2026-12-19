@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 import { E2E_DB_NAME, databaseUrl, makeAdminKnex, makeKnex } from "./db.ts";
 import { initTestS3, testS3Environment, type TestS3Credentials } from "./init-test-s3.ts";
-import { TEST_EMAIL_ENVIRONMENT } from "./emailEnvironment.ts";
+import { testServerEnvironment } from "./serverEnvironment.ts";
 
 export const E2E_PORT = 32648;
 export const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
@@ -74,16 +74,10 @@ function spawnKit(
   const child = spawn("node", [`apps/${app}/build/index.js`], {
     cwd: repoRoot,
     env: {
-      ...process.env,
+      ...testServerEnvironment(process.env),
       PORT: String(port),
       HOST: "127.0.0.1",
       DATABASE_URL: databaseUrl(dbName),
-      NODE_ENV: "production",
-      DEMARCHE_SIMPLIFIEE_API_TOKEN: "test",
-      ...TEST_EMAIL_ENVIRONMENT,
-      KEY_CHIFFREMENT_DONNEES_INSTRUCTIONS_DOSSIER:
-        process.env.KEY_CHIFFREMENT_DONNEES_INSTRUCTIONS_DOSSIER ??
-        "testtesttesttesttesttesttesttesttesttest",
       ADMIN_SESSION_SECRET: "test-proconnect-transaction-secret-at-least-32-characters",
       PUBLIC_SITE_URL_ADMIN: E2E_ADMIN_BASE_URL,
       PUBLIC_SITE_URL_PITCHOU: `http://127.0.0.1:${port}`,
