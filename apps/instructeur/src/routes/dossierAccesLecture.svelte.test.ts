@@ -1,6 +1,10 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { render, screen } from "@testing-library/svelte";
 
+vi.mock(import("./dossier/[dossierId]/Dossier/DossierInstruction/projet.ts"), () => ({
+  fetchDossierWorkspace: async () => ({ dossiers: [] }),
+}));
+
 vi.mock("$app/env/public", () => ({ PUBLIC_PITCHOU_ENV: "" }));
 
 vi.mock(import("$app/navigation"), () => ({

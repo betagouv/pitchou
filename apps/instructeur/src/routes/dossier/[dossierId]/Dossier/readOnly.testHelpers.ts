@@ -1,6 +1,13 @@
 import type { DossierFull } from "@pitchou/types/API_Pitchou.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 
+/** Every action writing to the dossier, across the header and the tabs. */
+export const writeActions = [
+  "Ajouter un avis ou une saisine",
+  "Rajouter une décision administrative",
+  "Ajouter une pièce jointe",
+];
+
 /** Includes internal and shareable content so read-only tests can distinguish them. */
 export function fakeReadOnlyDossier(): DossierFull {
   return {

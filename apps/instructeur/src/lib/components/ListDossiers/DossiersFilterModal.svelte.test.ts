@@ -5,6 +5,7 @@ import MultiSelectFilter from "@pitchou/ui/MultiSelectFilter.svelte";
 
 import type { EspeceProtegee } from "@pitchou/types/especes.d.ts";
 import { store } from "#lib/state/store.svelte.ts";
+import { stubListRequests } from "./testHelpers.ts";
 import DossiersFilterModal from "./DossiersFilterModal.svelte";
 import { defaultDossiersQuery, type DossiersQuery } from "./listModel.ts";
 
@@ -32,10 +33,14 @@ function renderModal() {
 }
 
 beforeEach(() => {
+  stubListRequests();
   store.espèceByCD_REF = new Map([[aigle.CD_REF, aigle]]);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 test("le tiroir ouvre le sous-panneau espèces et revient aux filtres", async () => {
   renderModal();
