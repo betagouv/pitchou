@@ -32,6 +32,7 @@ export default defineConfig({
             "../../libs/worker/**/*.test.ts",
             "src/**/*.test.ts",
             "preview/**/*.test.ts",
+            "tests/setup/**/*.test.ts",
           ],
           exclude: ["**/node_modules/**", "**/*.svelte.test.ts"],
         },

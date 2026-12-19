@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 import { INTEGRATION_DB_NAME, databaseUrl, makeAdminKnex, makeKnex } from "./db.ts";
-import { initTestS3, type TestS3Credentials } from "./init-test-s3.ts";
+import { initTestS3, testS3Environment, type TestS3Credentials } from "./init-test-s3.ts";
 import { TEST_EMAIL_ENVIRONMENT } from "./emailEnvironment.ts";
 
 export const INTEGRATION_PORT = 32649;
@@ -96,11 +96,7 @@ function spawnKit(
       ADMIN_SESSION_SECRET: "integration-test-session-secret-at-least-32-characters",
       PUBLIC_SITE_URL_ADMIN: ADMIN_BASE_URL,
       PUBLIC_SITE_URL_PITCHOU: `http://127.0.0.1:${port}`,
-      AWS_ENDPOINT_URL_S3: s3.endpoint,
-      AWS_REGION: s3.region,
-      AWS_ACCESS_KEY_ID: s3.accessKeyId,
-      AWS_SECRET_ACCESS_KEY: s3.secretAccessKey,
-      S3_BUCKET: s3.bucket,
+      ...testS3Environment(s3),
     },
     stdio: ["ignore", "inherit", "inherit"],
   });
