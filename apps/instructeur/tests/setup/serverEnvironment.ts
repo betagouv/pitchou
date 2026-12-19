@@ -8,7 +8,6 @@ export function testServerEnvironment(parent: NodeJS.ProcessEnv) {
     ...TEST_EMAIL_ENVIRONMENT,
     DEMARCHE_SIMPLIFIEE_API_TOKEN: "test",
     KEY_CHIFFREMENT_DONNEES_INSTRUCTIONS_DOSSIER: "testtesttesttesttesttesttesttesttesttest",
-    PUBLIC_MATOMO_SITE_ID: "",
     PUBLIC_SENTRY_DSN_ADMIN: "",
     PUBLIC_SENTRY_DSN_INSTRUCTEUR: "",
     SENTRY_DSN: "",
