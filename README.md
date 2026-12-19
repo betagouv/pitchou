@@ -19,6 +19,11 @@ Le serveur récupère les données des dossiers via [l'API Démarche Numérique]
 
 ## En dév
 
+Docker Compose publie les ports de PostgreSQL, pgAdmin et RustFS sur `127.0.0.1`
+en développement et en test. Si vous changez un port dans `compose.dev.override.yml`
+ou `compose.test.override.yml`, gardez cette adresse dans la règle, par exemple
+`"127.0.0.1:5434:5432"`. Recréez les conteneurs concernés pour appliquer le changement.
+
 En dev, on peut lancer `pnpm run dev` pour lancer le tout.\
 Le repo est synchronisé dans le conteneur du serveur via un volume.\
 Les données de la base de données sont sauvegarder dans un volume dans le repo (pour faire des test facilement)

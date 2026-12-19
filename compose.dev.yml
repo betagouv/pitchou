@@ -9,7 +9,7 @@ services:
       POSTGRES_DB: especes_pro_3731
     hostname: localhost
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backups:/var/lib/pitchou/backups
@@ -20,7 +20,7 @@ services:
     depends_on:
       - db
     ports:
-      - "5050:80"
+      - "127.0.0.1:5050:80"
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@admin.com
       PGADMIN_DEFAULT_PASSWORD: root
@@ -39,8 +39,8 @@ services:
       RUSTFS_ACCESS_KEY: rustfsadmin
       RUSTFS_SECRET_KEY: rustfsadmin
     ports:
-      - "9000:9000" # API S3
-      - "9001:9001" # console web (http://localhost:9001)
+      - "127.0.0.1:9000:9000" # API S3
+      - "127.0.0.1:9001:9001" # console web (http://localhost:9001)
     volumes:
       - s3data:/data
 
