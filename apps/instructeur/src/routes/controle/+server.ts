@@ -116,14 +116,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const transaction = await createTransaction();
   try {
     await lockDossierAccess(transaction);
-    let dossierId: DossierId | undefined;
-    if (controleData.id) {
-      dossierId = await requireDossierAccess(
-        await getDossierIdFromControle(controleData.id, transaction),
-        userId,
-        transaction,
-      );
-    }
+    const sourceDossierId = controleData.id
+      ? await requireDossierAccess(
+          await getDossierIdFromControle(controleData.id, transaction),
+          userId,
+          transaction,
+        )
+      : undefined;
+    let dossierId = sourceDossierId;
     if (controleData.prescription) {
       dossierId = await requireDossierAccess(
         await getDossierIdFromPrescription(controleData.prescription, transaction),
@@ -138,18 +138,25 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       ? await updateControle(controleData, transaction)
       : await addControles(controleData, transaction);
     if (dossierId) {
-      await logDossierActions(
-        (await controleActions(controleData, dossierId, userId, modification, transaction)).map(
-          (action) => ({
-            ...action,
-            data: {
-              ...(action.data as object),
-              email_notification: hasChangedValues(current, controleData),
-            },
-          }),
-        ),
-        transaction,
-      );
+      const transferred = sourceDossierId !== undefined && sourceDossierId !== dossierId;
+      const actions: ActionDossierInitializer[] = (
+        await controleActions(controleData, dossierId, userId, modification, transaction)
+      ).map((action) => ({
+        ...action,
+        data: {
+          ...(action.data as object),
+          ...(transferred && action.type === "controle_modifie" && { transferred: true }),
+          email_notification: hasChangedValues(current, controleData),
+        },
+      }));
+      if (transferred) {
+        actions.unshift({
+          dossier: sourceDossierId,
+          type: "controle_transfere",
+          author_personne: userId,
+        });
+      }
+      await logDossierActions(actions, transaction);
     }
     await transaction.commit();
     return json(controleId);
