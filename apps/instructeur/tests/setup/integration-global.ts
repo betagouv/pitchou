@@ -1,9 +1,9 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 import { INTEGRATION_DB_NAME, databaseUrl, makeAdminKnex, makeKnex } from "./db.ts";
 import { initTestS3, testS3Environment, type TestS3Credentials } from "./init-test-s3.ts";
 import { testServerEnvironment } from "./serverEnvironment.ts";
+import { waitForKitReady } from "./kitReadiness.ts";
 
 export const INTEGRATION_PORT = 32649;
 export const INTEGRATION_BASE_URL = `http://127.0.0.1:${INTEGRATION_PORT}`;
@@ -45,34 +45,13 @@ async function runMigrations(dbName: string): Promise<void> {
   }
 }
 
-async function waitForKitReady(
-  url: string,
-  child: ChildProcess,
-  timeoutMs = 60_000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  let lastError: unknown;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null || child.signalCode !== null)
-      throw new Error("Application exited before readiness");
-    try {
-      const res = await fetch(url, { method: "GET", signal: AbortSignal.timeout(1000) });
-      if (res.status < 500) return;
-    } catch (e) {
-      lastError = e;
-    }
-    await sleep(250);
-  }
-  throw new Error(`Kit server did not start in ${timeoutMs}ms: ${String(lastError)}`);
-}
-
 function spawnKit(
   dbName: string,
   port: number,
   s3: TestS3Credentials,
   app = "instructeur",
 ): ChildProcess {
-  const child = spawn("node", [`apps/${app}/build/index.js`], {
+  const child = spawn("node", ["apps/instructeur/tests/setup/startKit.mjs", app], {
     cwd: repoRoot,
     env: {
       ...testServerEnvironment(process.env),
@@ -92,7 +71,7 @@ function spawnKit(
       PUBLIC_SITE_URL_PITCHOU: `http://127.0.0.1:${port}`,
       ...testS3Environment(s3),
     },
-    stdio: ["ignore", "inherit", "inherit"],
+    stdio: ["ignore", "inherit", "inherit", "ipc"],
   });
   child.on("exit", (code, signal) => {
     if (code !== 0 && code !== null) {

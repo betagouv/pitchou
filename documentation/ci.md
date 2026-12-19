@@ -91,8 +91,10 @@ sa clé prend en compte le lockfile, les politiques workspace et le manifeste ra
 Une restauration du cache ne remplace jamais l'installation verrouillée.
 
 PostgreSQL a un healthcheck. Le setup des tests attend une réponse S3, crée le bucket et
-son CORS, puis attend les deux serveurs HTTP. Les requêtes de readiness ont une limite de
-temps et le setup détecte une sortie prématurée des serveurs. Le teardown ferme les
+son CORS, puis attend les deux serveurs HTTP. Chaque processus doit confirmer l'adresse
+et le port sur lesquels il écoute avant la première requête de vérification. Si un autre
+serveur occupe déjà le port, la suite s'arrête sans lui envoyer de requête.
+Le démarrage est limité à 60 secondes par serveur. Le teardown ferme les
 serveurs et supprime la base, y compris après un échec de démarrage. GitHub détruit les
 services à la fin du job, y compris en cas d'annulation. En local, arrêter aussi Compose.
 
