@@ -31,12 +31,17 @@ Les variables `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER`, `TEST_DB_PASSWORD`
 `TEST_S3_ENDPOINT` permettent de changer ces adresses. Les serveurs de test utilisent
 aussi `TEST_S3_ENDPOINT` pour signer les URL d’envoi du navigateur, même si le shell définit
 `S3_PUBLIC_ENDPOINT_URL`. Une surcharge Compose locale
-n'ajuste pas ces variables automatiquement. Les configurations Vite chargent aussi le
-`.env` racine, même avec `just --no-dotenv`. Un checkout séparé sans ce fichier évite
-les envois Sentry et les accès accidentels à des services réels.
+n'ajuste pas ces variables automatiquement.
+
+Les recettes `test-integration` et `test-e2e` compilent les deux applications en mode
+`backend-test` avec leurs origines locales. La compilation ignore les variables de
+déploiement du shell et les fichiers `.env` de la racine et des applications. Elle
+désactive le plugin Sentry et le traçage serveur. La recette `build`, également lancée
+par `just ci`, conserve la configuration de production et charge le `.env` racine même
+avec `just --no-dotenv`. Utiliser un checkout sans ce fichier pour la suite complète.
+
 À l'exécution, les serveurs de test des deux applications désactivent Sentry
-et utilisent une clé de test pour les données d'instruction des dossiers. Ces réglages
-ne s'appliquent pas à la compilation Vite.
+et utilisent une clé de test pour les données d'instruction des dossiers.
 Les serveurs HTTP et E2E imposent aussi `PITCHOU_EMAIL_DELIVERY_DISABLED=true` et effacent
 `BREVO_API_KEY` et `MAILPIT_URL`, même si le shell contient des identifiants réels.
 Ils imposent un jeton Démarches Numériques factice, même si le shell contient un jeton
