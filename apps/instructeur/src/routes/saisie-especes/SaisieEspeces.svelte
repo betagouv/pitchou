@@ -10,6 +10,8 @@
   import SaisieValidationModal from "./SaisieEspeces/SaisieValidationModal.svelte";
   import { tick } from "svelte";
   import { descriptionMenacesEspecesToOdsArrayBuffer } from "@pitchou/common/especesUtils.ts";
+  import { maxSpeciesFileBytes } from "@pitchou/common/especes/spreadsheetLimits.ts";
+  import { formatFileSize } from "@pitchou/common/fileSize.ts";
   import { loadActivitesMethodesMoyensDePoursuite } from "#lib/especes/activitesMethodesMoyensDePoursuite.ts";
   import { flattenImpactedEspeces } from "./SaisieEspeces/impactedEspeces.ts";
   import type {
@@ -48,13 +50,13 @@
     activitesParClassificationEtreVivant: activites,
     méthodesParClassificationEtreVivant: methodes,
     transportsParClassificationEtreVivant: transports,
-    importDescriptionMenacesEspècesFromOds: importOds,
+    importDescriptionMenacesEspècesFromOds: parseSpreadsheet,
   }: Props = $props();
   let impacted: Array<{ espèce?: EspeceProtegee; impacts?: DescriptionImpact[] }> = $state([
     { impacts: [{}] },
   ]);
   const count = $derived(impacted.filter((item) => item.espèce).length);
-  let odsFile: File | undefined = $state();
+  let spreadsheet: File | undefined = $state();
   let importError: string | undefined = $state();
   let fileInput: HTMLInputElement | undefined = $state();
   let importModal: HTMLElement | undefined = $state();
@@ -77,13 +79,16 @@
   }
   function onFile(event: Event & { currentTarget: HTMLInputElement }) {
     importError = undefined;
-    odsFile = event.currentTarget.files?.[0];
+    spreadsheet = event.currentTarget.files?.[0];
   }
-  async function importFromOds() {
+  async function importFromSpreadsheet() {
     importError = undefined;
     try {
-      if (!odsFile) throw new Error("Aucun fichier espèces .ods n'a été téléchargé.");
-      const description = await odsFile.arrayBuffer().then(importOds);
+      if (!spreadsheet) throw new Error("Choisissez un fichier ODS ou XLSX.");
+      if (spreadsheet.size > maxSpeciesFileBytes) {
+        throw new Error(`Choisissez un fichier de ${formatFileSize(maxSpeciesFileBytes)} maximum.`);
+      }
+      const description = await spreadsheet.arrayBuffer().then(parseSpreadsheet);
       if (Object.keys(description).length > 0) impacted = flattenImpactedEspeces(description);
       if (importModal) window.dsfr(importModal).modal.conceal();
     } catch (error) {
@@ -115,7 +120,7 @@
     bind:input={fileInput}
     error={importError}
     {onFile}
-    onImport={importFromOds}
+    onImport={importFromSpreadsheet}
   />
   <ModalPrefillFromText
     bind:référencesEspèces={references}
