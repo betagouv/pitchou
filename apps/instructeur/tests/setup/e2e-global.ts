@@ -4,13 +4,14 @@ import { E2E_DB_NAME, databaseUrl, makeAdminKnex, makeKnex } from "./db.ts";
 import { initTestS3, testS3Environment, type TestS3Credentials } from "./init-test-s3.ts";
 import { testServerEnvironment } from "./serverEnvironment.ts";
 import { waitForKitReady } from "./kitReadiness.ts";
+import { testServers } from "./testServers.ts";
 
-export const E2E_PORT = 32648;
-export const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
+const servers = testServers("e2e");
+export const E2E_BASE_URL = servers.instructeur.origin;
+export const E2E_ADMIN_BASE_URL = servers.admin.origin;
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..", "..");
 
-export const E2E_ADMIN_BASE_URL = "http://127.0.0.1:32647";
 let kitProcess: ChildProcess | undefined;
 let adminProcess: ChildProcess | undefined;
 
@@ -59,7 +60,7 @@ function spawnKit(
       DATABASE_URL: databaseUrl(dbName),
       ADMIN_SESSION_SECRET: "test-proconnect-transaction-secret-at-least-32-characters",
       PUBLIC_SITE_URL_ADMIN: E2E_ADMIN_BASE_URL,
-      PUBLIC_SITE_URL_PITCHOU: `http://127.0.0.1:${port}`,
+      PUBLIC_SITE_URL_PITCHOU: E2E_BASE_URL,
       ...testS3Environment(s3),
     },
     stdio: ["ignore", "inherit", "inherit", "ipc"],
@@ -116,9 +117,9 @@ export default async function globalSetup() {
     await dropAndCreateDb(E2E_DB_NAME);
     await runMigrations(E2E_DB_NAME);
     const s3 = await initTestS3();
-    kitProcess = spawnKit(E2E_DB_NAME, E2E_PORT, s3);
+    kitProcess = spawnKit(E2E_DB_NAME, servers.instructeur.port, s3);
     await waitForKitReady(E2E_BASE_URL, kitProcess);
-    adminProcess = spawnKit(E2E_DB_NAME, 32647, s3, "admin");
+    adminProcess = spawnKit(E2E_DB_NAME, servers.admin.port, s3, "admin");
     await waitForKitReady(E2E_ADMIN_BASE_URL, adminProcess);
     return teardown;
   } catch (error) {

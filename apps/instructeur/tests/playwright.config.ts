@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { testServers } from "./setup/testServers.ts";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -10,7 +11,7 @@ export default defineConfig({
   timeout: 30_000,
   globalSetup: "./setup/e2e-global.ts",
   use: {
-    baseURL: "http://127.0.0.1:32648/",
+    baseURL: `${testServers("e2e").instructeur.origin}/`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

@@ -84,6 +84,12 @@ Les origines sont des paramètres de compilation dans `apps/*/vite.config.ts` vi
 | Intégration | `http://127.0.0.1:32650` | `http://127.0.0.1:32649` |
 | E2E         | `http://127.0.0.1:32647` | `http://127.0.0.1:32648` |
 
+Si un port est occupé, choisissez un autre port local avant de lancer la recette.
+Utilisez `TEST_INTEGRATION_ADMIN_PORT` et `TEST_INTEGRATION_PORT` pour l'intégration,
+`TEST_E2E_ADMIN_PORT` et `TEST_E2E_PORT` pour les tests E2E. Par exemple,
+`TEST_E2E_ADMIN_PORT=33647 TEST_E2E_PORT=33648 just test-e2e`.
+Ces réglages ne changent ni la base de données ni le bucket de test.
+
 Chaque recette reconstruit donc les deux apps. Le job de build séparé vérifie aussi la
 compilation sans origine de test imposée. Ce coût conserve l'équivalence avec `just ci`.
 Aucun bundle ni `node_modules` ne circule entre jobs. Le cache contient le store pnpm ;

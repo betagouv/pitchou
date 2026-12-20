@@ -4,16 +4,17 @@ import { INTEGRATION_DB_NAME, databaseUrl, makeAdminKnex, makeKnex } from "./db.
 import { initTestS3, testS3Environment, type TestS3Credentials } from "./init-test-s3.ts";
 import { testServerEnvironment } from "./serverEnvironment.ts";
 import { waitForKitReady } from "./kitReadiness.ts";
+import { testServers } from "./testServers.ts";
 
-export const INTEGRATION_PORT = 32649;
-export const INTEGRATION_BASE_URL = `http://127.0.0.1:${INTEGRATION_PORT}`;
+const servers = testServers("integration");
+export const INTEGRATION_BASE_URL = servers.instructeur.origin;
+export const ADMIN_BASE_URL = servers.admin.origin;
 export const TEST_ADMIN_EMAIL = "admin@pitchou.test";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..", "..");
 
 let kitProcess: ChildProcess | undefined;
 let adminProcess: ChildProcess | undefined;
-export const ADMIN_BASE_URL = "http://127.0.0.1:32650";
 
 async function dropAndCreateDb(dbName: string): Promise<void> {
   const admin = makeAdminKnex();
@@ -68,7 +69,7 @@ function spawnKit(
       PITCHOU_ADMIN_EMAILS: TEST_ADMIN_EMAIL,
       ADMIN_SESSION_SECRET: "integration-test-session-secret-at-least-32-characters",
       PUBLIC_SITE_URL_ADMIN: ADMIN_BASE_URL,
-      PUBLIC_SITE_URL_PITCHOU: `http://127.0.0.1:${port}`,
+      PUBLIC_SITE_URL_PITCHOU: INTEGRATION_BASE_URL,
       ...testS3Environment(s3),
     },
     stdio: ["ignore", "inherit", "inherit", "ipc"],
@@ -125,9 +126,9 @@ export default async function setup() {
     await dropAndCreateDb(INTEGRATION_DB_NAME);
     await runMigrations(INTEGRATION_DB_NAME);
     const s3 = await initTestS3();
-    kitProcess = spawnKit(INTEGRATION_DB_NAME, INTEGRATION_PORT, s3);
+    kitProcess = spawnKit(INTEGRATION_DB_NAME, servers.instructeur.port, s3);
     await waitForKitReady(INTEGRATION_BASE_URL, kitProcess);
-    adminProcess = spawnKit(INTEGRATION_DB_NAME, 32650, s3, "admin");
+    adminProcess = spawnKit(INTEGRATION_DB_NAME, servers.admin.port, s3, "admin");
     await waitForKitReady(ADMIN_BASE_URL, adminProcess);
     return teardown;
   } catch (error) {
