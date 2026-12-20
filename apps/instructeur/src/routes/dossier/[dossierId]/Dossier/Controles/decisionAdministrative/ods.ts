@@ -31,14 +31,21 @@ async function readSheet(content: FileEntry) {
   if (content.uncompressedSize > maxXmlBytes) throw tooComplex();
   const { parser, rows } = firstSheetParser();
   const decoder = new TextDecoder("utf-8", { fatal: true });
+  const extraction = new AbortController();
   let bytes = 0;
   let lastYield = performance.now();
   await content.getData(
     new WritableStream<Uint8Array>({
       async write(chunk) {
-        bytes += chunk.byteLength;
-        if (bytes > maxXmlBytes) throw tooComplex();
-        parser.write(decoder.decode(chunk, { stream: true }));
+        try {
+          bytes += chunk.byteLength;
+          if (bytes > maxXmlBytes) throw tooComplex();
+          parser.write(decoder.decode(chunk, { stream: true }));
+        } catch (cause) {
+          // Otherwise closing the ZIP stream can mask a parser error on the last chunk.
+          extraction.abort(cause);
+          throw cause;
+        }
         // Give the browser a chance to paint during long imports.
         if (performance.now() - lastYield > 16) {
           await new Promise<void>((resolve) => {
@@ -48,7 +55,7 @@ async function readSheet(content: FileEntry) {
         }
       },
     }),
-    { checkSignature: true, useWebWorkers: false },
+    { checkSignature: true, useWebWorkers: false, signal: extraction.signal },
   );
   parser.write(decoder.decode()).close();
   return rows;
