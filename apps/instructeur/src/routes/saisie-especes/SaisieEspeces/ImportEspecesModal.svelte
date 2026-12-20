@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { uploadSizeHint } from "#lib/upload/uploadSizeHint.ts";
+  import { maxSpeciesFileBytes } from "@pitchou/common/especes/spreadsheetLimits.ts";
+  import { formatFileSize } from "@pitchou/common/fileSize.ts";
   type Props = {
     modal?: HTMLElement;
     input?: HTMLInputElement;
@@ -34,7 +35,7 @@
               Pré-remplir avec une liste déjà réalisée
             </h2>
             <p class="fr-text--sm">
-              Vous pouvez choisir un document déjà généré avec cet outil ou un document .ods
+              Vous pouvez choisir un document déjà généré avec cet outil ou un tableur ODS ou XLSX
               conforme à <a
                 href="https://betagouv.github.io/pitchou/projet-pitchou/technique/fichier-especes-ods"
                 target="_blank"
@@ -43,17 +44,26 @@
             </p>
             <div class="fr-upload-group fr-mt-6w" class:fr-upload-group--error={error}>
               <label class="fr-label" for="file-upload"
-                ><span class="fr-hint-text">{uploadSizeHint()} Formats supportés : ods</span></label
+                ><span id="species-file-hint" class="fr-hint-text"
+                  >Taille maximale : {formatFileSize(maxSpeciesFileBytes)}. Formats acceptés : .ods,
+                  .xlsx</span
+                ></label
               ><input
                 bind:this={input}
                 aria-label="Importer un fichier d'espèces"
+                aria-describedby={error
+                  ? "species-file-hint species-file-error"
+                  : "species-file-hint"}
+                aria-invalid={Boolean(error)}
                 oninput={onFile}
                 class="fr-upload"
                 type="file"
-                accept=".ods"
+                accept=".ods,.xlsx"
                 id="file-upload"
                 name="file-upload"
               />{#if error}<p
+                  id="species-file-error"
+                  role="alert"
                   class="fr-message fr-message--error whitespace-pre-wrap [display:unset]"
                 >
                   {error}
