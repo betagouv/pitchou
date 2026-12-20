@@ -1,4 +1,7 @@
-export const maxSpeciesFileBytes = 20 * 1024 * 1024;
+import { maxSpeciesFileBytes } from "@pitchou/common/especes/spreadsheetLimits.ts";
+
+export { maxSpeciesFileBytes };
+
 const ACCEPTED_EXTENSIONS = new Set(["ods", "xlsx"]);
 
 /**
