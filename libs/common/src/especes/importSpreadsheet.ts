@@ -1,5 +1,4 @@
 import type {
-  FichierEspecesImpacteesOds_V1,
   FauneNonOiseauAtteinteOds_V1,
   FloreAtteinteOds_V1,
   OiseauAtteintOds_V1,
@@ -8,30 +7,17 @@ import type { DescriptionMenacesEspeces } from "@pitchou/types/especesImpact.d.t
 import type {
   ActiviteMenancante,
   ByClassification,
+  ClassificationEtreVivant,
   EspeceProtegee,
   MethodeMenancante,
   MoyenDePoursuiteMenacant,
 } from "@pitchou/types/especes.d.ts";
-import { assertSpeciesSpreadsheet, getTableRawContent } from "./spreadsheetContent.ts";
+import { assertSpeciesSpreadsheet, readSpeciesSheets } from "./spreadsheetContent.ts";
 import { parseFaunes, parseFlores, parseOiseaux } from "./spreadsheetRows.ts";
 import type { LineFile, ReportAnomalie } from "./spreadsheetRows.ts";
 import type { ReferentielMaps } from "./types.ts";
 
 export { assertSpeciesSpreadsheet };
-
-function validRow<T extends { CD_REF: string }>(row: T): boolean {
-  if (row.CD_REF !== undefined && row.CD_REF !== null && (row.CD_REF as unknown) !== "") {
-    row.CD_REF = String(row.CD_REF) as T["CD_REF"];
-  }
-  return Boolean(row.CD_REF);
-}
-
-function filledLines<T extends { CD_REF: string }>(
-  rows: T[] | undefined,
-): LineFile<T>[] | undefined {
-  //The header is line 1 and is consumed as the column names, so the first data line is line 2.
-  return rows?.map((row, index) => ({ row, ligne: index + 2 })).filter(({ row }) => validRow(row));
-}
 
 async function parseSpreadsheet(
   file: ArrayBuffer,
@@ -39,21 +25,27 @@ async function parseSpreadsheet(
   maps: ReferentielMaps,
   report: ReportAnomalie,
 ): Promise<DescriptionMenacesEspeces> {
-  const [{ tableRawContentToObjects }, raw] = await Promise.all([
+  const [{ sheetRawContentToObjects }, sheets] = await Promise.all([
     import("@odfjs/odfjs"),
-    getTableRawContent(file),
+    readSpeciesSheets(file),
   ]);
-  const content = tableRawContentToObjects(raw) as FichierEspecesImpacteesOds_V1;
 
-  const oiseaux = filledLines(content.get("oiseau") as OiseauAtteintOds_V1[] | undefined);
-  const faunes = filledLines(
-    (content.get("faune non-oiseau") || content.get("faune_non-oiseau")) as
-      | FauneNonOiseauAtteinteOds_V1[]
-      | undefined,
-  );
-  const flores = filledLines(content.get("flore") as FloreAtteinteOds_V1[] | undefined);
+  function filledLines<T extends { CD_REF: string }>(
+    classification: ClassificationEtreVivant,
+  ): LineFile<T>[] {
+    const sheet = sheets.get(classification);
+    if (!sheet) return [];
+    return sheetRawContentToObjects<T>(sheet.rows).flatMap((row, index) => {
+      row.CD_REF = String(row.CD_REF ?? "").trim();
+      return row.CD_REF ? [{ row, ligne: sheet.headerRow + index + 1 }] : [];
+    });
+  }
 
-  if (!oiseaux?.length && !faunes?.length && !flores?.length) {
+  const oiseaux = filledLines<OiseauAtteintOds_V1>("oiseau");
+  const faunes = filledLines<FauneNonOiseauAtteinteOds_V1>("faune non-oiseau");
+  const flores = filledLines<FloreAtteinteOds_V1>("flore");
+
+  if (oiseaux.length === 0 && faunes.length === 0 && flores.length === 0) {
     throw new Error(
       "Le fichier espèces .ods semble ne contenir aucune feuille oiseau, faune non-oiseau ou flore.",
       { cause: "format incorrect" },
@@ -61,9 +53,10 @@ async function parseSpreadsheet(
   }
 
   const description: DescriptionMenacesEspeces = Object.create(null);
-  if (oiseaux?.length) description.oiseau = parseOiseaux(oiseaux, especes, maps, report);
-  if (faunes?.length) description["faune non-oiseau"] = parseFaunes(faunes, especes, maps, report);
-  if (flores?.length) description.flore = parseFlores(flores, especes, maps, report);
+  if (oiseaux.length > 0) description.oiseau = parseOiseaux(oiseaux, especes, maps, report);
+  if (faunes.length > 0)
+    description["faune non-oiseau"] = parseFaunes(faunes, especes, maps, report);
+  if (flores.length > 0) description.flore = parseFlores(flores, especes, maps, report);
   return description;
 }
 
