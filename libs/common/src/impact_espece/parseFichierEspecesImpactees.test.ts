@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
+import * as XLSX from "xlsx";
 
 import { parseFichierEspecesImpactees } from "./parseFichierEspecesImpactees.ts";
-import { importDescriptionMenacesEspecesFromOdsArrayBuffer } from "../especesUtils.ts";
+import {
+  assertSpeciesSpreadsheet,
+  importDescriptionMenacesEspecesFromOdsArrayBuffer,
+} from "../especesUtils.ts";
 import {
   CAPTURE,
   OISEAU,
@@ -17,6 +21,57 @@ const parse = (fichier: ArrayBuffer) =>
 
 describe("parseFichierEspecesImpactees", () => {
   const HEADERS = ["CD_REF", "nombre individus", "identifiant pitchou activité"];
+
+  it("imports a validated ODS with a title before its header", async () => {
+    const file = await ods(["Inventaire"], [HEADERS, [2437, "11-100", "P-2-1"], [404404]]);
+    await assertSpeciesSpreadsheet(file);
+    const { impactEspece, anomalies } = await parse(file);
+    expect(impactEspece.oiseau).toMatchObject([{ espèce: OISEAU, nombreIndividus: "11-100" }]);
+    expect(anomalies).toMatchObject([{ classification: "oiseau", ligne: 4 }]);
+  });
+
+  it("imports a validated XLSX despite a padded tab and header and an empty notes tab", async () => {
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([]), "Notes");
+    const sheet = XLSX.utils.aoa_to_sheet([[" CD_REF "], ["  "], [" 2437 "]]);
+    XLSX.utils.book_append_sheet(workbook, sheet, " Oiseau ");
+    const file = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+    await assertSpeciesSpreadsheet(file);
+    const { impactEspece, anomalies } = await parse(file);
+    expect(impactEspece.oiseau).toMatchObject([{ espèce: OISEAU }]);
+    expect(anomalies).toEqual([]);
+  });
+
+  it("uses the last exact CD_REF column for both validation and import", async () => {
+    const file = xlsx(["CD_REF", "CD_REF", " CD_REF "], [["", 2437, 404404]]);
+    await assertSpeciesSpreadsheet(file);
+    const { impactEspece, anomalies } = await parse(file);
+    expect(impactEspece.oiseau).toMatchObject([{ espèce: OISEAU }]);
+    expect(anomalies).toEqual([]);
+  });
+
+  it("reports the original XLSX row when the used range starts below row one", async () => {
+    const workbook = XLSX.utils.book_new();
+    const sheet = XLSX.utils.sheet_add_aoa({}, [["CD_REF"], [], [404404]], { origin: "B5" });
+    sheet["!ref"] = "B5:B7";
+    XLSX.utils.book_append_sheet(workbook, sheet, "oiseau");
+    const { anomalies } = await parse(XLSX.write(workbook, { type: "array", bookType: "xlsx" }));
+    expect(anomalies).toMatchObject([{ classification: "oiseau", ligne: 7 }]);
+  });
+
+  it("prefers the standard faune tab when both spellings contain data", async () => {
+    const workbook = XLSX.utils.book_new();
+    for (const [name, id] of [
+      ["faune_non-oiseau", "111"],
+      ["faune non-oiseau", "222"],
+    ]) {
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([["CD_REF"], [id]]), name);
+    }
+    const { anomalies } = await parse(XLSX.write(workbook, { type: "array", bookType: "xlsx" }));
+    expect(anomalies).toMatchObject([
+      { classification: "faune non-oiseau", message: expect.stringContaining("222") },
+    ]);
+  });
 
   it("reads a well-formed file without anomalie", async () => {
     const { impactEspece, anomalies } = await parse(

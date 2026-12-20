@@ -1,8 +1,10 @@
-import type { getODSTableRawContent } from "@odfjs/odfjs";
+import type { SheetRawContent } from "@odfjs/odfjs";
+import type { ClassificationEtreVivant } from "@pitchou/types/especes.d.ts";
 import type { Range } from "xlsx";
+import { isClassif } from "./classification.ts";
 
-export type TableRawContent = Awaited<ReturnType<typeof getODSTableRawContent>>;
-type SheetRawContent = TableRawContent extends Map<string, infer V> ? V : never;
+type RawSheet = { name: string; rows: SheetRawContent; firstRow: number };
+type SpeciesSheet = { rows: SheetRawContent; headerRow: number; priority: number };
 
 class SpreadsheetLimitError extends TypeError {}
 
@@ -29,7 +31,7 @@ function isODSFile(file: ArrayBuffer): boolean {
   return new TextDecoder("latin1").decode(start).includes("opendocument.spreadsheet");
 }
 
-async function getXLSXTableRawContent(file: ArrayBuffer): Promise<TableRawContent> {
+async function getXLSXTableRawContent(file: ArrayBuffer): Promise<RawSheet[]> {
   const XLSX = await import("xlsx");
   const workbook = XLSX.read(file, { type: "array", cellDates: true });
   // Count every position the conversion will visit, including blanks in sparse sheets.
@@ -48,8 +50,7 @@ async function getXLSXTableRawContent(file: ArrayBuffer): Promise<TableRawConten
     return { sheetName, sheet, range };
   });
 
-  const tableMap: TableRawContent = new Map();
-  for (const { sheetName, sheet, range } of sheets) {
+  return sheets.map(({ sheetName, sheet, range }) => {
     const rows: SheetRawContent = [];
     if (range) {
       for (let r = range.s.r; r <= range.e.r; r++) {
@@ -64,40 +65,64 @@ async function getXLSXTableRawContent(file: ArrayBuffer): Promise<TableRawConten
         rows.push(row);
       }
     }
-    tableMap.set(sheetName, rows);
-  }
-  return tableMap;
+    return { name: sheetName, rows, firstRow: (range?.s.r ?? 0) + 1 };
+  });
 }
 
-export async function getTableRawContent(file: ArrayBuffer): Promise<TableRawContent> {
+async function readSheets(file: ArrayBuffer): Promise<RawSheet[]> {
   if (!isODSFile(file)) return getXLSXTableRawContent(file);
   const { getODSTableRawContent } = await import("@odfjs/odfjs");
-  return getODSTableRawContent(file);
+  const tables = await getODSTableRawContent(file);
+  return Array.from(tables, ([name, rows]) => ({ name, rows, firstRow: 1 }));
+}
+
+export async function readSpeciesSheets(file: ArrayBuffer) {
+  const sheets = new Map<ClassificationEtreVivant, SpeciesSheet>();
+  for (const { name, rows, firstRow } of await readSheets(file)) {
+    const normalized = name.trim().toLowerCase();
+    const classification = normalized === "faune_non-oiseau" ? "faune non-oiseau" : normalized;
+    if (!isClassif(classification)) continue;
+
+    // Prefer the standard tab, then its legacy spelling, before accepting variants.
+    const priority = name === classification ? 0 : name === "faune_non-oiseau" ? 1 : 2;
+    const selected = sheets.get(classification);
+    if (selected && selected.priority <= priority) continue;
+
+    const headerIndex = rows.findIndex((row) => row.some(isCdRef));
+    if (headerIndex < 0) continue;
+    const content = rows.slice(headerIndex);
+    const header = content[0];
+    // odfjs keeps the last value when several columns have the same name.
+    const exact = header.findLastIndex(({ value }) => value === "CD_REF");
+    const column = exact >= 0 ? exact : header.findLastIndex(isCdRef);
+    if (!content.some((row, index) => index > 0 && String(row[column]?.value ?? "").trim()))
+      continue;
+    if (exact < 0) {
+      content[0] = [...header];
+      content[0][column] = { ...header[column], value: "CD_REF" };
+    }
+    sheets.set(classification, {
+      rows: content,
+      headerRow: firstRow + headerIndex,
+      priority,
+    });
+  }
+  return sheets;
+}
+
+function isCdRef({ value }: SheetRawContent[number][number]) {
+  return String(value).trim() === "CD_REF";
 }
 
 export async function assertSpeciesSpreadsheet(file: ArrayBuffer): Promise<void> {
-  let tables: TableRawContent;
+  let sheets;
   try {
-    tables = await getTableRawContent(file);
+    sheets = await readSpeciesSheets(file);
   } catch (error) {
     if (error instanceof SpreadsheetLimitError) throw error;
     throw new TypeError("Le fichier n'est pas un tableur ODS ou XLSX valide.", { cause: error });
   }
-  const speciesSheets = new Set(["oiseau", "faune non-oiseau", "faune_non-oiseau", "flore"]);
-  const hasSpeciesTable = [...tables].some(([name, rows]) => {
-    if (!speciesSheets.has(name.trim().toLowerCase())) return false;
-    const headerIndex = rows.findIndex((row) =>
-      row.some(({ value }) => String(value).trim() === "CD_REF"),
-    );
-    if (headerIndex < 0) return false;
-    const cdRefIndex = rows[headerIndex].findIndex(
-      ({ value }) => String(value).trim() === "CD_REF",
-    );
-    return rows
-      .slice(headerIndex + 1)
-      .some((row) => String(row[cdRefIndex]?.value ?? "").trim() !== "");
-  });
-  if (!hasSpeciesTable) {
+  if (sheets.size === 0) {
     throw new TypeError("Le tableur ne contient pas de feuille d'espèces Pitchou valide.");
   }
 }
