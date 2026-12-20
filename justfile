@@ -3,8 +3,8 @@ set dotenv-load
 # Run a TypeScript file via tsx (from the repo root)
 tsx := "node --import tsx"
 
-# Run the knex CLI inside the database package (TS knexfile + migrations/seeds, cwd = libs/database)
-knex := "corepack pnpm --filter @pitchou/database exec node --import tsx ./node_modules/knex/bin/cli.js"
+# Run data operations against the verified local Compose services.
+local-data := "env -u NODE_OPTIONS node scripts/local-data.ts"
 
 # Run a binary inside the instructeur app (cwd = apps/instructeur)
 instructeur := "corepack pnpm --filter @pitchou/app-instructeur exec"
@@ -82,27 +82,27 @@ ci: check check-file-length build test
 
 # Wipe the whole DB (drop + recreate the public schema, also clears migration history) and the whole S3 bucket
 data-clear:
-    psql "$DATABASE_URL" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
-    aws s3 rm "s3://$S3_BUCKET" --recursive
+    {{ local-data }} clear
 
 # Roll back the last applied migration
 db-migrate-down:
-    {{ knex }} migrate:down --env docker_dev
+    {{ local-data }} migrate:down
 
 # Apply all pending migrations
 db-migrate-latest:
-    {{ knex }} migrate:latest --env docker_dev
+    {{ local-data }} migrate:latest
 
 # Apply pending migrations
 db-migrate-up:
-    {{ knex }} migrate:up --env docker_dev
+    {{ local-data }} migrate:up
 
 # Reset the DB and the S3 bucket from scratch: wipe everything, replay migrations, then insert seeds
-data-reset: data-clear db-migrate-latest data-seed
+data-reset:
+    {{ local-data }} reset
 
 # Insert dev data into the DB and S3 buckets
 data-seed:
-    {{ knex }} seed:run --env docker_dev
+    {{ local-data }} seed
 
 # Show table sizes
 db-size:
@@ -209,9 +209,13 @@ test-integration: (_test-build "integration")
 _test-build suite:
     env -u NODE_OPTIONS node apps/instructeur/tests/setup/buildTestApps.ts {{ quote(suite) }}
 
-# Run unit tests with vitest (every app)
-test-unit:
+# Run unit tests (local recipes and every app)
+test-unit: test-local-data
     {{ all }} vitest run --config tests/vitest.config.ts --project=unit
+
+# Test the development data recipes with stubbed commands
+test-local-data:
+    env -u NODE_OPTIONS node --test scripts/local-data.test.ts
 
 # Run the Onagre import script tests (node:test); those needing the local database skip themselves
 test-onagre:

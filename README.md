@@ -38,6 +38,19 @@ modifier les fonction `up()` `down()` du fichier `./migrations/XXX-nom.js`
 
 [documentation sur les migrations knex](https://knexjs.org/guide/migrations.html)
 
+### Réinitialiser les données de développement
+
+Lancez les services avec `just docker-up`. Utilisez les valeurs de
+[`.env.example`](.env.example) pour `DATABASE_URL`, `AWS_ENDPOINT_URL_S3` et `S3_BUCKET`.
+Si vous avez changé les ports dans `compose.dev.override.yml`, reportez-les dans ces URL.
+Les hôtes acceptés sont `localhost` et `127.0.0.1`.
+
+Avant toute écriture, `just data-clear`, `just data-reset` et `just data-seed` vérifient que
+PostgreSQL et RustFS appartiennent au projet Compose de ce répertoire et que la base
+`especes_pro_3731` et le bucket `pitchou-dev` répondent. Les commandes `just db-migrate-down`,
+`just db-migrate-up` et `just db-migrate-latest` vérifient uniquement le service PostgreSQL.
+Ces vérifications nécessitent un socket Unix Docker local et des ports publiés sur `127.0.0.1`.
+
 ### Analyse statique
 
 `just check-lint` lance Oxlint sur le JavaScript, le TypeScript et les blocs script des composants
