@@ -287,6 +287,9 @@ catalogs:
     sass:
       specifier: ^1.105.2
       version: 1.105.2
+    saxes:
+      specifier: 6.0.0
+      version: 6.0.0
     svelte:
       specifier: ^5.57.2
       version: 5.57.2
@@ -494,6 +497,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: 'catalog:'
         version: 3.32.0
+      '@zip.js/zip.js':
+        specifier: 'catalog:'
+        version: 2.24.0
       date-fns:
         specifier: 'catalog:'
         version: 4.4.0
@@ -509,6 +515,9 @@ importers:
       pg:
         specifier: 'catalog:'
         version: 8.23.1
+      saxes:
+        specifier: 'catalog:'
+        version: 6.0.0
       swagger-ui-dist:
         specifier: 'catalog:'
         version: 5.35.0
@@ -3621,6 +3630,10 @@ packages:
     engines: {node: '>=20.19.0'}
     hasBin: true
 
+  saxes@6.0.0:
+    resolution: {integrity: sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==}
+    engines: {node: '>=v12.22.7'}
+
   semver@6.3.2:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
@@ -3932,6 +3945,9 @@ packages:
     version: 0.20.3
     engines: {node: '>=0.8'}
     hasBin: true
+
+  xmlchars@2.2.0:
+    resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
 
   xtend@4.0.2:
     resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
@@ -6566,6 +6582,10 @@ snapshots:
     optionalDependencies:
       '@parcel/watcher': 2.6.0
 
+  saxes@6.0.0:
+    dependencies:
+      xmlchars: 2.2.0
+
   semver@6.3.2: {}
 
   ses@1.15.0:
@@ -6796,6 +6816,8 @@ snapshots:
   ws@8.23.1: {}
 
   xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz: {}
+
+  xmlchars@2.2.0: {}
 
   xtend@4.0.2: {}
 

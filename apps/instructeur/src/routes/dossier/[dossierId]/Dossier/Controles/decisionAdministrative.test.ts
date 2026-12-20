@@ -12,7 +12,8 @@ import { SurfaceConversionRequired } from "./decisionAdministrative/errors.ts";
 import type { FrontEndDecisionAdministrative } from "@pitchou/types/API_Pitchou.ts";
 
 const decision = { id: "decision-1", number: "987654321" } as FrontEndDecisionAdministrative;
-const importFile = (file: ArrayBuffer) => createPrescriptionControlesFromFichier(file, decision);
+const importFile = (file: ArrayBuffer) =>
+  createPrescriptionControlesFromFichier(new Blob([file]), decision);
 
 function ods(rows: (string | number)[][]) {
   return createOdsFile(
@@ -98,12 +99,14 @@ test("requires acceptance of the exact hectare conversions before saving", async
   await expect(importFile(file)).rejects.toBeInstanceOf(SurfaceConversionRequired);
   expect(addPrescriptionsAndControles).not.toHaveBeenCalled();
   await expect(
-    createPrescriptionControlesFromFichier(file, decision, [
+    createPrescriptionControlesFromFichier(new Blob([file]), decision, [
       { ...conversions[0], squareMetres: 2400 },
     ]),
   ).rejects.toBeInstanceOf(SurfaceConversionRequired);
   expect(addPrescriptionsAndControles).not.toHaveBeenCalled();
-  expect(await createPrescriptionControlesFromFichier(file, decision, conversions)).toBe(1);
+  expect(
+    await createPrescriptionControlesFromFichier(new Blob([file]), decision, conversions),
+  ).toBe(1);
   expect(addPrescriptionsAndControles).toHaveBeenCalledWith([
     expect.objectContaining({ compensated_surface: 24000 }),
   ]);

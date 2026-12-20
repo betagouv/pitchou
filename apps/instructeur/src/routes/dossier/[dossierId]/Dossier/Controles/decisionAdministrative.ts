@@ -1,10 +1,5 @@
 import { parseControles } from "./decisionAdministrative/controles.ts";
-import {
-  getODSTableRawContent,
-  tableRawContentToObjects,
-  tableWithoutEmptyRows,
-} from "@odfjs/odfjs";
-
+import { readPrescriptionRows } from "./decisionAdministrative/ods.ts";
 import { isValidDate } from "@pitchou/common/typeFormat.ts";
 import { addPrescriptionsAndControles } from "./prescriptions.ts";
 import { refreshDossierFull } from "#lib/dossier/dossier.ts";
@@ -36,21 +31,12 @@ const prescriptionColumns = [
 ];
 
 export async function createPrescriptionControlesFromFichier(
-  fichierPrescriptionControleAB: ArrayBuffer,
+  file: Blob,
   decisionAdministrative: FrontEndDecisionAdministrative,
   acceptedConversions: SurfaceConversion[] = [],
 ): Promise<number> {
-  let rawData;
-  try {
-    rawData = await getODSTableRawContent(fichierPrescriptionControleAB);
-  } catch {
-    throw new PrescriptionImportError(
-      "Le fichier n'est pas un tableur ODS valide. Enregistrez-le au format ODS puis sélectionnez-le à nouveau.",
-    );
-  }
-  const cleanData = [...tableRawContentToObjects(tableWithoutEmptyRows(rawData)).values()][0];
-
-  if (!cleanData?.length) {
+  const cleanData = await readPrescriptionRows(file);
+  if (cleanData.length === 0) {
     throw new PrescriptionImportError(
       "La première feuille du fichier ne contient aucune prescription.",
     );

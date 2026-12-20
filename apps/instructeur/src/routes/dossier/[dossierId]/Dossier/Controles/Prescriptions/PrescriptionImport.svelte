@@ -55,7 +55,7 @@
     importing = true;
     try {
       savedCount = await createPrescriptionControlesFromFichier(
-        await file.arrayBuffer(),
+        file,
         decisionAdministrative,
         conversions,
       );

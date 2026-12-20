@@ -18,11 +18,13 @@
     "@tiptap/extension-text-align": "catalog:",
     "@tiptap/pm": "catalog:",
     "@tiptap/starter-kit": "catalog:",
+    "@zip.js/zip.js": "catalog:",
     "date-fns": "catalog:",
     "knex": "catalog:",
     "maplibre-gl": "catalog:",
     "pg": "catalog:",
     "jose": "catalog:",
+    "saxes": "catalog:",
     "swagger-ui-dist": "catalog:"
   },
   "devDependencies": {
