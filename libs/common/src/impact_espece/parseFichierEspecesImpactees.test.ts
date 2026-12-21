@@ -22,6 +22,16 @@ const parse = (fichier: ArrayBuffer) =>
 describe("parseFichierEspecesImpactees", () => {
   const HEADERS = ["CD_REF", "nombre individus", "identifiant pitchou activité"];
 
+  it("keeps source row numbers and the last matching field after skipping notes", async () => {
+    const file = await ods(
+      ["Notes", "CD_REF", "nombre individus", "nombre individus"],
+      [["note"], ["", 2437, "1-10", "11-100"], ["note", " "], ["", 404404]],
+    );
+    const { impactEspece, anomalies } = await parse(file);
+    expect(impactEspece.oiseau).toMatchObject([{ espèce: OISEAU, nombreIndividus: "11-100" }]);
+    expect(anomalies).toMatchObject([{ classification: "oiseau", ligne: 5 }]);
+  });
+
   it("imports a validated ODS with a title before its header", async () => {
     const file = await ods(["Inventaire"], [HEADERS, [2437, "11-100", "P-2-1"], [404404]]);
     await assertSpeciesSpreadsheet(file);

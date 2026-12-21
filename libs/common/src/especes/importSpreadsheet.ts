@@ -12,7 +12,11 @@ import type {
   MethodeMenancante,
   MoyenDePoursuiteMenacant,
 } from "@pitchou/types/especes.d.ts";
-import { assertSpeciesSpreadsheet, readSpeciesSheets } from "./spreadsheetContent.ts";
+import {
+  assertSpeciesSpreadsheet,
+  readSpeciesSheets,
+  speciesRowsForImport,
+} from "./spreadsheetContent.ts";
 import { parseFaunes, parseFlores, parseOiseaux } from "./spreadsheetRows.ts";
 import type { LineFile, ReportAnomalie } from "./spreadsheetRows.ts";
 import type { ReferentielMaps } from "./types.ts";
@@ -35,9 +39,10 @@ async function parseSpreadsheet(
   ): LineFile<T>[] {
     const sheet = sheets.get(classification);
     if (!sheet) return [];
-    return sheetRawContentToObjects<T>(sheet.rows).flatMap((row, index) => {
+    const { rows, lineNumbers } = speciesRowsForImport(sheet);
+    return sheetRawContentToObjects<T>(rows).flatMap((row, index) => {
       row.CD_REF = String(row.CD_REF ?? "").trim();
-      return row.CD_REF ? [{ row, ligne: sheet.headerRow + index + 1 }] : [];
+      return row.CD_REF ? [{ row, ligne: lineNumbers[index] }] : [];
     });
   }
 

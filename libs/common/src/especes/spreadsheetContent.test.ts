@@ -1,6 +1,30 @@
 import { expect, it } from "vitest";
 import * as XLSX from "xlsx";
-import { assertSpeciesSpreadsheet } from "./spreadsheetContent.ts";
+import {
+  assertSpeciesSpreadsheet,
+  readSpeciesSheets,
+  speciesRowsForImport,
+} from "./spreadsheetContent.ts";
+import { ods } from "../impact_espece/parseFichierEspecesImpactees.fixture.ts";
+
+it("keeps only the species fields and identified rows for object conversion", async () => {
+  const notes = Array.from({ length: 250 }, (_, index) => `Note ${index}`);
+  const duplicates = notes.map(() => "nombre individus");
+  const file = await ods(
+    ["CD_REF", ...notes, ...duplicates],
+    [
+      ...Array.from({ length: 500 }, () => [" ", "note"]),
+      [2437, ...notes, ...duplicates.slice(1), "11-100"],
+      [404404],
+    ],
+  );
+  const sheet = (await readSpeciesSheets(file)).get("oiseau")!;
+  const { rows, lineNumbers } = speciesRowsForImport(sheet);
+  expect(rows).toHaveLength(3);
+  expect(rows[0].map((cell) => cell.value)).toEqual(["CD_REF", "nombre individus"]);
+  expect(rows[1][1].value).toBe("11-100");
+  expect(lineNumbers).toEqual([502, 503]);
+});
 
 function speciesWorkbook(bookType: XLSX.BookType) {
   const workbook = XLSX.utils.book_new();
