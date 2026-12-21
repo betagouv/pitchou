@@ -1,12 +1,13 @@
 import { json } from "#lib/shared/http.ts";
 import { removeStorage } from "#lib/shared/storage.ts";
+import { untrack } from "svelte";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
 import { store } from "#lib/state/store.svelte.ts";
 import { SCHEMA_DS_88444 } from "#lib/shared/dataPaths.ts";
 
 import createCapObjectFromURLs from "#lib/shared/createCapObjectFromURLs.ts";
-import { sendEvenement } from "#lib/shared/aarri.ts";
+import * as aarri from "#lib/shared/aarri.ts";
 import { readCommentDraft, reloadAfterAccessChange } from "#lib/dossier/commentDraft.ts";
 import { refreshNotifications } from "#lib/dossier/notification.ts";
 
@@ -36,8 +37,20 @@ export async function loadRelationSuivi(dossierId: DossierId) {
   store.followRelations = relations;
 }
 
+let recentSearchRequest = 0;
+
 export function loadRecentSearches() {
-  return store.capabilities?.listRecentSearches?.().then((recentSearches) => {
+  const capabilities = store.capabilities;
+  const request = ++recentSearchRequest;
+  // Reading suggestions inside the list effect must not trigger another fetch when they change.
+  const previous = untrack(() => store.recentSearches);
+  return capabilities.listRecentSearches?.().then((recentSearches) => {
+    if (
+      capabilities !== store.capabilities ||
+      request !== recentSearchRequest ||
+      previous !== store.recentSearches
+    )
+      return;
     if (!Array.isArray(recentSearches)) {
       throw new TypeError("On attendait un tableau de recherches récentes ici !");
     }
@@ -69,11 +82,14 @@ export function loadSynchronizationResults() {
 }
 
 export function clearSessionOnLogoutNavigation() {
+  // Start the keepalive request while the current session is still available.
+  aarri.sendDossierSearchEvent.flush();
   // The account form must stay mounted until the browser has submitted it.
   window.addEventListener("pagehide", clearLocalSession, { once: true });
 }
 
 function clearLocalSession() {
+  aarri.sendDossierSearchEvent.cancel();
   store.capabilities = {};
   store.identité = undefined;
 
@@ -157,7 +173,7 @@ function initCapabilities() {
           store.maxUploadSizeBytes = capsURLs.maxUploadSizeBytes;
         }
 
-        sendEvenement({ type: "seConnecter" });
+        aarri.sendEvenement({ type: "seConnecter" });
       }
     });
 }
