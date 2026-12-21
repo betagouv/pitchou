@@ -1,10 +1,16 @@
 import type { SheetRawContent } from "@odfjs/odfjs";
 import type { ClassificationEtreVivant } from "@pitchou/types/especes.d.ts";
+import type { OiseauAtteintOds_V1 } from "@pitchou/types/especesFichierOds.d.ts";
 import type { Range } from "xlsx";
 import { isClassif } from "./classification.ts";
 
 type RawSheet = { name: string; rows: SheetRawContent; firstRow: number };
-type SpeciesSheet = { rows: SheetRawContent; headerRow: number; priority: number };
+type SpeciesSheet = {
+  rows: SheetRawContent;
+  headerRow: number;
+  cdRefColumn: number;
+  priority: number;
+};
 
 class SpreadsheetLimitError extends TypeError {}
 
@@ -95,8 +101,7 @@ export async function readSpeciesSheets(file: ArrayBuffer) {
     // odfjs keeps the last value when several columns have the same name.
     const exact = header.findLastIndex(({ value }) => value === "CD_REF");
     const column = exact >= 0 ? exact : header.findLastIndex(isCdRef);
-    if (!content.some((row, index) => index > 0 && String(row[column]?.value ?? "").trim()))
-      continue;
+    if (!content.some((row, index) => index > 0 && hasCdRef(row, column))) continue;
     if (exact < 0) {
       content[0] = [...header];
       content[0][column] = { ...header[column], value: "CD_REF" };
@@ -104,6 +109,7 @@ export async function readSpeciesSheets(file: ArrayBuffer) {
     sheets.set(classification, {
       rows: content,
       headerRow: firstRow + headerIndex,
+      cdRefColumn: column,
       priority,
     });
   }
@@ -112,6 +118,43 @@ export async function readSpeciesSheets(file: ArrayBuffer) {
 
 function isCdRef({ value }: SheetRawContent[number][number]) {
   return String(value).trim() === "CD_REF";
+}
+
+function hasCdRef(row: SheetRawContent[number], column: number) {
+  return String(row[column]?.value ?? "").trim() !== "";
+}
+
+// The bird sheet includes all the fields used for fauna and flora as well.
+const importFields = new Set<string>([
+  "CD_REF",
+  "nombre individus",
+  "surface habitat détruit",
+  "code activité",
+  "identifiant pitchou activité",
+  "nids",
+  "œufs",
+  "code méthode",
+  "code transport",
+] satisfies (keyof OiseauAtteintOds_V1)[]);
+
+/** odfjs visits every header column for every row, even when the row is empty. */
+export function speciesRowsForImport({ rows, headerRow, cdRefColumn }: SpeciesSheet) {
+  const columns = new Map<string, number>();
+  rows[0].forEach(({ value }, index) => {
+    // Keep the last occurrence, just like sheetRawContentToObjects.
+    if (typeof value === "string" && importFields.has(value)) columns.set(value, index);
+  });
+  const indexes = Array.from(columns.values());
+  const selected: SheetRawContent = [indexes.map((index) => rows[0][index])];
+  const lineNumbers: number[] = [];
+  const emptyCell = { type: "string", value: "" } as const;
+  for (let index = 1; index < rows.length; index++) {
+    const row = rows[index];
+    if (!hasCdRef(row, cdRefColumn)) continue;
+    selected.push(indexes.map((column) => row[column] ?? emptyCell));
+    lineNumbers.push(headerRow + index);
+  }
+  return { rows: selected, lineNumbers };
 }
 
 export async function assertSpeciesSpreadsheet(
