@@ -40,7 +40,13 @@ export function isODSFile(file: ArrayBuffer): boolean {
 
 async function getXLSXTableRawContent(file: ArrayBuffer): Promise<RawSheet[]> {
   const XLSX = await import("xlsx");
-  const workbook = XLSX.read(file, { type: "array", cellDates: true });
+  // Species imports only use typed values. Skip the display strings for every cell.
+  const workbook = XLSX.read(file, {
+    type: "array",
+    cellDates: true,
+    cellText: false,
+    cellHTML: false,
+  });
   // Count every position the conversion will visit, including blanks in sparse sheets.
   let remainingCells = 250_000;
   const sheets = workbook.SheetNames.map((sheetName) => {
