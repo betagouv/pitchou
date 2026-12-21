@@ -114,7 +114,14 @@ function isCdRef({ value }: SheetRawContent[number][number]) {
   return String(value).trim() === "CD_REF";
 }
 
-export async function assertSpeciesSpreadsheet(file: ArrayBuffer): Promise<void> {
+export async function assertSpeciesSpreadsheet(
+  file: ArrayBuffer,
+  expectedFormat?: "ods" | "xlsx",
+): Promise<void> {
+  if (expectedFormat) {
+    const { checkSpreadsheetFormat } = await import("./spreadsheetFormat.ts");
+    await checkSpreadsheetFormat(file, expectedFormat);
+  }
   let sheets;
   try {
     sheets = await readSpeciesSheets(file);

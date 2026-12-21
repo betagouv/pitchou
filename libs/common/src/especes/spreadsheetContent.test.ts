@@ -2,6 +2,29 @@ import { expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { assertSpeciesSpreadsheet } from "./spreadsheetContent.ts";
 
+function speciesWorkbook(bookType: XLSX.BookType) {
+  const workbook = XLSX.utils.book_new();
+  const sheet = XLSX.utils.aoa_to_sheet([["CD_REF"], [2437]]);
+  XLSX.utils.book_append_sheet(workbook, sheet, "oiseau");
+  return XLSX.write(workbook, { type: "array", bookType }) as ArrayBuffer;
+}
+
+it.each(["ods", "xlsx"] as const)("accepts a matching %s upload", async (format) => {
+  await expect(assertSpeciesSpreadsheet(speciesWorkbook(format), format)).resolves.toBeUndefined();
+});
+
+it.each([
+  ["ods", "xlsx"],
+  ["xlsx", "ods"],
+  ["xls", "xlsx"],
+  ["xlsm", "xlsx"],
+  ["xlsb", "xlsx"],
+] as const)("rejects %s workbooks renamed to .%s", async (actual, expected) => {
+  await expect(assertSpeciesSpreadsheet(speciesWorkbook(actual), expected)).rejects.toThrow(
+    `Le fichier n'est pas un tableur ${expected.toUpperCase()} valide.`,
+  );
+});
+
 function workbookWithNotes(notes: string[][]) {
   const workbook = XLSX.utils.book_new();
   for (const name of ["oiseau", "flore"]) {

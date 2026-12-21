@@ -169,8 +169,8 @@ describe("importDescriptionMenacesEspècesFromOdsArrayBuffer", () => {
   });
 
   it("validates Pitchou ODS and XLSX workbooks", async () => {
-    await expect(assertSpeciesSpreadsheet(await buildOds())).resolves.toBeUndefined();
-    await expect(assertSpeciesSpreadsheet(buildXlsx())).resolves.toBeUndefined();
+    await expect(assertSpeciesSpreadsheet(await buildOds(), "ods")).resolves.toBeUndefined();
+    await expect(assertSpeciesSpreadsheet(buildXlsx(), "xlsx")).resolves.toBeUndefined();
     await expect(
       assertSpeciesSpreadsheet(new TextEncoder().encode("invalid").buffer),
     ).rejects.toThrow();

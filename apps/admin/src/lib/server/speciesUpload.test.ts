@@ -21,9 +21,19 @@ test("keeps the exact bytes inspected by the species validator", async () => {
   expect(loadPendingUploadContent).toHaveBeenCalledWith(upload, maxSpeciesFileBytes);
   expect(assertSpeciesSpreadsheet).toHaveBeenLastCalledWith(
     new TextEncoder().encode("spreadsheet").buffer,
+    "ods",
   );
   expect(validated.bytes).toEqual(Buffer.from("spreadsheet"));
   expect(validated.mediaType).toBe("application/vnd.oasis.opendocument.spreadsheet");
+});
+
+test("checks an uppercase XLSX extension against the workbook before assigning its media type", async () => {
+  vi.mocked(loadPendingUploadContent).mockResolvedValue(Buffer.from("spreadsheet"));
+  const validated = await validateSpeciesUpload({ ...upload, name: "especes.XLSX" });
+  expect(assertSpeciesSpreadsheet).toHaveBeenLastCalledWith(expect.any(ArrayBuffer), "xlsx");
+  expect(validated.mediaType).toBe(
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  );
 });
 
 test("rejects an invalid spreadsheet before registration", async () => {
