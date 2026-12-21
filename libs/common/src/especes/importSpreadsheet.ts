@@ -23,16 +23,13 @@ import type { ReferentielMaps } from "./types.ts";
 
 export { assertSpeciesSpreadsheet };
 
-async function parseSpreadsheet(
-  file: ArrayBuffer,
+export async function parseSpeciesSheets(
+  sheets: Awaited<ReturnType<typeof readSpeciesSheets>>,
   especes: Map<EspeceProtegee["CD_REF"], EspeceProtegee>,
   maps: ReferentielMaps,
   report: ReportAnomalie,
 ): Promise<DescriptionMenacesEspeces> {
-  const [{ sheetRawContentToObjects }, sheets] = await Promise.all([
-    import("@odfjs/odfjs"),
-    readSpeciesSheets(file),
-  ]);
+  const { sheetRawContentToObjects } = await import("@odfjs/odfjs");
 
   function filledLines<T extends { CD_REF: string }>(
     classification: ClassificationEtreVivant,
@@ -75,9 +72,8 @@ export async function importDescriptionMenacesEspecesFromOdsArrayBuffer(
   methodes: ByClassification<Map<MethodeMenancante["Code"], MethodeMenancante>>,
   moyens: ByClassification<Map<MoyenDePoursuiteMenacant["Code"], MoyenDePoursuiteMenacant>>,
 ): Promise<DescriptionMenacesEspeces> {
-  return parseSpreadsheet(file, especes, { activites, methodes, moyens }, ({ message }) => {
+  const sheets = await readSpeciesSheets(file);
+  return parseSpeciesSheets(sheets, especes, { activites, methodes, moyens }, ({ message }) => {
     throw new Error(message);
   });
 }
-
-export { parseSpreadsheet };

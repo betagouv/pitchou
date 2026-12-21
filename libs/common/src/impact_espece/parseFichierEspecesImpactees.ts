@@ -1,4 +1,5 @@
-import { parseSpreadsheet } from "../especes/importSpreadsheet.ts";
+import { parseSpeciesSheets } from "../especes/importSpreadsheet.ts";
+import { isODSFile, readSpeciesSheets } from "../especes/spreadsheetContent.ts";
 
 import type { EspeceProtegee } from "@pitchou/types/especes.d.ts";
 import type {
@@ -32,9 +33,18 @@ export async function parseFichierEspecesImpactees(
   };
 
   try {
-    const description = await parseSpreadsheet(fichier, especeByCD_REF, maps, (anomalie) =>
+    const sheets = await readSpeciesSheets(fichier);
+    const description = await parseSpeciesSheets(sheets, especeByCD_REF, maps, (anomalie) =>
       anomalies.push(anomalie),
     );
+    if (anomalies.some(({ ligne }) => ligne !== undefined) && isODSFile(fichier)) {
+      try {
+        const { correctOdsRowNumbers } = await import("./odsRowNumbers.ts");
+        await correctOdsRowNumbers(fichier, sheets, anomalies);
+      } catch {
+        // Keep the imported data and original row numbers if the optional lookup fails.
+      }
+    }
 
     return { impactEspece: { ...EMPTY_IMPACT_ESPECE, ...description }, anomalies };
   } catch (error) {

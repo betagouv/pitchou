@@ -6,6 +6,7 @@ import { isClassif } from "./classification.ts";
 
 type RawSheet = { name: string; rows: SheetRawContent; firstRow: number };
 type SpeciesSheet = {
+  name: string;
   rows: SheetRawContent;
   headerRow: number;
   cdRefColumn: number;
@@ -32,7 +33,7 @@ function countCells({ s: start, e: end }: Range): number {
   return height * width;
 }
 
-function isODSFile(file: ArrayBuffer): boolean {
+export function isODSFile(file: ArrayBuffer): boolean {
   const start = new Uint8Array(file.slice(0, 100));
   return new TextDecoder("latin1").decode(start).includes("opendocument.spreadsheet");
 }
@@ -107,6 +108,7 @@ export async function readSpeciesSheets(file: ArrayBuffer) {
       content[0][column] = { ...header[column], value: "CD_REF" };
     }
     sheets.set(classification, {
+      name,
       rows: content,
       headerRow: firstRow + headerIndex,
       cdRefColumn: column,

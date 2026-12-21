@@ -26,7 +26,7 @@ export async function checkSpreadsheetFormat(file: ArrayBuffer, expected: "ods" 
     if (expected === "ods") {
       if (!mime || types || !names.has("content.xml")) throw new TypeError();
       let value = "";
-      await readMetadata(mime, odsType.length, (text) => {
+      await readEntryText(mime, odsType.length, (text) => {
         value += text;
       });
       if (value !== odsType) throw new TypeError();
@@ -83,7 +83,7 @@ async function xlsxWorkbookPart(types: FileEntry) {
   parser.on("closetag", () => {
     depth--;
   });
-  await readMetadata(types, maxSpeciesFileBytes, (text) => parser.write(text));
+  await readEntryText(types, maxSpeciesFileBytes, (text) => parser.write(text));
   parser.close();
   if (workbook) return workbook;
   // SheetJS falls back to this path when no override names the workbook.
@@ -91,7 +91,11 @@ async function xlsxWorkbookPart(types: FileEntry) {
   throw new TypeError();
 }
 
-async function readMetadata(entry: FileEntry, limit: number, consume: (text: string) => void) {
+export async function readEntryText(
+  entry: FileEntry,
+  limit: number,
+  consume: (text: string) => void,
+) {
   if (entry.encrypted || entry.uncompressedSize > limit) throw new TypeError();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let bytes = 0;
