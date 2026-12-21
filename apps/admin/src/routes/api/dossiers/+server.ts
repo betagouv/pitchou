@@ -5,7 +5,10 @@ import { phases } from "@pitchou/common/phases.ts";
 import { departementNameByCode } from "@pitchou/common/departements.ts";
 import { createDossierFromAdmin } from "@pitchou/server/database/dossier_admin.ts";
 import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
-import { registerUploadedFichier } from "@pitchou/server/database/fichier_upload.ts";
+import {
+  registerUploadedFichier,
+  registerValidatedUpload,
+} from "@pitchou/server/database/fichier_upload.ts";
 import {
   listDossiersForAdmin,
   type ListAdminDossiersOptions,
@@ -90,9 +93,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       "admin:dossiers:create",
       async (trx, actor) => {
         if (species) {
-          const stored = await registerUploadedFichier(species, trx, {
-            mediaType: species.media_type,
-          });
+          const stored = await registerValidatedUpload(species, trx);
           storedSpeciesId = stored.id;
         }
         for (const attachment of attachments) {

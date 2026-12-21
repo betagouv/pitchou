@@ -10,7 +10,10 @@ import {
   updateDossierFromAdminInTransaction,
 } from "@pitchou/server/database/dossier_admin.ts";
 import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
-import { registerUploadedFichier } from "@pitchou/server/database/fichier_upload.ts";
+import {
+  registerUploadedFichier,
+  registerValidatedUpload,
+} from "@pitchou/server/database/fichier_upload.ts";
 import { getDossierDetailForAdmin } from "@pitchou/server/database/dossier_admin_list.ts";
 import { UploadedFichierError } from "@pitchou/server/upload.ts";
 import { readJsonObject, rejectUnknownProperties } from "#lib/server/requestValidation.ts";
@@ -110,10 +113,7 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
         if (!createdInPitchou) throw new DossierNotCreatedInPitchouError(dossierId);
       }
       if (species) {
-        const stored = await registerUploadedFichier(species, trx, {
-          mediaType: species.media_type,
-        });
-        if (!stored.id) throw new Error("Le fichier espèces impactées n'a pas pu être enregistré.");
+        const stored = await registerValidatedUpload(species, trx);
         storedSpeciesFileId = stored.id;
       }
       for (const attachment of attachments) {

@@ -9,7 +9,7 @@ import {
   requiresSpeciesFile,
 } from "@pitchou/common/dossierFormOptions.ts";
 import type { AdminDossierCreation } from "@pitchou/server/database/dossier_admin.ts";
-import type { AdminFileUpload } from "@pitchou/server/database/dossier_admin_files.ts";
+import type { ValidatedUpload } from "@pitchou/server/database/fichier_upload.ts";
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
 import { readJsonObject, rejectUnknownProperties } from "#lib/server/requestValidation.ts";
 import { parseDossierCreation } from "#lib/server/dossierValidation.ts";
@@ -119,7 +119,7 @@ function validateAttachments(
  */
 export async function parseDossierCreationUpload(request: Request): Promise<{
   creation: AdminDossierCreation;
-  species: AdminFileUpload | null;
+  species: ValidatedUpload | null;
   attachments: UploadedFichier[];
 }> {
   const { uploads: rawUploads, ...raw } = await readJsonObject(request);
