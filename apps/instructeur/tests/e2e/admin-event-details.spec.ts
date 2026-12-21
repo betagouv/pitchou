@@ -9,6 +9,7 @@ test("events open full details with keyboard access and a visible mobile footer"
 }, testInfo) => {
   const admin = await createInstructeurWithCapToGroup(db, { email: "admin@example.org" });
   await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+  await db("auth_permission").insert({ user_id: admin.id, permission: "admin:events:read" });
   const details = {
     message: "Détail très long ".repeat(100),
     nested: { count: 0, active: false },

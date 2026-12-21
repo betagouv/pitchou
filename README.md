@@ -348,9 +348,11 @@ En cas de compromission ou régulièrement, la capability-url peut être reset:
 #### Nettoyage des données d'évènements
 
 Les données de suivi nécessaires à AARRI sont stockées dans la table `evenement_metrique`.
+Les termes de recherche, les filtres et le nombre de résultats permettent à l’équipe de repérer les recherches infructueuses et d’améliorer le moteur de recherche. [Une permission individuelle](documentation/local-users-and-groups.md) contrôle la consultation et l’export de ces événements.
+La table `dossier_search` conserve chaque recherche textuelle, y compris les répétitions. La barre de recherche propose les trois dernières recherches distinctes.
 L’historique des requêtes à l’API est stocké dans `external_api_request`.
 
-Le [nettoyage hebdomadaire](cron.json) supprime les lignes de ces deux tables qui datent de plus de 50 semaines.
+Le [nettoyage hebdomadaire](cron.json) supprime les lignes de ces trois tables qui datent de plus de 50 semaines.
 
 Depuis un environnement connecté à la base concernée, supprimer les événements et les requêtes attribués à un compte personnel avec la commande suivante.
 

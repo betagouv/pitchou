@@ -41,8 +41,8 @@
   <Loader />
 {:else if etat === "refuse"}
   <div class="fr-alert fr-alert--error fr-mb-3w" role="alert">
-    <h3 class="fr-alert__title">Accès réservé aux administrateurs</h3>
-    <p>Cette page est réservée aux administrateurs Pitchou.</p>
+    <h3 class="fr-alert__title">Accès aux évènements refusé</h3>
+    <p>Votre compte ne dispose pas du droit de consulter les évènements.</p>
   </div>
 {:else}
   <ListEvenements {types} />

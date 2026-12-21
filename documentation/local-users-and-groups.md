@@ -26,10 +26,15 @@ Effective permissions are the union of bundle permissions and individual grants,
 | `admin:sync:run`         | Run DN synchronization and view its live diagnostics                    |
 | `admin:sync:simulate`    | Simulate DN changes on dossiers, where simulation is enabled            |
 | `admin:api:manage`       | Manage API integrations, service keys and grants                        |
+| `admin:events:read`      | View events, including dossier search terms, and download the event CSV |
 | `users:manage`           | Manage users and their permissions                                      |
 | `groups:manage`          | Manage groups, rules and group or individual dossier grants             |
 
-The `instructeur` bundle grants both dossier permissions. The `administrateur` bundle grants the standard administration and dossier permissions. Grant `admin:api:manage` individually through the user editor. Admin pages require `admin:access` alongside their management permission. Instructor-app access requires active group membership or a direct dossier grant, including for administrators.
+The `instructeur` bundle grants both dossier permissions. The `administrateur` bundle grants the standard administration and dossier permissions. Grant `admin:api:manage` and `admin:events:read` individually through the user editor. Admin pages require `admin:access` alongside their management permission. Instructor-app access requires active group membership or a direct dossier grant, including for administrators.
+
+**Production rollout for event access.** After deploying the updated Admin app, grant `admin:events:read` to each approved team account with `admin:access`. In **Utilisateurs**, open **Permissions personnalisées**, select **Autoriser** for **Consulter et exporter les évènements, y compris les termes de recherche** and save. This writes the grant to `auth_permission`. No migration grants it automatically. Anyone with `admin:access` and `users:manage` can assign this permission, including to themselves.
+
+Verify that an authorized account can open **Évènements** and download **Évènements (CSV)** from **Suivi AARRI**. An administrator without the grant should still see the AARRI user list and its own CSV.
 
 In the instructor application's settings, active members can add and remove colleagues in their own active groups, or leave a group. These actions do not require administrator or dossier permissions. The server rechecks current membership after acquiring the access advisory lock. Group creation, routing rules and direct user grants remain managed in the admin application. Adding a group member grants the instructor bundle only if that account's permissions have never been configured. The database remembers permission changes even after the last grant or exclusion is removed. Saving an account in administration also records an explicit configuration when all permissions are empty. Removing and re-adding a member cannot undo those administrator choices.
 
