@@ -76,11 +76,15 @@ test("a retained sorting timestamp without pending revisions does not render a m
   expect(view.container.textContent?.trim()).toBe("");
 });
 
-test("modification ages use calendar days, even beyond a month", async () => {
+test("the latest change shows its age in calendar days even without toSorted", async () => {
   vi.setSystemTime(new Date("2026-10-06T12:00:00Z"));
-  const state = initial();
-  store.notificationByDossier.set(dossier, { ...state, new_arrival: null, new_follow: null });
+  const state = { ...initial(), new_arrival: null, new_follow: null };
+  const older = { ...state.changes[0], detected_at: new Date("2026-08-01T12:00:00Z") };
+  const changes = [older, ...state.changes];
+  Object.defineProperty(changes, "toSorted", { value: undefined });
+  store.notificationByDossier.set(dossier, { ...state, changes });
   const view = render(DossierNotificationBadges, { dossierId: dossier });
+  expect(changes[0]).toBe(older);
   expect(view.container.querySelector(".notification-badge")?.textContent).toBe(
     "Modifié il y a 35j",
   );
@@ -89,8 +93,6 @@ test("modification ages use calendar days, even beyond a month", async () => {
   );
   store.notificationByDossier.set(dossier, {
     ...state,
-    new_arrival: null,
-    new_follow: null,
     changes: [{ ...state.changes[0], modified_at: new Date("2026-10-06T08:00:00Z") }],
   });
   await tick();
@@ -102,8 +104,6 @@ test("modification ages use calendar days, even beyond a month", async () => {
   );
   store.notificationByDossier.set(dossier, {
     ...state,
-    new_arrival: null,
-    new_follow: null,
     changes: [{ ...state.changes[0], detected_at: new Date(), modified_at: null }],
   });
   await tick();

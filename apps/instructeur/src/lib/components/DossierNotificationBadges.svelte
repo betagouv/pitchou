@@ -3,6 +3,7 @@
   import { formatDateAbsolute } from "#lib/dossier/displayDossier.ts";
   import { differenceInCalendarDays } from "date-fns";
   import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
+  import type { FieldChange } from "@pitchou/types/notification.ts";
   import { readOnlyMode } from "../../routes/dossier/[dossierId]/Dossier/readOnly.ts";
 
   let { dossierId }: { dossierId: DossierId } = $props();
@@ -10,11 +11,13 @@
   const notification = $derived(
     (readOnly.review ?? !readOnly.current) ? store.notificationByDossier.get(dossierId) : undefined,
   );
-  const latestChange = $derived(
-    notification?.changes?.toSorted(
-      (a, b) => new Date(b.detected_at).getTime() - new Date(a.detected_at).getTime(),
-    )[0],
-  );
+  const latestChange = $derived.by(() => {
+    let latest: FieldChange | undefined;
+    for (const change of notification?.changes ?? []) {
+      if (!latest || change.detected_at > latest.detected_at) latest = change;
+    }
+    return latest;
+  });
   const ageInDays = $derived(
     latestChange
       ? Math.max(
