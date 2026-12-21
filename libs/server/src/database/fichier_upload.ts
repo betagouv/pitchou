@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import { randomUUID } from "node:crypto";
 
 import { directDatabaseConnection } from "../database.ts";
+import { storeNewFichier } from "./fichier.ts";
 import { addFile } from "./file.ts";
 import {
   copyObject,
@@ -76,6 +77,26 @@ export async function loadPendingUploadContent(
   return Buffer.concat(chunks);
 }
 
+export type ValidatedUpload = {
+  upload: UploadedFichier;
+  bytes: Buffer;
+  mediaType: string;
+};
+
+/** A signed URL can still replace the pending object after validation. Store the inspected bytes. */
+export async function registerValidatedUpload(
+  { upload, bytes, mediaType }: ValidatedUpload,
+  databaseConnection: Knex.Transaction | Knex,
+) {
+  await headPendingUpload(upload);
+  const file = await storeNewFichier(
+    { name: upload.name, content: bytes, media_type: mediaType },
+    databaseConnection,
+  );
+  await discardPendingUpload(upload.id);
+  return file;
+}
+
 /**
  * Registers an object the browser PUT under `pending/` through a signed URL:
  * copies it under `files/`, inserts the `file` row, then drops the pending object.
@@ -112,8 +133,12 @@ export async function registerUploadedFichier(
     throw err;
   }
 
+  await discardPendingUpload(uploadId);
+  return file;
+}
+
+async function discardPendingUpload(uploadId: UploadedFichier["id"]) {
   await deleteObject(pendingKey(uploadId)).catch((err) => {
     console.error(`Échec suppression objet S3 en attente ${pendingKey(uploadId)}`, err);
   });
-  return file;
 }

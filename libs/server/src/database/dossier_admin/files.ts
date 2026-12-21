@@ -1,7 +1,11 @@
 import type { Knex } from "knex";
 import { directDatabaseConnection } from "../../database.ts";
 import { deleteFichiersWithoutOtherReferences } from "../fichier.ts";
-import { registerUploadedFichier } from "../fichier_upload.ts";
+import {
+  registerUploadedFichier,
+  registerValidatedUpload,
+  type ValidatedUpload,
+} from "../fichier_upload.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { default as File, FileId } from "@pitchou/types/database/public/File.ts";
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
@@ -62,7 +66,7 @@ export async function deletePieceJointeFromAdmin(
 
 export async function setEspecesImpacteesFromAdmin(
   dossierId: DossierId,
-  file: AdminFileUpload,
+  file: ValidatedUpload,
   db: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<Partial<File>> {
   let storedFileId: FileId | undefined;
@@ -73,7 +77,7 @@ export async function setEspecesImpacteesFromAdmin(
         .select("especes_impactees")
         .where({ id: dossierId })
         .first();
-      const stored = await registerAdminUpload(file, trx);
+      const stored = await registerValidatedUpload(file, trx);
       storedFileId = stored.id;
       await trx("dossier").update({ especes_impactees: stored.id }).where({ id: dossierId });
       if (current?.especes_impactees)
