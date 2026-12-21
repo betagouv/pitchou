@@ -5,7 +5,12 @@ import {
   type ValidatedUpload,
 } from "@pitchou/server/database/fichier_upload.ts";
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
-import { maxSpeciesFileBytes, speciesFileError, speciesFileMediaType } from "#lib/speciesFile.ts";
+import {
+  maxSpeciesFileBytes,
+  speciesFileFormat,
+  speciesFileMediaType,
+  unsupportedSpeciesFormat,
+} from "#lib/speciesFile.ts";
 import { throwUploadedFichierHttpError } from "./uploadedFichier.ts";
 
 /**
@@ -13,8 +18,8 @@ import { throwUploadedFichierHttpError } from "./uploadedFichier.ts";
  * sheet itself) and returns it ready to register with the right media type.
  */
 export async function validateSpeciesUpload(upload: UploadedFichier): Promise<ValidatedUpload> {
-  const fileError = speciesFileError(upload);
-  if (fileError) error(400, fileError);
+  const format = speciesFileFormat(upload.name);
+  if (!format) error(400, unsupportedSpeciesFormat);
 
   let content: Buffer;
   try {
@@ -24,9 +29,9 @@ export async function validateSpeciesUpload(upload: UploadedFichier): Promise<Va
   }
   const snapshot = Uint8Array.from(content).buffer;
   try {
-    await assertSpeciesSpreadsheet(snapshot);
+    await assertSpeciesSpreadsheet(snapshot, format);
   } catch (caught) {
     error(400, caught instanceof Error ? caught.message : "Le tableur n'est pas valide.");
   }
-  return { upload, bytes: Buffer.from(snapshot), mediaType: speciesFileMediaType(upload.name) };
+  return { upload, bytes: Buffer.from(snapshot), mediaType: speciesFileMediaType(format) };
 }

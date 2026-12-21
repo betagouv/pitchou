@@ -16,6 +16,8 @@ describe("speciesFileError", () => {
   });
 
   it("rejects empty and unsupported files", () => {
+    expect(speciesFileError({ name: "ods" })).toBeTruthy();
+    expect(speciesFileError({ name: "xlsx" })).toBeTruthy();
     expect(speciesFileError({ name: "especes.xlsx", size: 0 })).toBeTruthy();
     expect(speciesFileError({ name: "especes.pdf", size: 1_024 })).toBeTruthy();
     expect(speciesFileError({ name: "especes.csv", size: 1_024 })).toBeTruthy();

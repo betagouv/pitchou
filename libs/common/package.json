@@ -12,6 +12,7 @@
     "@pitchou/types": "workspace:*",
     "@zip.js/zip.js": "catalog:",
     "date-fns": "catalog:",
+    "saxes": "catalog:",
     "xlsx": "catalog:"
   },
   "devDependencies": {
