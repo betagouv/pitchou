@@ -12,6 +12,8 @@ export async function addEvenementForUser(cap: number, event: EvenementMetrique)
     .first();
   if (!personne) throw new Error("Utilisateur introuvable");
 
+  // Keep the search terms with filters and result counts so the team can diagnose
+  // unsuccessful searches. Restrict access to these events and their CSV export.
   await directDatabaseConnection("evenement_metrique").insert({
     evenement: event.type,
     details: "details" in event ? event.details : null,
@@ -72,7 +74,12 @@ export async function deleteEvenementsBeforeDate(
   date: Date,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<number> {
-  return databaseConnection("evenement_metrique").where("date", "<", date).delete();
+  // The suggestions table keeps every search for the same period as analytics.
+  // The worker reports the number of events only.
+  return databaseConnection.transaction(async (trx) => {
+    await trx("dossier_search").where("date", "<", date).delete();
+    return trx("evenement_metrique").where("date", "<", date).delete<number>();
+  });
 }
 
 export type EvenementMetriqueRow = {

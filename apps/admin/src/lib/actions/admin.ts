@@ -4,7 +4,7 @@ export async function downloadEvenementsCSV(): Promise<void> {
   const response = await fetch(`/api/evenements-metriques-csv`);
 
   if (response.status === 403) {
-    throw new Error("Accès réservé aux administrateurs.");
+    throw new Error("Votre compte ne dispose pas du droit d’exporter les évènements.");
   }
   if (!response.ok) {
     throw new Error(`Erreur ${response.status} lors du téléchargement : ${response.statusText}`);

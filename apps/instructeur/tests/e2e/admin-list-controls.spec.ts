@@ -9,6 +9,7 @@ test("admin lists keep search, filtering, sorting and pagination usable on deskt
 }, testInfo) => {
   const admin = await createInstructeurWithCapToGroup(db, { email: "admin@example.org" });
   await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+  await db("auth_permission").insert({ user_id: admin.id, permission: "admin:events:read" });
   await db("espece_protegee_modification").insert(
     Array.from({ length: 25 }, (_, i) => ({
       cd_ref: String(900000 + i),

@@ -11,6 +11,20 @@ test("page help and AARRI downloads live in the header", async ({
   const admin = await createInstructeurWithCapToGroup(db, { email: "admin@example.org" });
   await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
   await loginAs(admin.codeAcces);
+  await page.goto(E2E_ADMIN_BASE_URL + "/aarri");
+  const eventsLink = page.getByRole("link", { name: "Évènements", exact: true });
+  await page.getByRole("button", { name: "Télécharger", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Liste des utilisateurs (CSV)" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Évènements (CSV)" })).toHaveCount(0);
+  await expect(eventsLink).toHaveCount(0);
+  await page.goto(E2E_ADMIN_BASE_URL + "/utilisateurs");
+  await page.getByRole("button", { name: "Modifier admin@example.org", exact: true }).click();
+  await page.getByRole("tab", { name: "Permissions personnalisées" }).click();
+  await page.getByRole("combobox", { name: /Consulter et exporter les évènements/u }).click();
+  await page.getByRole("option", { name: "Autoriser", exact: true }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.locator(".editor-page")).toHaveCount(0);
+  await expect(eventsLink).toBeVisible();
   await page.emulateMedia({ colorScheme: "dark" });
   for (const [path, title, text] of [
     [

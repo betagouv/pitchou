@@ -94,8 +94,10 @@
   </ul>
   <p>
     Pour chacune de ces activités, Pitchou enregistre le compte, le type d’action, la date et
-    l’heure. Les événements de recherche de dossiers comprennent le texte saisi et les filtres
-    utilisés.
+    l’heure. Pour améliorer la recherche de dossiers, Pitchou enregistre le texte saisi, les filtres
+    utilisés et le nombre de résultats. Seules les personnes disposant d’une autorisation spécifique
+    peuvent consulter et exporter ces événements dans l’administration. Pitchou conserve aussi
+    l’historique de vos recherches pour vous proposer les trois dernières recherches distinctes.
   </p>
   <p>
     Pitchou conserve aussi un historique des requêtes à l’API. Il comprend la date et l’heure,
@@ -142,8 +144,8 @@
     le temps de la durée de dérogation, puis 5 ans après la clôture du dossier.
   </p>
   <p>
-    Chaque semaine, Pitchou supprime les événements d’activité et les requêtes à l’API qui datent de
-    plus de 50 semaines.
+    Chaque semaine, Pitchou supprime les événements d’activité, les recherches de dossiers et les
+    requêtes à l’API qui datent de plus de 50 semaines.
   </p>
 
   <h2>Protection des données personnelles</h2>

@@ -18,7 +18,12 @@ export const NAV: NavItem[] = [
   { href: "/aarri", label: "Suivi AARRI", icon: "fr-icon-bar-chart-box-line" },
   { href: "/especes-protegees", label: "Espèces protégées", icon: "fr-icon-leaf-line" },
   { href: "/activites", label: "Activités", icon: "fr-icon-briefcase-line" },
-  { href: "/evenements", label: "Évènements", icon: "fr-icon-calendar-event-line" },
+  {
+    href: "/evenements",
+    label: "Évènements",
+    icon: "fr-icon-calendar-event-line",
+    permission: "admin:events:read",
+  },
   { href: "/mails", label: "Mails", icon: "fr-icon-mail-line" },
   { href: "/changelog", label: "Changelog", icon: "fr-icon-newspaper-line" },
   { href: "/tech", label: "Tech", icon: "fr-icon-terminal-line" },

@@ -12,7 +12,8 @@
     Les profils regroupent plusieurs permissions. Le profil Instructeur permet de consulter les
     dossiers et d'instruire ceux pour lesquels un groupe ou un accès individuel autorise
     l'instruction. Le profil Administrateur donne les permissions d'administration courantes. La
-    gestion des intégrations et des clés de service de l’API demande une autorisation individuelle.
+    consultation et l’export des évènements nécessitent une permission individuelle, distincte de
+    celle qui permet de gérer les intégrations et les clés de service de l’API.
   </p>
   <p>
     Les droits personnalisés permettent d'ajouter ou de refuser une permission. Un refus est

@@ -28,6 +28,7 @@
   };
 
   let { utilisateurs }: Props = $props();
+  const canReadEvents = $derived(page.data.user?.permissions.includes("admin:events:read"));
 
   const UTILISATEURS_PER_PAGE = 20;
 
@@ -114,26 +115,24 @@
   }
 
   $effect(() => {
-    pageHeader.setDownloads([
-      {
-        label: "Liste des utilisateurs (CSV)",
-        onClick: () => {
-          downloadError = null;
-          downloadListeUtilisateurs();
-        },
-      },
-      {
+    const downloads = [
+      { label: "Liste des utilisateurs (CSV)", onClick: downloadListeUtilisateurs },
+    ];
+    if (canReadEvents) {
+      downloads.push({
         label: "Évènements (CSV)",
         onClick: () => {
           downloadError = null;
           void downloadEvenementsCSV().catch((error: Error) => (downloadError = error.message));
         },
-      },
-    ]);
+      });
+    }
+    pageHeader.setDownloads(downloads);
     return () => pageHeader.clearDownloads();
   });
 
   function downloadListeUtilisateurs() {
+    downloadError = null;
     const csv = utilisateursToCSV(utilisateurs);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -153,9 +152,12 @@
     <LevelsAARRIDetails />
     <h3>Téléchargements</h3>
     <p>
-      Le bouton de téléchargement dans l'en-tête propose deux exports CSV : la liste complète des
-      utilisateurs suivis et leurs niveaux, ou les évènements enregistrés. Les filtres de cette page
-      ne limitent pas les exports.
+      Le bouton de téléchargement dans l’en-tête permet d’exporter la liste complète des
+      utilisateurs suivis et leurs niveaux au format CSV.
+      {#if canReadEvents}
+        Vous pouvez aussi télécharger les évènements enregistrés, y compris les termes de recherche.
+      {/if}
+      Les filtres de cette page ne limitent pas les téléchargements.
     </p>
   </PageHelp>
 

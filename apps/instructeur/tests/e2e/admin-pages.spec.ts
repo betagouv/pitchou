@@ -11,6 +11,7 @@ test("all admin pages contain their content on desktop and mobile", async ({
   test.setTimeout(120_000);
   const admin = await createInstructeurWithCapToGroup(db, { email: "admin@example.org" });
   await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+  await db("auth_permission").insert({ user_id: admin.id, permission: "admin:events:read" });
   const native = await createDossier(db, {
     name: "Dossier créé dans Pitchou",
     source: "pitchou",

@@ -3,6 +3,10 @@ import { BUNDLES, type Permission } from "@pitchou/types/permissions.ts";
 import { canAccessAdminRoute } from "./permissions.ts";
 
 const cases: [string, string, Permission][] = [
+  ["GET", "/evenements", "admin:events:read"],
+  ["GET", "/api/evenements", "admin:events:read"],
+  ["GET", "/api/evenements/types", "admin:events:read"],
+  ["HEAD", "/api/evenements-metriques-csv", "admin:events:read"],
   ["POST", "/api/dossiers", "admin:dossiers:create"],
   ["POST", "/api/dossiers/minimal", "admin:dossiers:create"],
   ["PUT", "/api/dossiers/[dossierId]", "admin:dossiers:update"],
@@ -35,7 +39,7 @@ const cases: [string, string, Permission][] = [
   ["POST", "/api/dossiers/[dossierId]/acces-utilisateurs", "groups:manage"],
   ["POST", "/groupes-instructeurs", "groups:manage"],
 ];
-describe("admin write permissions", () => {
+describe("admin route permissions", () => {
   it.each(cases)("%s %s requires %s and admin access", (method, path, permission) => {
     expect(canAccessAdminRoute(path, method, ["admin:access", permission])).toBe(true);
     expect(canAccessAdminRoute(path, method, [permission])).toBe(false);

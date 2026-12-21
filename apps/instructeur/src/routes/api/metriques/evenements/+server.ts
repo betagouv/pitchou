@@ -14,9 +14,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   try {
     await addEvenementForUser(userId, event);
-  } catch (e) {
-    // TODO: improve error handling here
-    console.error(e);
+  } catch {
+    // Database errors can include the search text or other event details.
+    console.error("Échec de l’enregistrement de l’évènement.", event.type);
   }
 
   return json({ succès: true });

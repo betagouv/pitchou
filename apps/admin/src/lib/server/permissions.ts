@@ -97,6 +97,9 @@ export function canAccessAdminRoute(
   // SvelteKit resolves encoded URLs and data requests to the same route ID.
   // Unmatched reads reach SvelteKit's 404; unmatched writes remain denied.
   const path = routeId ?? "";
+  if (path === "/api/evenements-metriques-csv" || /^\/(?:api\/)?evenements(?:\/|$)/u.test(path)) {
+    return ["GET", "HEAD", "OPTIONS"].includes(method) && permissions.includes("admin:events:read");
+  }
   if (
     ["GET", "HEAD", "OPTIONS"].includes(method) &&
     /^\/(?:api\/)?integrations-api(?:\/|$)/u.test(path)
