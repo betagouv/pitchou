@@ -26,6 +26,27 @@ it("keeps only the species fields and identified rows for object conversion", as
   expect(lineNumbers).toEqual([502, 503]);
 });
 
+it("preserves typed XLSX values without generating display text", async () => {
+  const workbook = XLSX.utils.book_new();
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ["CD_REF", "Notes", "Date"],
+    [2437, "Faune & flore", 45658],
+  ]);
+  // Excel displays the cached formula result as 002437.
+  sheet.A2.f = "2436+1";
+  sheet.A2.z = "000000";
+  sheet.C2.z = "yyyy-mm-dd";
+  XLSX.utils.book_append_sheet(workbook, sheet, "oiseau");
+  const file = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+
+  const species = (await readSpeciesSheets(file)).get("oiseau");
+  expect(species?.rows[1]).toEqual([
+    { type: "n", value: 2437 },
+    { type: "s", value: "Faune & flore" },
+    { type: "d", value: new Date("2025-01-01T00:00:00Z") },
+  ]);
+});
+
 function speciesWorkbook(bookType: XLSX.BookType) {
   const workbook = XLSX.utils.book_new();
   const sheet = XLSX.utils.aoa_to_sheet([["CD_REF"], [2437]]);
