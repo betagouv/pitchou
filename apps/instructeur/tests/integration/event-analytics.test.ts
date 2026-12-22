@@ -66,6 +66,33 @@ test("event pages and exports require an individual grant and preserve search de
   for (const route of routes) expect((await read(route)).status, route).toBe(403);
 });
 
+test("suggestions use each term's latest spelling without merging stored searches", async () => {
+  const { id, cap } = await createInstructeurWithCapToGroup(db);
+  const other = await admin();
+  const searches = ["Marais", "Eolien", "ÉOLIEN", "Prairie", "Éolien"];
+  await db("dossier_search").insert(
+    searches.map((text, index) => ({
+      personne: id,
+      text,
+      date: new Date(Date.UTC(2026, 0, index + 1)),
+    })),
+  );
+  await db("dossier_search").insert({
+    personne: other.id,
+    text: "Forêt",
+    date: new Date("2026-01-06"),
+  });
+
+  const response = await fetchAuthenticated(
+    cap,
+    INTEGRATION_BASE_URL + "/api/metriques/dernieres-recherches",
+  );
+  expect(await response.json()).toEqual(["Éolien", "Prairie", "Eolien"]);
+  expect(await db("dossier_search").where({ personne: id }).orderBy("date").pluck("text")).toEqual(
+    searches,
+  );
+});
+
 test("the weekly cutoff applies to all searches while suggestions stay distinct", async () => {
   const { id } = await admin();
   const cutoff = new Date("2026-01-05T00:00:00Z");

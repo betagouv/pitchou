@@ -20,14 +20,19 @@ export async function getRecentSearchesForUser(
   userId: number,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<string[]> {
-  const rows = await databaseConnection("dossier_search")
-    .join("auth_user as personne", "personne.id", "dossier_search.personne")
-    .where("personne.id", userId)
-    .groupBy("dossier_search.text")
-    .select("dossier_search.text")
-    .max("dossier_search.date as last_date")
-    .orderBy("last_date", "desc")
-    .limit(3);
+  // Match the search bar's case-insensitive suggestions while keeping the latest spelling.
+  const latestPerTerm = databaseConnection("dossier_search")
+    .where("personne", userId)
+    .select("text", "date", "id", databaseConnection.raw("lower(text) as term"))
+    .distinctOn("term")
+    .orderBy("term")
+    .orderBy("date", "desc")
+    .orderBy("id", "desc");
 
-  return rows.map((row) => row.text);
+  return databaseConnection
+    .from(latestPerTerm.as("recent"))
+    .orderBy("date", "desc")
+    .orderBy("id", "desc")
+    .limit(3)
+    .pluck("text");
 }
