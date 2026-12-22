@@ -20,7 +20,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const followRelations = await getRelationSuivis(
     userId,
     undefined,
-    id === undefined ? undefined : [id],
+    id === undefined ? undefined : { dossierId: id },
   );
   if (!followRelations) {
     error(403, `Le paramètre 'userId' est invalide`);

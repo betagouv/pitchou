@@ -42,7 +42,9 @@ async function directReader() {
 
 test("a direct read grant without groups exposes complete information but rejects every tested mutation", async () => {
   const { person, cap, dossier } = await directReader();
-  const unrelated = await createDossier(db);
+  const owner = await createInstructeurWithDossier(db);
+  const unrelated = owner.dossier;
+  await db("edge_personne_follows_dossier").insert({ personne: owner.id, dossier: unrelated.id });
   const file = await createFichierS3(db, await getTestS3(), { name: "internal.pdf" });
   await db("other_attachment").insert({ dossier: dossier.id, fichier: file.id, type: "Autre" });
   await db("commentaire").insert({ dossier: dossier.id, content: "Internal note" });
@@ -68,6 +70,9 @@ test("a direct read grant without groups exposes complete information but reject
   expect(history.status).toBe(200);
   expect(JSON.stringify(await history.json())).toContain("Internal history");
   expect((await request(cap, `/dossier/${unrelated.id}`)).status).toBe(403);
+  expect((await request(cap, `/dossier/${unrelated.id}?lecture=1`)).status).toBe(403);
+  const followers = await request(cap, `/dossiers/relation-suivis?dossierId=${unrelated.id}`);
+  expect(await followers.json()).toEqual([]);
 
   for (const [path, body] of [
     [`/dossier/${dossier.id}`, { enjeu: true }],

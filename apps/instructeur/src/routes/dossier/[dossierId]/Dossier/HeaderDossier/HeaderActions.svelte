@@ -33,14 +33,15 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-4">
-  {#if readOnly.current}
-    <p class="fr-mb-0 fr-text--sm followers-label">{followersLabel}</p>
-  {:else}
+  {#if onOpenFollowers}
     <button
       type="button"
-      class="fr-link fr-text--sm followers-label editable-followers"
+      aria-haspopup="dialog"
+      class="fr-link fr-text--sm followers-label followers-trigger"
       onclick={onOpenFollowers}>{followersLabel}</button
     >
+  {:else}
+    <p class="fr-mb-0 fr-text--sm followers-label">{followersLabel}</p>
   {/if}
 
   {#if typeof followedByCurrentInstructeur === "boolean"}
@@ -88,7 +89,7 @@
     overflow-wrap: anywhere;
   }
 
-  .editable-followers {
+  .followers-trigger {
     display: inline-flex;
     align-items: center;
     min-height: 40px;

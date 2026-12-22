@@ -73,7 +73,7 @@ test.skipIf(process.env.PITCHOU_RUN_PREVIEW_SCALE !== "1")(
     );
     expect(followed.total).toBe(6250);
     const id = followed.items[0].id;
-    const relations = await measure("followers", getRelationSuivis(user, db, [id]));
+    const relations = await measure("followers", getRelationSuivis(user, db, { dossierId: id }));
     expect(relations).toEqual([{ personneEmail: actor.email, followedDossierIds: [id] }]);
     const snapshot = await measure("detail", getDossierReviewSnapshot(id, user, false, db));
     expect(snapshot?.notificationSnapshot?.dossier).toBe(id);
