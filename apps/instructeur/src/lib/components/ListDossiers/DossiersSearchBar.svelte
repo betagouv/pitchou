@@ -48,9 +48,9 @@
   let suggestionsOpen = $state(false);
   let searchRoot: HTMLElement | undefined = $state();
 
-  // Hide the suggestion identical to what is already typed
+  const currentTerm = $derived(text.trim().toLowerCase());
   const visibleSuggestions = $derived(
-    suggestions.filter((suggestion) => suggestion !== searchText.trim()),
+    suggestions.filter((suggestion) => suggestion.toLowerCase() !== currentTerm),
   );
 
   function onBodyClick(event: MouseEvent) {
