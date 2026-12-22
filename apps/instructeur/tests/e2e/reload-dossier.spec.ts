@@ -34,6 +34,47 @@ test("l'accès direct à /dossier/[id] (équivalent reload) ne déclenche pas un
   expect(related).toEqual([follows, follows, follows]);
 });
 
+test("a delayed preview does not undo a follow saved while it was loading", async ({
+  page,
+  db,
+  loginAs,
+}) => {
+  const user = await createInstructeurWithDossier(db);
+  await loginAs(user.codeAcces);
+  await page.goto(`/dossier/${user.dossier.id}`);
+  const follow = page.getByRole("button", { name: "Suivre ce dossier", exact: true });
+  await expect(follow).toBeVisible();
+
+  const captured = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    "**/dossiers/relation-suivis?*",
+    async (route) => {
+      const response = await route.fetch();
+      captured.resolve();
+      await release.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  try {
+    await page.getByRole("button", { name: /Plus d’actions/u }).click();
+    await page.getByRole("menuitem", { name: "Voir le dossier en lecture seule" }).click();
+    await captured.promise;
+    const saved = page.waitForResponse("**/dossiers/relation-suivis");
+    await follow.click();
+    expect((await saved).status()).toBe(204);
+  } finally {
+    release.resolve();
+  }
+  await expect(page.getByText("Dossier en lecture seule", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Vous suivez ce dossier" })).toBeVisible();
+  await page.getByRole("button", { name: /^Suivi par /u }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Suivi du dossier" }).getByText(user.email),
+  ).toBeVisible();
+});
+
 test("recharger /dossier/[id] ne déclenche pas une 500", async ({ page, db }) => {
   const { codeAcces, dossier } = await createInstructeurWithDossier(db, {
     email: "jane@doe.fr",
