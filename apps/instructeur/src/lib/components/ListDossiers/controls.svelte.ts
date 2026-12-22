@@ -65,6 +65,7 @@ class DossiersControls {
     $effect(() => {
       if (this.props.loadError?.kind === "invalidQuery")
         untrack(() => forgetDossiersQuery(this.props.email ?? "", page.url.pathname));
+      if (this.props.loadError?.kind === "sessionExpired") this.modalOpen = false;
     });
     this.trackQuery();
     this.trackFilters();

@@ -85,3 +85,27 @@ test("another query waits for its own page", async () => {
   expect(screen.getByText("Chargement des dossiers…")).toBeTruthy();
   expect(screen.queryByText("Last shown project")).toBeNull();
 });
+
+test("denied filter options invalidate the cached page even if the rows succeed", async () => {
+  serve("Last shown project");
+  render(TousPage);
+  await screen.findByText("Last shown project");
+  cleanup();
+
+  const fetcher = stubListRequests(() => ({ items: [makeDossier()] }));
+  const answer = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (url) =>
+    url.startsWith("/dossiers/options") ? new Response(null, { status: 403 }) : answer(url),
+  );
+  render(TousPage);
+  await screen.findByRole("alert");
+  cleanup();
+
+  const reload = serve("New project");
+  reload.hold();
+  render(TousPage);
+  await tick();
+  expect(screen.queryByText("Last shown project")).toBeNull();
+  reload.release();
+  await screen.findByText("New project");
+});

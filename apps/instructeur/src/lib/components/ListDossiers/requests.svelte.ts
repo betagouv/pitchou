@@ -5,6 +5,7 @@ import type {
 } from "@pitchou/types/dossierList.ts";
 import { loadDossiersOptions, loadDossiersPage } from "./transport.ts";
 import { RequestError } from "#lib/shared/http.ts";
+import { store } from "#lib/state/store.svelte.ts";
 import type { LoadError } from "./props.ts";
 
 type ShownPage = { query: string; result: DossiersListPage; options: DossiersListOptions };
@@ -74,6 +75,15 @@ export function createServerDossiers(initial: { scope: DossiersListScope; query:
       if (version !== requestVersion) return;
       controller.abort();
       error = loadError(cause instanceof RequestError ? cause.status : undefined);
+      if (error.kind === "sessionExpired") {
+        // A denied refresh invalidates both lists, including pages saved for back navigation.
+        forgetLastDossiersPages();
+        result = undefined;
+        options = undefined;
+        store.dossierSummaries.clear();
+        store.followRelations?.clear();
+        store.notificationByDossier.clear();
+      }
     } finally {
       if (version === requestVersion) busy = false;
     }
