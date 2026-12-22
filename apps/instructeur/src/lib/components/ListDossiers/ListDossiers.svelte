@@ -66,7 +66,7 @@
     controlsDisabled={unavailable}
     {loadError}
     searchText={controls.query.text}
-    {recentSearches}
+    recentSearches={unavailable ? [] : recentSearches}
     {showFilterInstructeurice}
     {showFilterEnjeu}
     {showFilterActionInstructeur}

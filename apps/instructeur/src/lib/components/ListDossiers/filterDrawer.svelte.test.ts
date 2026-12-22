@@ -105,6 +105,19 @@ test.each([
   expect(opener).toHaveFocus();
 });
 
+test("losing access during a filter change closes the drawer and removes the rows", async () => {
+  const fetcher = stubListRequests(() => ({ items: [makeDossier()], total: 1, scopeTotal: 1 }));
+  const answer = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (url) =>
+    url.includes("phase=") ? new Response(null, { status: 403 }) : answer(url),
+  );
+  await openDrawer();
+  await fireEvent.click(screen.getByRole("checkbox", { name: /^Instruction$/u }));
+  await screen.findByText("Se reconnecter");
+  expect(drawer()).toBeNull();
+  expect(screen.queryByTestId("card-dossier")).toBeNull();
+});
+
 test("the results button waits for the draft's results before showing their count", async () => {
   const phaseResults = Promise.withResolvers<void>();
   const fetcher = stubListRequests((params) => ({

@@ -16,7 +16,7 @@ vi.mock("#lib/shared/aarri.ts", () => ({
 import { page as route } from "$app/state";
 import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
 import { store } from "#lib/state/store.svelte.ts";
-import { makeDossier, makeServerPage } from "./testHelpers.ts";
+import { makeDossier, makeNotification, makeServerPage } from "./testHelpers.ts";
 import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 const state: Pick<typeof route, "url"> = route;
@@ -39,8 +39,15 @@ beforeEach(() => {
       if (!url.startsWith("/dossiers/page")) return Response.json(options);
       await gate;
       if (status !== 200) return new Response("Error", { status, statusText });
+      const dossier = makeDossier({ name: "Shown" });
       return Response.json(
-        makeServerPage({ items: [makeDossier({ name: "Shown" })], total: 1, scopeTotal: 1 }),
+        makeServerPage({
+          items: [dossier],
+          total: 1,
+          scopeTotal: 1,
+          followRelations: [["reader@example.fr", [dossier.id]]],
+          notifications: [{ ...makeNotification(), dossier: dossier.id }],
+        }),
       );
     }),
   );
@@ -50,6 +57,9 @@ afterEach(() => {
   forgetLastDossiersPages();
   store.capabilities = {};
   store.dossierSummaries.clear();
+  store.recentSearches = undefined;
+  store.followRelations = undefined;
+  store.notificationByDossier.clear();
   vi.unstubAllGlobals();
 });
 
@@ -86,8 +96,30 @@ test.each([401, 403])(
     await failRefresh(code);
     expect(screen.getByRole("link", { name: "Se reconnecter" })).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("Votre lien de connexion n’est plus");
+    expect(screen.queryByText("Shown")).toBeNull();
+    expect(screen.getByRole("searchbox")).toBeDisabled();
+    expect(store.dossierSummaries.size).toBe(0);
+    expect(store.followRelations?.size ?? 0).toBe(0);
+    expect(store.notificationByDossier.size).toBe(0);
+    status = 200;
+    await fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await screen.findByText("Shown");
+    expect(screen.getByRole("searchbox")).not.toBeDisabled();
   },
 );
+
+test("a denial hides open suggestions without deleting the user's searches", async () => {
+  store.recentSearches = ["Prairie"];
+  render(TousPage);
+  await screen.findByText("Shown");
+  screen.getByRole("searchbox").focus();
+  await screen.findByRole("option", { name: "Prairie" });
+  status = 403;
+  state.url = new URL(`${origin}?q=nouveau`);
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(store.recentSearches).toEqual(["Prairie"]);
+});
 
 test("other failures do not offer to sign in again", async () => {
   status = 500;

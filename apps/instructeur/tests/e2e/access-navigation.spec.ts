@@ -1,5 +1,8 @@
 import { changeDossierAccess } from "@pitchou/server/dossierRouting.ts";
-import { createInstructeurWithCapToGroup } from "../factories/index.ts";
+import {
+  createInstructeurWithCapToGroup,
+  createInstructeurWithDossier,
+} from "../factories/index.ts";
 import { expect, test } from "../fixtures/playwright.ts";
 
 for (const missing of ["group", "permission"] as const) {
@@ -69,6 +72,23 @@ for (const missing of ["group", "permission"] as const) {
     await expect(page).toHaveURL(/\/mes-dossiers$/u);
   });
 }
+
+test("losing the last group removes previously visible dossiers on refresh", async ({
+  page,
+  db,
+  loginAs,
+}) => {
+  const user = await createInstructeurWithDossier(db, { dossierNom: "Projet du service" });
+  await loginAs(user.codeAcces);
+  await page.goto("/tous-les-dossiers");
+  const card = page.getByTestId("card-dossier").filter({ hasText: "Projet du service" });
+  await expect(card).toBeVisible();
+  await changeDossierAccess(db, (trx) => trx("user_groupe").where({ user_id: user.id }).delete());
+  await page.getByRole("button", { name: "Dossiers à enjeux" }).click();
+  await expect(page.getByRole("link", { name: "Se reconnecter" })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("searchbox")).toBeDisabled();
+});
 
 test("anonymous visitors sign in and authorized users reach their dossiers", async ({
   page,
