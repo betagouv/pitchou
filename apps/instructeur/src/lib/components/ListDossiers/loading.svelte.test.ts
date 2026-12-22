@@ -17,7 +17,7 @@ vi.mock("#lib/shared/aarri.ts", () => ({
 import MesPage from "../../../routes/mes-dossiers/+page.svelte";
 import TousPage from "../../../routes/tous-les-dossiers/+page.svelte";
 import { store } from "#lib/state/store.svelte.ts";
-import { makeDossier, makeServerPage } from "./testHelpers.ts";
+import { dossierId, makeDossier, makeServerPage, stubListRequests } from "./testHelpers.ts";
 import { forgetLastDossiersPages } from "./requests.svelte.ts";
 
 beforeEach(() => {
@@ -36,6 +36,32 @@ afterEach(() => {
 });
 
 const options = { activites: [], assignedDepartments: [], instructeurs: [] };
+
+test.each([MesPage, TousPage])(
+  "a save finishing after navigation cannot refresh the old list over the open dossier",
+  async (Page) => {
+    const save = Promise.withResolvers<void>();
+    const update = vi.fn(() => save.promise);
+    store.capabilities = { updateFollowRelation: update };
+    const fetcher = stubListRequests(() => ({
+      items: [makeDossier()],
+      total: 1,
+      scopeTotal: 1,
+      followRelations: [["test@example.fr", [dossierId(1)]]],
+    }));
+    const { unmount } = render(Page);
+    await fireEvent.click(await screen.findByRole("button", { name: "Ne plus suivre" }));
+    expect(update).toHaveBeenCalledOnce();
+    unmount();
+    fetcher.mockClear();
+    store.followRelations = new Map([["colleague@example.fr", new Set([dossierId(2)])]]);
+
+    save.resolve();
+    await new Promise(requestAnimationFrame);
+    expect(store.followRelations.get("colleague@example.fr")?.has(dossierId(2))).toBe(true);
+    expect(fetcher).not.toHaveBeenCalled();
+  },
+);
 
 test.each([MesPage, TousPage])(
   "loading waits for its page and never fetches full collections",

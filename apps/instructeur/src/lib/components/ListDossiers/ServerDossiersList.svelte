@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -36,6 +36,12 @@
     ),
   );
 
+  // A save can finish after navigation and request a refresh after list.cancel() ran.
+  let destroyed = false;
+  onDestroy(() => {
+    destroyed = true;
+  });
+
   $effect(() => {
     void scope;
     void serialized;
@@ -45,8 +51,9 @@
 
   /** Resolves once the list shows the current query's page, or its failure */
   async function reload(refreshOptions = false) {
+    if (destroyed) return;
     const result = await list.load(scope, serialized, refreshOptions);
-    if (!result) return;
+    if (destroyed || !result) return;
     publish(result);
     if (result.page !== query.page) {
       const params = buildDossiersSearchParams({ ...query, page: result.page });
