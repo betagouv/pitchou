@@ -60,7 +60,7 @@ export async function getDossiersListPage(
       let notifications: DossiersListPage["notifications"] = [];
       if (ids.length > 0) {
         // These ids have already passed the scope filter in this repeatable-read snapshot.
-        const followers = await getRelationSuivis(userId, trx, ids);
+        const followers = await getRelationSuivis(userId, trx, { pageIds: ids });
         for (const { personneEmail, followedDossierIds } of followers)
           followRelations.push([personneEmail!, followedDossierIds]);
         notifications = await getNotificationsForUser(userId, trx, ids);

@@ -51,6 +51,7 @@ for (const access of ["lecture_complete", "lecture"] as const) {
           data: JSON.stringify({ field: "Description", column: "description", notification: true }),
         })
         .returning("id");
+      await attachPersonneSuitDossier(db, owner.id, owner.dossier.id);
       await attachPersonneSuitDossier(db, reader.id, owner.dossier.id);
       if (novelty === "follow") {
         await db("notification")
@@ -84,9 +85,19 @@ for (const access of ["lecture_complete", "lecture"] as const) {
       await page.getByRole("tab", { name: "Détail du projet", exact: true }).click();
       const projectTab = page.getByRole("tab", { name: "Détail du projet", exact: true });
       await expect(page.getByText("Dossier en lecture seule", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Vous suivez ce dossier" })).toBeVisible();
+      const followers = page.getByRole("button", { name: "Suivi par 2 personnes" });
+      await expect(followers).toBeVisible();
       await expect(projectTab).toHaveAccessibleDescription("Modifications non lues");
       await expect(page.getByText(badge, { exact: true })).toBeVisible();
       await expect(page.getByText(badge, { exact: true })).toHaveCount(0, { timeout: 10000 });
+      await followers.click();
+      const dialog = page.getByRole("dialog", { name: "Suivi du dossier" });
+      await expect(dialog.getByText(owner.email, { exact: true })).toBeVisible();
+      await expect(dialog.getByText(reader.email, { exact: true })).toBeVisible();
+      await expect(dialog.getByRole("button")).toHaveCount(1);
+      await dialog.getByRole("button", { name: "Fermer" }).click();
+      await expect(dialog).toHaveCount(0);
       await expect
         .poll(async () => {
           const row = await db("notification")

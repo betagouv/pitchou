@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 
 vi.mock(import("./dossier/[dossierId]/Dossier/DossierInstruction/projet.ts"), () => ({
   fetchDossierWorkspace: async () => ({ dossiers: [] }),
@@ -30,7 +30,11 @@ import { RequestError } from "#lib/shared/http.ts";
 import { getDossierFull } from "#lib/dossier/dossier.ts";
 import PageDossier from "./dossier/[dossierId]/+page.svelte";
 import { fakeDossierFull } from "./fakeDossier.ts";
-import { dossierPageProps, resetDossierPageState } from "./dossierPageTestSetup.ts";
+import {
+  dossierPageProps,
+  resetDossierPageState,
+  setupDossierPageState,
+} from "./dossierPageTestSetup.ts";
 
 import type { PitchouState } from "#lib/state/store.svelte.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
@@ -41,7 +45,10 @@ import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 const DOSSIER_ID = 123 as DossierId;
 const DOSSIER_NAME = "Dossier d'un autre service";
 
-afterEach(resetDossierPageState);
+afterEach(() => {
+  resetDossierPageState();
+  store.followRelations = undefined;
+});
 
 function setUpReadOnlyDossier() {
   store.identité = { email: "instructeur@example.com" } as PitchouState["identité"];
@@ -75,6 +82,44 @@ test("a foreign dossier never reaches the full dossiers cache", async () => {
   expect(store.readOnlyDossiers.has(DOSSIER_ID)).toBe(true);
 });
 
+test("a restricted reader can see a colleague's email without loading assignment candidates", async () => {
+  setUpReadOnlyDossier();
+  store.capabilities.getDossierAssignment = vi.fn();
+  store.followRelations = new Map([["colleague@example.org", new Set([DOSSIER_ID])]]);
+  await getDossierFull(DOSSIER_ID);
+  render(PageDossier, dossierPageProps(DOSSIER_ID));
+
+  expect(screen.queryByText("Sans instructeur-ice")).toBeNull();
+  expect(screen.getByRole("button", { name: "Suivre ce dossier" })).toBeTruthy();
+  screen.getByRole("button", { name: "Suivi par colleague" }).click();
+  const dialog = within(await screen.findByRole("dialog", { name: "Suivi du dossier" }));
+  expect(dialog.getByText("colleague@example.org")).toBeTruthy();
+  expect(dialog.getAllByRole("button")).toEqual([dialog.getByRole("button", { name: "Fermer" })]);
+  expect(store.capabilities.getDossierAssignment).not.toHaveBeenCalled();
+});
+
+test("switching to a restricted preview closes the assignment dialog", async () => {
+  setupDossierPageState();
+  store.capabilities.getDossierAssignment = async () => ({
+    followers: [],
+    groups: [],
+    version: "1",
+  });
+  const dossier = fakeDossierFull({ id: DOSSIER_ID, access: "complet" });
+  store.fullDossiers.set(DOSSIER_ID, dossier);
+  store.readOnlyDossiers.set(DOSSIER_ID, dossier);
+  const props = dossierPageProps(DOSSIER_ID);
+  const { rerender } = render(PageDossier, props);
+  screen.getByRole("button", { name: "Suivi par 0 personne" }).click();
+  const dialog = { name: /Attribuer le dossier/u };
+  expect(await screen.findByRole("dialog", dialog)).toBeTruthy();
+
+  await rerender({ ...props, data: { ...props.data, readOnly: true } });
+  expect(screen.queryByRole("dialog", dialog)).toBeNull();
+  await rerender(props);
+  expect(screen.queryByRole("dialog", dialog)).toBeNull();
+});
+
 test.each([false, true])(
   "read-only access never offers edit mode, lecture query=%s",
   async (readOnly) => {
@@ -86,6 +131,8 @@ test.each([false, true])(
       data: { ...dossierPageProps(DOSSIER_ID).data, readOnly },
     });
     expect(screen.queryByRole("button", { name: "Repasser en mode édition" })).toBeNull();
+    expect(screen.getByText("Sans instructeur-ice")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Suivi par 0 personne" })).toBeNull();
     expect(screen.getByRole("button", { name: "Suivre ce dossier" })).toBeTruthy();
     expect(store.capabilities.modifierDossier).not.toHaveBeenCalled();
   },

@@ -10,6 +10,7 @@
   import AssignDossierFollowersModal from "#lib/components/DossierFollowerAssignment/AssignDossierFollowersModal.svelte";
   import { readOnlyMode } from "./readOnly.ts";
   import HeaderActions from "./HeaderDossier/HeaderActions.svelte";
+  import ReadOnlyFollowersModal from "./HeaderDossier/ReadOnlyFollowersModal.svelte";
   import CompactDossierHeader from "./HeaderDossier/CompactDossierHeader.svelte";
   import { followersLabel } from "./HeaderDossier/labels.ts";
   import { activityBackground } from "./HeaderDossier/activityBackground.ts";
@@ -42,7 +43,12 @@
 
   const idModalAddPieceJointe = "modale-ajouter-piece-jointe-entete";
 
-  let followersModalOpen = $state(false);
+  const followersMode = $derived(readOnly.current ? "view" : "assign");
+  let followersModal = $state<"view" | "assign">();
+
+  $effect(() => {
+    if (followersModal !== followersMode) followersModal = undefined;
+  });
 
   const background = $derived(activityBackground(activiteIconUrl(dossier.activite_label)));
 
@@ -134,7 +140,9 @@
           {email}
           followersLabel={followers}
           followedByCurrentInstructeur={currentDossierFollowedByCurrentInstructeur}
-          onOpenFollowers={() => (followersModalOpen = true)}
+          onOpenFollowers={readOnly.current && dossierFollowers.length === 0
+            ? undefined
+            : () => (followersModal = followersMode)}
           onAddPieceJointe={openPieceJointeModal}
           {onEnterReadOnly}
         />
@@ -143,11 +151,17 @@
   </div>
 </header>
 
-{#if followersModalOpen}
+{#if followersModal === "view" && readOnly.current}
+  <ReadOnlyFollowersModal
+    dossierName={dossier.name}
+    followers={dossierFollowers}
+    onClose={() => (followersModal = undefined)}
+  />
+{:else if followersModal === "assign" && !readOnly.current}
   <AssignDossierFollowersModal
     dossierId={dossier.id}
     dossierName={dossier.name}
-    onClose={() => (followersModalOpen = false)}
+    onClose={() => (followersModal = undefined)}
   />
 {/if}
 
