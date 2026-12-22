@@ -2,7 +2,7 @@ import { error } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
 import { RequestError } from "#lib/shared/http.ts";
 import { getDossierFull } from "#lib/dossier/dossier.ts";
-import { loadRelationSuivi } from "#lib/shared/main.ts";
+import { loadRelationSuivi } from "#lib/dossier/suiviDossier.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import { requireDossierAccess } from "#lib/requireDossierAccess.ts";
 

@@ -6,11 +6,51 @@ import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 import type Personne from "@pitchou/types/database/public/Personne.ts";
 
 const pendingUpdates = new Map<Dossier["id"], Promise<void>>();
+const pendingReads = new Map<Dossier["id"], { stale: boolean }>();
+
+export async function loadRelationSuivi(dossierId: Dossier["id"]) {
+  const capabilities = store.capabilities;
+  if (!capabilities.listFollowRelations) return;
+  const read = { stale: false };
+  pendingReads.set(dossierId, read);
+  const current = () => capabilities === store.capabilities && pendingReads.get(dossierId) === read;
+  try {
+    while (current()) {
+      const pending = pendingUpdates.get(dossierId);
+      if (pending) {
+        // The caller handles save errors. Read the server state even after a failure.
+        await pending.catch(() => {});
+        continue;
+      }
+
+      read.stale = false;
+      const rows = await capabilities.listFollowRelations(dossierId);
+      if (!current()) return;
+      if (read.stale) continue;
+
+      const relations = store.followRelations ?? new SvelteMap();
+      for (const ids of relations.values()) ids.delete(dossierId);
+      for (const { personneEmail, followedDossierIds } of rows) {
+        if (!personneEmail || !followedDossierIds.includes(dossierId)) continue;
+        const ids = relations.get(personneEmail) ?? new SvelteSet();
+        ids.add(dossierId);
+        relations.set(personneEmail, ids);
+      }
+      store.followRelations = relations;
+      return;
+    }
+  } finally {
+    if (pendingReads.get(dossierId) === read) pendingReads.delete(dossierId);
+  }
+}
 
 export function queueDossierFollowUpdate(
   dossierId: Dossier["id"],
   update: () => Promise<void>,
 ): Promise<void> {
+  // Invalidate even if this save finishes before the earlier request returns.
+  const read = pendingReads.get(dossierId);
+  if (read) read.stale = true;
   const previousUpdate = pendingUpdates.get(dossierId) ?? Promise.resolve();
   const queuedUpdate = previousUpdate.then(update, update);
   pendingUpdates.set(dossierId, queuedUpdate);
@@ -18,6 +58,15 @@ export function queueDossierFollowUpdate(
   return queuedUpdate.finally(() => {
     if (pendingUpdates.get(dossierId) === queuedUpdate) pendingUpdates.delete(dossierId);
   });
+}
+
+// Notification requests have their own queue and need not delay follower reads.
+async function refreshFollowNotifications(dossierId: Dossier["id"]) {
+  try {
+    await loadNotificationByDossierForCurrentInstructeur(dossierId);
+  } catch (error) {
+    console.warn("Failed to reload dossier notifications", error);
+  }
 }
 
 export function instructeurFollowsDossier(
@@ -44,14 +93,7 @@ export function instructeurFollowsDossier(
       if (!alreadyFollowed) dossiersSuivisParInstructeur.delete(dossierId);
       throw error;
     }
-
-    // The metric event is recorded server-side, with the historique entry.
-    try {
-      await loadNotificationByDossierForCurrentInstructeur(dossierId);
-    } catch (error) {
-      console.warn("Failed to reload dossier notifications", error);
-    }
-  });
+  }).then(() => refreshFollowNotifications(dossierId));
 }
 
 export function instructeurLeavesDossier(
@@ -78,11 +120,5 @@ export function instructeurLeavesDossier(
       if (alreadyFollowed) dossiersSuivisParInstructeur.add(dossierId);
       throw error;
     }
-
-    try {
-      await loadNotificationByDossierForCurrentInstructeur(dossierId);
-    } catch (error) {
-      console.warn("Failed to reload dossier notifications", error);
-    }
-  });
+  }).then(() => refreshFollowNotifications(dossierId));
 }

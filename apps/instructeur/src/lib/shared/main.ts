@@ -1,7 +1,7 @@
 import { json } from "#lib/shared/http.ts";
 import { removeStorage } from "#lib/shared/storage.ts";
 import { untrack } from "svelte";
-import { SvelteMap, SvelteSet } from "svelte/reactivity";
+import { SvelteMap } from "svelte/reactivity";
 
 import { store } from "#lib/state/store.svelte.ts";
 import { SCHEMA_DS_88444 } from "#lib/shared/dataPaths.ts";
@@ -20,22 +20,6 @@ import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { StringValues } from "@pitchou/types/tools.d.ts";
 
 export const PITCHOU_SECRET_STORAGE_KEY = "secret-pitchou";
-
-export async function loadRelationSuivi(dossierId: DossierId) {
-  const capabilities = store.capabilities;
-  if (!capabilities.listFollowRelations) return;
-  const rows = await capabilities.listFollowRelations(dossierId);
-  if (capabilities !== store.capabilities) return;
-  const relations = store.followRelations ?? new SvelteMap();
-  for (const ids of relations.values()) ids.delete(dossierId);
-  for (const { personneEmail, followedDossierIds } of rows) {
-    if (!personneEmail || !followedDossierIds.includes(dossierId)) continue;
-    const ids = relations.get(personneEmail) ?? new SvelteSet();
-    ids.add(dossierId);
-    relations.set(personneEmail, ids);
-  }
-  store.followRelations = relations;
-}
 
 let recentSearchRequest = 0;
 
