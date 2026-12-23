@@ -59,6 +59,32 @@ async function bulkFixture() {
   return { author, decision, prescriptions, metricsBefore };
 }
 
+test.each([
+  ["prescription", "Impossible d’enregistrer la prescription."],
+  ["controle", "Impossible d’enregistrer le contrôle."],
+])("a failed %s save keeps database details out of the response", async (path, message) => {
+  const { author, decision } = await bulkFixture();
+  const [prescription] = await db("prescription")
+    .insert({ decision_administrative: decision.id })
+    .returning("id");
+  const body =
+    path === "prescription"
+      ? { decision_administrative: decision.id, article_number: "1" }
+      : { prescription: prescription.id, result: "Conforme" };
+  await db.raw(
+    "ALTER TABLE action_dossier ADD CONSTRAINT reject_audit_test CHECK (false) NOT VALID",
+  );
+  try {
+    const response = await post(path, author.cap, body);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ status: 500, message });
+    expect(await db("prescription").select("id")).toEqual([prescription]);
+    expect(await db("controle")).toEqual([]);
+  } finally {
+    await db.raw("ALTER TABLE action_dossier DROP CONSTRAINT reject_audit_test");
+  }
+});
+
 test("a failed controle insert rolls back the whole prescription batch without success audits", async () => {
   const { author, decision, prescriptions, metricsBefore } = await bulkFixture();
   const response = await post("prescriptions-et-controles", author.cap, [
@@ -80,6 +106,10 @@ test("an audit failure also rolls back successful bulk inserts", async () => {
   try {
     const response = await post("prescriptions-et-controles", author.cap, prescriptions);
     expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      status: 400,
+      message: "Impossible d’enregistrer les prescriptions et les contrôles.",
+    });
     expect(await db("prescription").where({ decision_administrative: decision.id })).toEqual([]);
     expect(await db("controle")).toEqual([]);
     expect(await db("action_dossier").where({ dossier: author.dossier.id })).toEqual([]);

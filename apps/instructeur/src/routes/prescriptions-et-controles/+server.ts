@@ -46,7 +46,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     });
   } catch (err) {
     if (isHttpError(err)) throw err;
-    error(400, `Erreur lors de l'ajout/modification de prescription. ${err}`);
+    error(400, "Impossible d’enregistrer les prescriptions et les contrôles.");
   }
 
   return new Response(null, { status: 204 });

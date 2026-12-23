@@ -165,6 +165,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       await transaction.rollback();
     }
     if (isHttpError(err)) throw err;
-    error(500, `Erreur lors de l'ajout/modification de contrôle. ${err}`);
+    error(500, "Impossible d’enregistrer le contrôle.");
   }
 };
