@@ -147,19 +147,20 @@ export async function createChangelogEntry(
   return row.id;
 }
 
-/** Updates the entry `id` in full; sanitizes `contenu` like the creation path. */
+/** Returns false if the entry was deleted before the update. */
 export async function updateChangelogEntry(
   id: number,
   entry: ChangelogEntryColumns,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
-): Promise<void> {
-  await databaseConnection("changelog")
+): Promise<boolean> {
+  const updated = await databaseConnection("changelog")
     .where({ id })
     .update({
       ...entry,
       contenu: sanitizeChangelogContenu(entry.contenu, id),
       updated_at: databaseConnection.fn.now(),
     });
+  return updated === 1;
 }
 
 export async function deleteChangelogEntry(

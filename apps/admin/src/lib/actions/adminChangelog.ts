@@ -69,6 +69,8 @@ export async function createChangelogEntry(entry: ChangelogEntryPayload): Promis
   return id;
 }
 
+export class MissingChangelogEntryError extends Error {}
+
 /** Updates the entry `id` in full (not a sparse patch). */
 export async function saveChangelogEntry(id: number, entry: ChangelogEntryPayload): Promise<void> {
   const response = await fetch(`/api/changelog/${id}`, {
@@ -76,6 +78,11 @@ export async function saveChangelogEntry(id: number, entry: ChangelogEntryPayloa
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(entry),
   });
+  if (response.status === 404) {
+    throw new MissingChangelogEntryError(
+      "Cette entrée n’existe plus. Copiez vos modifications avant de quitter cette page.",
+    );
+  }
   await checkResponse(response, "de l'enregistrement de l'entrée");
 }
 

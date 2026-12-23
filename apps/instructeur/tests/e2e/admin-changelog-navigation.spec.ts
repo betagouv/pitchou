@@ -55,6 +55,35 @@ test("a failed save during mobile navigation keeps the draft and retry button ac
   expect(await db("changelog").first("titre")).toEqual({ titre: "Brouillon mobile" });
 });
 
+test("a draft deleted in another tab cannot be marked as saved", async ({ page, context, db }) => {
+  const editorUrl = page.url();
+  const otherTab = await context.newPage();
+  await otherTab.goto(editorUrl);
+  await otherTab.getByRole("button", { name: "Supprimer le brouillon" }).click();
+  await otherTab.getByRole("button", { name: "Supprimer", exact: true }).click();
+  await expect(otherTab).toHaveURL(E2E_ADMIN_BASE_URL + "/changelog");
+  await otherTab.close();
+
+  const title = page.getByLabel("Titre", { exact: true });
+  const save = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" && response.url().includes("/api/changelog/"),
+  );
+  await title.fill("À conserver");
+  expect((await save).status()).toBe(404);
+  await expect(page.getByRole("alert")).toContainText("Cette entrée n’existe plus.");
+  await expect(page.locator("header").getByRole("status")).toBeEmpty();
+  await expect(page.getByRole("button", { name: "Réessayer l’enregistrement" })).toHaveCount(0);
+
+  const prompt = page.waitForEvent("dialog", { timeout: 5000 });
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "Retour", exact: true }).click();
+  expect((await prompt).message()).toContain("sans enregistrer");
+  await expect(page).toHaveURL(editorUrl);
+  await expect(title).toHaveValue("À conserver");
+  expect(await db("changelog")).toHaveLength(0);
+});
+
 test("Back saves the latest edit before returning to the list and preserves Forward", async ({
   page,
 }) => {

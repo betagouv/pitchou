@@ -16,7 +16,7 @@ type AutosaveOptions<Snapshot> = {
  */
 export class Autosave<Snapshot> {
   state = $state<SaveState>("idle");
-  error = $state<string | null>(null);
+  error = $state.raw<Error | null>(null);
   lastSaved: Snapshot | null = null;
 
   #options: AutosaveOptions<Snapshot>;
@@ -95,7 +95,7 @@ export class Autosave<Snapshot> {
     } catch (e) {
       if (counter === this.#changeCounter) {
         this.state = "error";
-        this.error = e instanceof Error ? e.message : String(e);
+        this.error = e instanceof Error ? e : new Error(String(e));
       }
     } finally {
       this.#inFlight = false;

@@ -1,7 +1,11 @@
 <script lang="ts">
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import RichTextEditor from "#lib/components/RichTextEditor.svelte";
-  import { uploadChangelogMedia, type ChangelogEntryPayload } from "#lib/actions/adminChangelog.ts";
+  import {
+    MissingChangelogEntryError,
+    uploadChangelogMedia,
+    type ChangelogEntryPayload,
+  } from "#lib/actions/adminChangelog.ts";
   import EntryFields from "../EntryFields.svelte";
   import PublishBlockedModal from "./PublishBlockedModal.svelte";
   import type { Autosave } from "./autosave.svelte.ts";
@@ -66,9 +70,9 @@
       </p>
     {:else if autosave.state === "error"}
       <p class="fr-error-text fr-mb-0" role="alert">
-        Échec de l'enregistrement : {autosave.error}
+        Échec de l'enregistrement : {autosave.error?.message}
       </p>
-      {#if !readOnly}
+      {#if !readOnly && !(autosave.error instanceof MissingChangelogEntryError)}
         <button
           type="button"
           class="fr-btn fr-btn--secondary fr-btn--sm self-start"
