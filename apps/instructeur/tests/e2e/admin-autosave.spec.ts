@@ -48,6 +48,54 @@ for (const reply of ["delayed", "lost"]) {
   });
 }
 
+test("after a failed autosave admins can retry the same edit or confirm leaving", async ({
+  page,
+  db,
+  loginAs,
+}) => {
+  const admin = await createInstructeurWithCapToGroup(db);
+  await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+  const [{ id }] = await db("changelog")
+    .insert({ titre: "Titre initial", updated_by: admin.email })
+    .returning("id");
+  await loginAs(admin.codeAcces);
+  await page.goto(`${E2E_ADMIN_BASE_URL}/changelog/${id}`);
+  const title = page.getByLabel("Titre", { exact: true });
+  const back = page.getByRole("link", { name: "Retour", exact: true });
+  const retry = page.getByRole("button", { name: "Réessayer l’enregistrement" });
+  const endpoint = `**/api/changelog/${id}`;
+  await page.route(endpoint, (route) => route.fulfill({ status: 503 }), { times: 2 });
+  await title.fill("À conserver");
+  await expect(page.getByRole("alert")).toContainText("503");
+  const prompt = page.waitForEvent("dialog", { timeout: 5000 });
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await back.click();
+  expect((await prompt).message()).toBe(
+    "L’enregistrement a échoué. Quitter cette page sans enregistrer vos modifications ?",
+  );
+  await expect(title).toHaveValue("À conserver");
+  await retry.click();
+  await expect(page.getByRole("alert")).toContainText("503");
+  await retry.click();
+  await expect(page.locator("header").getByRole("status")).toHaveText("Enregistré");
+  await expect(retry).toHaveCount(0);
+  await back.click();
+  await expect(page).toHaveURL(/\/changelog$/u);
+  await page.getByRole("link", { name: /À conserver/u }).click();
+  await expect(title).toHaveValue("À conserver");
+
+  await page.route(endpoint, (route) => route.fulfill({ status: 503 }));
+  await title.fill("À abandonner");
+  await expect(retry).toBeVisible();
+  const confirmation = page.waitForEvent("dialog", { timeout: 5000 });
+  await page.evaluate(() => history.back());
+  const dialog = await confirmation;
+  expect(dialog.type()).toBe("confirm");
+  await dialog.accept();
+  await expect(page).toHaveURL(/\/changelog$/u);
+  expect(await db("changelog").where({ id }).first("titre")).toEqual({ titre: "À conserver" });
+});
+
 test("admin autosave uses the header and keeps failed saves beside the editor", async ({
   page,
   db,
