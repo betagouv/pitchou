@@ -48,6 +48,12 @@ export class Autosave<Snapshot> {
       return;
     }
     const snapshot = this.#options.snapshot();
+    // An undo during the debounce, or a previous save, can make this write redundant.
+    if (this.isSaved(snapshot)) {
+      this.state = "saved";
+      this.error = null;
+      return;
+    }
     if (!this.#options.canSave(snapshot)) return;
     await this.#doSave(snapshot);
   }
@@ -75,6 +81,9 @@ export class Autosave<Snapshot> {
     const counter = this.#changeCounter;
     this.state = "saving";
     this.#inFlight = true;
+    // The PUT may commit before its reply arrives, even if the reply is lost.
+    // Until it succeeds, undoing to the previous snapshot must queue a new save.
+    this.lastSaved = null;
     try {
       await this.#options.save(snapshot);
       this.lastSaved = snapshot;
