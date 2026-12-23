@@ -57,33 +57,23 @@ export function isOwnMediaUrl(src: string, entryId: number): boolean {
   return ownMediaFileName(src, entryId) !== null;
 }
 
-/**
- * File names of the entry's own media referenced in `contenu`. A plain regex is
- * enough because `contenu` is sanitize-html output: src attributes are always
- * double-quoted, and our URLs contain no character that gets entity-escaped.
- */
+/** Cleanup and public access must agree on which images and videos are embedded. */
 export function referencedMediaFileNames(entryId: number, contenu: string): Set<string> {
   const fileNames = new Set<string>();
-  for (const match of contenu.matchAll(/src="([^"]*)"/gu)) {
-    const fileName = ownMediaFileName(match[1], entryId);
-    if (fileName !== null) fileNames.add(fileName);
-  }
-  return fileNames;
-}
-
-/** Public media must be embedded in the entry's saved HTML. */
-export function hasChangelogMediaReference(contenu: string, entryId: number, fileName: string) {
-  const url = changelogMediaUrl(entryId, fileName);
-  let referenced = false;
   sanitizeHtml(contenu, {
     allowedTags: ["img", "video"],
     allowedAttributes: { img: ["src"], video: ["src"] },
     exclusiveFilter: ({ attribs }) => {
-      referenced ||= attribs.src === url;
+      const fileName = ownMediaFileName(attribs.src ?? "", entryId);
+      if (fileName !== null) fileNames.add(fileName);
       return true;
     },
   });
-  return referenced;
+  return fileNames;
+}
+
+export function hasChangelogMediaReference(contenu: string, entryId: number, fileName: string) {
+  return referencedMediaFileNames(entryId, contenu).has(fileName);
 }
 
 async function validateStagedMedia(stagedKey: string, name: string): Promise<string> {

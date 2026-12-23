@@ -56,6 +56,20 @@ test("referencedMediaFileNames collects the entry's media from src attributes", 
   expect(referencedMediaFileNames(8, contenu)).toEqual(new Set());
 });
 
+test("text resembling an unfinished src does not hide the next embedded image", () => {
+  const contenu = `<p>src="</p><img src="${changelogMediaUrl(7, FILE)}" />`;
+  expect(referencedMediaFileNames(7, contenu)).toEqual(new Set([FILE]));
+});
+
+test("only an image or video src counts as a media reference", () => {
+  const url = changelogMediaUrl(7, FILE);
+  const contenu =
+    `<p>src="${url}"</p><a href="${url}">Lien</a>` +
+    `<img alt='src="${url}"' data-src="${url}" />` +
+    `<video src="${url}?preview=1"></video>`;
+  expect(referencedMediaFileNames(7, contenu)).toEqual(new Set());
+});
+
 vi.mock(import("./objectStorage.ts"), () => ({
   copyObject: vi.fn(),
   deleteObject: vi.fn(),

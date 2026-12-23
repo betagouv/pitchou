@@ -44,20 +44,25 @@ test("public media follows the saved entry while authenticated admin can preview
   expect(preview.headers.get("x-content-type-options")).toBe("nosniff");
   expect(Buffer.from(await preview.arrayBuffer())).toEqual(bytes);
 
-  await db("changelog")
-    .where({ id: entry.id })
-    .update({
-      published: true,
-      version_major: 1,
-      version_minor: 0,
-      version_patch: 0,
-      contenu: `<p>src="${url}"</p>`,
+  const save = (contenu: string, published = true) =>
+    fetchAuthenticated(token, `${ADMIN_BASE_URL}/api/changelog/${entry.id}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        titre: "Media",
+        date: "2026-12-23",
+        published,
+        version_major: 1,
+        version_minor: 0,
+        version_patch: 0,
+        contenu,
+      }),
     });
-  expect((await fetch(publicUrl)).status).toBe(404);
-
-  await db("changelog")
-    .where({ id: entry.id })
-    .update({ contenu: `<img src="${url}" />` });
+  const cleanup = () => fetchAuthenticated(token, uploadUrl, { method: "DELETE" });
+  const embedded = `<p>src="</p><img src="${url}" />`;
+  expect((await save(embedded)).status).toBe(200);
+  expect((await fetch(publicUrl)).status).toBe(200);
+  expect((await cleanup()).status).toBe(204);
   const published = await fetch(publicUrl);
   expect(published.status).toBe(200);
   expect(published.headers.get("cache-control")).toBe("public, no-cache");
@@ -65,8 +70,14 @@ test("public media follows the saved entry while authenticated admin can preview
   expect(published.headers.get("x-content-type-options")).toBe("nosniff");
   expect(Buffer.from(await published.arrayBuffer())).toEqual(bytes);
 
-  await db("changelog").where({ id: entry.id }).update({ published: false });
+  expect((await save(embedded, false)).status).toBe(200);
   expect((await fetch(publicUrl)).status).toBe(404);
-  await db("changelog").where({ id: entry.id }).update({ published: true, contenu: "" });
+  expect((await save("")).status).toBe(200);
   expect((await fetch(publicUrl)).status).toBe(404);
+
+  expect((await save(`<p>src="${url}"</p>`)).status).toBe(200);
+  expect((await fetch(publicUrl)).status).toBe(404);
+  expect((await fetchAuthenticated(token, ADMIN_BASE_URL + url)).status).toBe(200);
+  expect((await cleanup()).status).toBe(204);
+  expect((await fetchAuthenticated(token, ADMIN_BASE_URL + url)).status).toBe(404);
 });
