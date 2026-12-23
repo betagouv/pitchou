@@ -34,15 +34,11 @@ export const POST: RequestHandler = async ({ request, params, locals }) => {
   }
 };
 
-/**
- * Deletes the entry's stored media that the *saved* contenu no longer
- * references. The editor calls this when opening and when leaving an entry —
- * not on every autosave, so undoing an image removal keeps working meanwhile.
- */
+/** The editor requests cleanup on entry and exit, using the latest saved state. */
 export const DELETE: RequestHandler = async ({ params, locals }) => {
   await withAdminWriteAccess(locals, "admin:changelog:update", async (trx) => {
     const { id, entry } = await existingEntryId(params.id, trx);
-    await cleanupChangelogMediaOrphans(id, entry.contenu);
+    await cleanupChangelogMediaOrphans(id, entry.contenu, entry.updated_at);
   });
   return new Response(null, { status: 204 });
 };
