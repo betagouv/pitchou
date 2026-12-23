@@ -8,7 +8,7 @@ const urls = {
 afterEach(() => vi.unstubAllGlobals());
 
 test("prescription import preserves the server's rejection message", async () => {
-  const message = "Erreur lors de l'ajout/modification de prescription. Invalid numeric value.";
+  const message = "Impossible d’enregistrer les prescriptions et les contrôles.";
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(new Response(JSON.stringify({ message }), { status: 400 })),
