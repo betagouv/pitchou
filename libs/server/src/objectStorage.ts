@@ -88,10 +88,12 @@ export async function putObject(
 /** Returns the object's size and content type, or null when it does not exist. */
 export async function headObject(
   key: string,
+  abortSignal?: AbortSignal,
 ): Promise<{ contentLength: number; contentType?: string } | null> {
   try {
     const result = await getObjectStorageClient().send(
       new HeadObjectCommand({ Bucket: getBucket(), Key: key }),
+      { abortSignal },
     );
     return { contentLength: result.ContentLength ?? 0, contentType: result.ContentType };
   } catch (err) {
@@ -113,8 +115,10 @@ export async function copyObject(sourceKey: string, destinationKey: string): Pro
   );
 }
 
-export async function deleteObject(key: string): Promise<void> {
-  await getObjectStorageClient().send(new DeleteObjectCommand({ Bucket: getBucket(), Key: key }));
+export async function deleteObject(key: string, abortSignal?: AbortSignal): Promise<void> {
+  await getObjectStorageClient().send(new DeleteObjectCommand({ Bucket: getBucket(), Key: key }), {
+    abortSignal,
+  });
 }
 
 export async function listObjectMetadata(prefix: string) {
@@ -136,13 +140,17 @@ export async function listObjectMetadata(prefix: string) {
   return objects;
 }
 
-export async function getObject(key: string): Promise<{
+export async function getObject(
+  key: string,
+  abortSignal?: AbortSignal,
+): Promise<{
   body: Readable;
   contentType?: string;
   contentLength?: number;
 }> {
   const result = await getObjectStorageClient().send(
     new GetObjectCommand({ Bucket: getBucket(), Key: key }),
+    { abortSignal },
   );
   if (!result.Body) {
     throw new Error(`S3 object ${key} has no body`);

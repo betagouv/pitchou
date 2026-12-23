@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(import("node:crypto"), async (original) => ({
@@ -58,7 +59,7 @@ describe("registerUploadedFichier", () => {
 
     const result = await registerUploadedFichier(upload, db.knex);
 
-    expect(headObject).toHaveBeenCalledWith(`pending/${uploadId}`);
+    expect(headObject).toHaveBeenCalledWith(`pending/${uploadId}`, undefined);
     expect(copyObject).toHaveBeenCalledWith(`pending/${uploadId}`, `files/${id}`);
     expect(copyObject).not.toHaveBeenCalledWith(expect.anything(), `files/${uploadId}`);
     expect(addFile).toHaveBeenCalledWith(
@@ -114,7 +115,7 @@ describe("registerUploadedFichier", () => {
     ).rejects.toMatchObject({
       status: 413,
     });
-    expect(deleteObject).toHaveBeenCalledWith(`pending/${uploadId}`);
+    expect(deleteObject).toHaveBeenCalledWith(`pending/${uploadId}`, undefined);
     expect(copyObject).not.toHaveBeenCalled();
   });
 
@@ -146,14 +147,13 @@ describe("loadPendingUploadContent", () => {
   it("returns the bytes of the pending object", async () => {
     headObject.mockResolvedValue({ contentLength: 6 });
     vi.mocked(objectStorage.getObject).mockResolvedValue({
-      body: (async function* () {
-        yield Buffer.from("abc");
-        yield new Uint8Array([100, 101, 102]);
-      })() as never,
+      body: Readable.from([Buffer.from("abc"), new Uint8Array([100, 101, 102])]),
     });
 
     expect((await loadPendingUploadContent(upload, 6)).toString()).toBe("abcdef");
-    expect(objectStorage.getObject).toHaveBeenCalledWith(`pending/${uploadId}`);
+    const signal = headObject.mock.calls[0][1];
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(objectStorage.getObject).toHaveBeenCalledWith(`pending/${uploadId}`, signal);
   });
 
   it("fails before reading when the object was never sent", async () => {
@@ -171,13 +171,28 @@ describe("loadPendingUploadContent", () => {
 
   it("stops reading as soon as the pending stream exceeds the limit", async () => {
     headObject.mockResolvedValue({ contentLength: 6 });
-    vi.mocked(objectStorage.getObject).mockResolvedValue({
-      body: (async function* () {
-        yield Buffer.alloc(4);
-        yield Buffer.alloc(3);
-        throw new Error("Read past the limit");
-      })() as never,
-    });
+    const body = Readable.from([Buffer.alloc(4), Buffer.alloc(3)]);
+    vi.mocked(objectStorage.getObject).mockResolvedValue({ body });
     await expect(loadPendingUploadContent(upload, 6)).rejects.toMatchObject({ status: 413 });
+    expect(body.destroyed).toBe(true);
+  });
+
+  it("closes a larger replacement without reading its body", async () => {
+    headObject.mockResolvedValue({ contentLength: 6 });
+    const body = Readable.from([Buffer.alloc(7)]);
+    vi.mocked(objectStorage.getObject).mockResolvedValue({ body, contentLength: 7 });
+    await expect(loadPendingUploadContent(upload, 6)).rejects.toMatchObject({ status: 413 });
+    expect(body.readableDidRead).toBe(false);
+    expect(body.destroyed).toBe(true);
+  });
+
+  it("aborts a stalled stream after receiving the headers", async () => {
+    const controller = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    headObject.mockResolvedValue({ contentLength: 6 });
+    const body = new Readable({ read: () => controller.abort() });
+    vi.mocked(objectStorage.getObject).mockResolvedValue({ body });
+    await expect(loadPendingUploadContent(upload, 6)).rejects.toMatchObject({ name: "AbortError" });
+    expect(body.destroyed).toBe(true);
   });
 });

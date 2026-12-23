@@ -28,7 +28,13 @@ vi.mock("@aws-sdk/client-s3", () => {
     send = sendMock;
     constructor(_options: unknown) {}
   }
-  return { PutObjectCommand, GetObjectCommand, DeleteObjectCommand, S3Client };
+  return {
+    PutObjectCommand,
+    GetObjectCommand,
+    HeadObjectCommand: GetObjectCommand,
+    DeleteObjectCommand,
+    S3Client,
+  };
 });
 
 const TEST_BUCKET = "test-bucket";
@@ -52,6 +58,17 @@ describe("putObject", () => {
     expect(putCtor.mock.calls[0][0].ContentType).toBe("application/octet-stream");
   });
 });
+
+it.each(["headObject", "getObject", "deleteObject"] as const)(
+  "passes the caller's abort signal to S3 for %s",
+  async (operation) => {
+    sendMock.mockResolvedValue({ Body: Buffer.alloc(0) });
+    const storage = await import("./objectStorage.ts");
+    const { signal } = new AbortController();
+    await storage[operation]("pending/a", signal);
+    expect(sendMock.mock.calls[0][1].abortSignal).toBe(signal);
+  },
+);
 
 describe("getObject", () => {
   it("throws when the response has no body", async () => {
