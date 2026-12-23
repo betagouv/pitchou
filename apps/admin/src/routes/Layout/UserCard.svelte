@@ -10,6 +10,7 @@
 
   let open = $state(false);
   let containerEl: HTMLElement | undefined = $state();
+  let trigger: HTMLButtonElement;
 
   const initials = $derived(email.slice(0, 2).toUpperCase());
 
@@ -24,6 +25,11 @@
 
   function onWindowKeydown(event: KeyboardEvent) {
     if (open && event.key === "Escape") {
+      // Dismiss the account menu before the surrounding mobile dialog.
+      if (containerEl?.contains(event.target as Node)) {
+        event.preventDefault();
+        trigger.focus();
+      }
       open = false;
     }
   }
@@ -92,6 +98,7 @@
   {/if}
 
   <button
+    bind:this={trigger}
     type="button"
     class="flex w-full items-center rounded-md py-2 text-left transition-colors hover:bg-[var(--background-alt-grey-hover)] {collapsed
       ? 'justify-center px-0'
