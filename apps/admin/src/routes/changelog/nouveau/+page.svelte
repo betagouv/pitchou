@@ -5,11 +5,12 @@
   import RichTextEditor from "#lib/components/RichTextEditor.svelte";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import EntryFields from "../EntryFields.svelte";
-  import { EntryModel } from "../entryModel.svelte.ts";
+  import { EntryModel, sameSnapshot } from "../entryModel.svelte.ts";
 
   const model = new EntryModel();
   const today = new Date();
   model.date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const initial = model.snapshot();
   let saving = $state(false);
   let saveError = $state<string | null>(null);
 
@@ -34,6 +35,12 @@
     }
   }
 </script>
+
+<svelte:window
+  onbeforeunload={(event) => {
+    if (saving || !sameSnapshot(initial, model.snapshot())) event.preventDefault();
+  }}
+/>
 
 <svelte:head>
   <title>Nouvelle entrée du changelog - Pitchou</title>

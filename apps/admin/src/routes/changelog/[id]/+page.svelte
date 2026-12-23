@@ -126,10 +126,20 @@
     autosave.schedule();
   });
 
+  function hasUnsavedChanges() {
+    return (
+      etat === "autorise" && can("admin:changelog:update") && !autosave.isSaved(model.snapshot())
+    );
+  }
+
   // Leaving the page flushes a pending save, then purges media that the saved
   // contenu no longer references. Not purging on every autosave keeps Ctrl+Z
   // working on a just-removed image during the editing session.
-  beforeNavigate(() => void flushThenCleanupMedia());
+  beforeNavigate(({ willUnload }) => {
+    // The user can cancel the browser prompt and still undo a media removal.
+    if (willUnload && hasUnsavedChanges()) void autosave.flush();
+    else void flushThenCleanupMedia();
+  });
 
   async function flushThenCleanupMedia() {
     await autosave.flush();
@@ -140,6 +150,12 @@
     }
   }
 </script>
+
+<svelte:window
+  onbeforeunload={(event) => {
+    if (hasUnsavedChanges()) event.preventDefault();
+  }}
+/>
 
 <svelte:head>
   <title>Administration - changelog — Pitchou</title>
