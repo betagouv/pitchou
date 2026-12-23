@@ -1,13 +1,14 @@
 <script lang="ts">
   import { can } from "#lib/access.svelte.ts";
   import { onMount } from "svelte";
-  import { beforeNavigate, goto } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
 
   import Loader from "@pitchou/ui/Loader.svelte";
   import EntryEditor from "./EntryEditor.svelte";
   import DeleteEntryModal from "../DeleteEntryModal.svelte";
   import { Autosave } from "./autosave.svelte.ts";
+  import { guardDraftNavigation } from "./navigation.ts";
   import { EntryModel, sameSnapshot } from "../entryModel.svelte.ts";
   import { formatDate } from "../format.ts";
   import {
@@ -68,11 +69,9 @@
   // The shell header shows what this entry is, following the edited version live.
   $effect(() => {
     if (etat !== "autorise") return;
-    pageHeader.setTitle(
-      model.version === null
-        ? `Brouillon du ${formatDate(model.date)}`
-        : `Version ${model.version} — ${formatDate(model.date)}`,
-    );
+    const title = model.version === null ? "Brouillon" : `Version ${model.version}`;
+    const separator = model.version === null ? " du " : " — ";
+    pageHeader.setTitle(model.date ? title + separator + formatDate(model.date) : title);
     return () => pageHeader.clearTitle();
   });
 
@@ -118,8 +117,17 @@
     }
   }
 
-  // Autosave: any edit (re)schedules a debounced save.
+  const stayInEditor = guardDraftNavigation({
+    hasUnsavedChanges,
+    flush: () => autosave.flush(),
+    failed: () => autosave.state === "error",
+    missingDate: () => model.date === "",
+    cleanupMedia,
+  });
+
   $effect(() => {
+    // Editing again supersedes an earlier request to leave.
+    stayInEditor();
     if (hasUnsavedChanges()) autosave.schedule();
   });
 
@@ -128,22 +136,6 @@
       etat === "autorise" && can("admin:changelog:update") && !autosave.isSaved(model.snapshot())
     );
   }
-
-  // Leaving the page flushes a pending save, then purges media that the saved
-  // contenu no longer references. Not purging on every autosave keeps Ctrl+Z
-  // working on a just-removed image during the editing session.
-  beforeNavigate(({ from, to, willUnload, cancel }) => {
-    if (!willUnload && from?.url.pathname === to?.url.pathname) return;
-    if (!willUnload && autosave.state === "error" && hasUnsavedChanges()) {
-      const message =
-        "L’enregistrement a échoué. Quitter cette page sans enregistrer vos modifications ?";
-      if (!window.confirm(message)) cancel();
-      return;
-    }
-    // The user can cancel the browser prompt and still undo a media removal.
-    if (willUnload && hasUnsavedChanges()) void autosave.flush();
-    else void autosave.flush().then(cleanupMedia);
-  });
 
   function cleanupMedia() {
     // After a failed save the stored contenu lags behind the editor: skip the

@@ -132,7 +132,7 @@ test("admin autosave uses the header and keeps failed saves beside the editor", 
   await page.getByLabel("Titre", { exact: true }).fill("Version corrigée");
   await expect(status).toHaveText("Enregistré");
 
-  // A save that finishes after leaving must not put feedback on the next page.
+  // A successful save resumes navigation without showing feedback on the next page.
   let releaseSave!: () => void;
   let markStarted!: () => void;
   const saveHeld = new Promise<void>((resolve) => {
@@ -155,10 +155,13 @@ test("admin autosave uses the header and keeps failed saves beside the editor", 
     (response) =>
       response.request().method() === "PUT" && response.url().includes("/api/changelog/"),
   );
-  await page.getByRole("link", { name: "Groupes instructeurs", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Groupes instructeurs");
-  await expect(status).toBeEmpty();
-  releaseSave();
+  try {
+    await page.getByRole("link", { name: "Groupes instructeurs", exact: true }).click();
+    await expect(status).toHaveText("Enregistrement…");
+  } finally {
+    releaseSave();
+  }
   expect((await saveFinished).ok()).toBe(true);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Groupes instructeurs");
   await expect(status).toBeEmpty();
 });
