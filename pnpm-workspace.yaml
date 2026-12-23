@@ -61,7 +61,7 @@ catalog:
   "p-limit": "^7.3.3"
   "pg": "^8.23.1"
   "rust-just": "^1.59.0"
-  "sanitize-html": "^2.18.1"
+  "sanitize-html": "^2.18.2"
   "sass": "^1.105.2"
   "saxes": "6.0.0"
   "svelte": "^5.57.2"
