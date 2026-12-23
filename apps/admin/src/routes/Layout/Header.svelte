@@ -48,6 +48,7 @@
       type="button"
       class="rounded-md p-1.5 text-[color:var(--text-mention-grey)] transition-colors hover:bg-[var(--background-default-grey-hover)] hover:text-[color:var(--text-title-grey)] lg:hidden"
       aria-label="Ouvrir le menu"
+      aria-haspopup="dialog"
       aria-controls="admin-mobile-sidebar"
       onclick={onMobileMenuClick}
     >

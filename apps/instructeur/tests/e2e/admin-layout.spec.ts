@@ -2,6 +2,54 @@ import { test, expect } from "../fixtures/playwright.ts";
 import { createInstructeurWithCapToGroup } from "../factories/index.ts";
 import { E2E_ADMIN_BASE_URL } from "../setup/e2e-global.ts";
 
+test("the mobile admin menu takes keyboard focus and returns it on dismissal", async ({
+  page,
+  db,
+  loginAs,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  const admin = await createInstructeurWithCapToGroup(db, { email: "admin@example.org" });
+  await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+  await loginAs(admin.codeAcces);
+  await page.goto(E2E_ADMIN_BASE_URL + "/changelog/nouveau");
+
+  const trigger = page.getByRole("button", { name: "Ouvrir le menu" });
+  const menu = page.locator("#admin-mobile-sidebar");
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu.getByRole("link").first()).toBeFocused();
+  // The page behind the drawer must not be able to take focus.
+  await page.locator("main input").first().focus();
+  await expect(menu.getByRole("link").first()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(menu.getByRole("link", { name: "Accueil", exact: true })).toBeFocused();
+  const account = menu.getByRole("button", { name: admin.email });
+  await account.press("Enter");
+  await expect(account).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Shift+Tab");
+  await expect(menu.getByRole("button", { name: "Déconnexion" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(account).toHaveAttribute("aria-expanded", "false");
+  await expect(account).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await page.getByRole("button", { name: "Fermer le menu" }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await menu.getByRole("link", { name: "Groupes instructeurs" }).press("Enter");
+  await expect(page).toHaveURL(E2E_ADMIN_BASE_URL + "/groupes-instructeurs");
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(menu).toBeHidden();
+  await page.locator("#admin-sidebar").getByRole("link", { name: "Dossiers" }).click();
+  await expect(page).toHaveURL(E2E_ADMIN_BASE_URL + "/dossiers");
+});
+
 for (const viewport of [
   { width: 1280, height: 720 },
   { width: 390, height: 640 },
