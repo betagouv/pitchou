@@ -5,13 +5,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   changelogMediaResponse,
   changelogMediaUrl,
+  cleanupChangelogMediaOrphans,
   isOwnMediaUrl,
   isValidMediaFileName,
   referencedMediaFileNames,
   registerChangelogMediaUpload,
 } from "./changelogMedia.ts";
 import { headPendingUpload } from "./database/fichier_upload.ts";
-import { copyObject, deleteObject, getObject } from "./objectStorage.ts";
+import { copyObject, deleteObject, getObject, listObjectMetadata } from "./objectStorage.ts";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
 
 beforeEach(() => {
@@ -22,6 +23,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -74,10 +76,27 @@ vi.mock(import("./objectStorage.ts"), () => ({
   copyObject: vi.fn(),
   deleteObject: vi.fn(),
   getObject: vi.fn(),
-  listObjectKeys: vi.fn(),
+  listObjectMetadata: vi.fn(),
   pendingKey: (id: string) => `pending/${id}`,
 }));
 vi.mock(import("./database/fichier_upload.ts"), () => ({ headPendingUpload: vi.fn() }));
+
+test("cleanup only removes unreferenced media at least one hour old", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const key = `changelog/7/${FILE}`;
+  const other = "0e984725-c51c-4bf4-9960-e1c80e27aba0.mp4";
+  const cutoff = Date.now() - 60 * 60 * 1_000;
+  vi.mocked(listObjectMetadata).mockResolvedValueOnce([
+    { key, lastModified: new Date(cutoff) },
+    { key: `changelog/7/${other}`, lastModified: new Date(cutoff) },
+    { key: key.replace(".png", ".jpg"), lastModified: new Date(cutoff + 1) },
+    { key: key.replace(".png", ".gif") },
+    { key: key.replace(".png", ".webp"), lastModified: new Date(NaN) },
+  ]);
+  const contenu = `<p>src="${changelogMediaUrl(7, FILE)}"</p><video src="${changelogMediaUrl(7, other)}"></video>`;
+  await cleanupChangelogMediaOrphans(7, contenu);
+  expect(deleteObject).toHaveBeenCalledExactlyOnceWith(key);
+});
 
 const UPLOAD_ID = "0f4b1e3c-7d2a-4c5e-9b1f-2a3c4d5e6f70" as FileId;
 const PENDING_KEY = `pending/${UPLOAD_ID}`;

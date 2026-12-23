@@ -62,6 +62,55 @@ test("reloading a changelog entry warns after a failed save and stops warning af
   expect(prompts).toEqual([]);
 });
 
+async function holdNextSave(page: Page, id: number) {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    `**/api/changelog/${id}`,
+    async (route) => {
+      started.resolve();
+      await release.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  return { started: started.promise, release: release.resolve };
+}
+
+test("opening another tab keeps a new image while its first autosave is pending", async ({
+  page,
+  context,
+  db,
+}) => {
+  const [{ id }] = await db("changelog")
+    .insert({ titre: "Illustration", updated_by: email })
+    .returning("id");
+  await page.goto(`${E2E_ADMIN_BASE_URL}/changelog/${id}`);
+  const save = await holdNextSave(page, id);
+  const image = page.locator(".tiptap img");
+  try {
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles("../admin/static/favicon/apple-touch-icon.png");
+    await expect(image).toBeVisible();
+    await save.started;
+    const otherTab = await context.newPage();
+    const cleanup = otherTab.waitForResponse(
+      (response) =>
+        response.request().method() === "DELETE" &&
+        response.url().endsWith(`/changelog/${id}/media`),
+    );
+    await otherTab.goto(page.url());
+    expect((await cleanup).status()).toBe(204);
+    await otherTab.close();
+  } finally {
+    save.release();
+  }
+  await expect(page.locator("header").getByRole("status")).toHaveText("Enregistré");
+  const url = await image.evaluate((img: HTMLImageElement) => img.src);
+  expect((await page.request.get(url)).status()).toBe(200);
+});
+
 test("cancelling a reload during autosave keeps a removed image available for undo", async ({
   page,
   db,
@@ -79,25 +128,15 @@ test("cancelling a reload during autosave keeps a removed image available for un
   await expect(status).toHaveText("Enregistré");
   const url = await image.evaluate((img: HTMLImageElement) => img.src);
 
-  const started = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  await page.route(
-    `**/api/changelog/${id}`,
-    async (route) => {
-      started.resolve();
-      await release.promise;
-      await route.continue();
-    },
-    { times: 1 },
-  );
+  const save = await holdNextSave(page, id);
   try {
     await page.locator(".tiptap").press("ControlOrMeta+a");
     await page.keyboard.press("Backspace");
     await expect(image).toHaveCount(0);
-    await started.promise;
+    await save.started;
     await cancelUnload(page, "reload");
   } finally {
-    release.resolve();
+    save.release();
   }
   await expect(status).toHaveText("Enregistré");
   await page.locator(".tiptap").press("ControlOrMeta+z");
