@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { MediaQuery } from "svelte/reactivity";
   import pitchouLogo from "@pitchou/ui/pitchou-logo.svg";
   import pitchouLogoDark from "@pitchou/ui/pitchou-logo-dark.svg";
   import pitchouIcon from "@pitchou/ui/pitchou-icon.svg";
@@ -21,6 +22,16 @@
   const visibleNav = $derived(
     NAV.filter((item) => !item.permission || permissions.includes(item.permission)),
   );
+
+  let mobileMenu: HTMLDialogElement;
+  const desktop = new MediaQuery("(min-width: 64rem)");
+
+  $effect(() => {
+    // At the lg breakpoint, a hidden modal would still block the desktop page.
+    if (open && desktop.current) onClose();
+    else if (open) mobileMenu.showModal();
+    else mobileMenu.close();
+  });
 </script>
 
 {#snippet content(iconOnly: boolean)}
@@ -100,21 +111,27 @@
   {@render content(collapsed)}
 </aside>
 
-<!-- Mobile overlay + panel -->
-{#if open}
-  <button
-    type="button"
-    class="fixed inset-0 z-40 cursor-default bg-black/40 lg:hidden"
-    aria-label="Fermer le menu"
-    onclick={onClose}
-  ></button>
-  <aside
-    id="admin-mobile-sidebar"
-    class="fixed inset-y-0 left-0 z-50 w-64 border-r border-solid border-[color:var(--border-default-grey)] bg-[var(--background-alt-grey)] lg:hidden"
-  >
-    {@render content(false)}
-  </aside>
-{/if}
+<dialog
+  bind:this={mobileMenu}
+  id="admin-mobile-sidebar"
+  aria-label="Menu principal"
+  class="m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 text-[var(--text-default-grey)] backdrop:bg-black/40"
+  oncancel={onClose}
+>
+  {#if open}
+    <div
+      class="h-full w-64 border-r border-solid border-[color:var(--border-default-grey)] bg-[var(--background-alt-grey)]"
+    >
+      {@render content(false)}
+    </div>
+    <button
+      type="button"
+      class="absolute inset-y-0 right-0 left-64 cursor-default"
+      aria-label="Fermer le menu"
+      onclick={onClose}
+    ></button>
+  {/if}
+</dialog>
 
 <style>
   .logo-dark,
