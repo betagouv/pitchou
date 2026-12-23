@@ -22,8 +22,7 @@ import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
 
 // Changelog media lives under its own prefix, apart from the dossier `files/`.
 const STORAGE_PREFIX = "changelog/";
-// Another tab can trigger cleanup between upload registration and the first autosave.
-const UPLOAD_GRACE_MS = 60 * 60 * 1_000;
+const MEDIA_GRACE_MS = 60 * 60 * 1_000;
 // The pending upload lifecycle also removes staging copies left by a server crash.
 const STAGING_PREFIX = "pending/changelog-validation/";
 
@@ -159,8 +158,13 @@ export async function changelogMediaResponse(
 export async function cleanupChangelogMediaOrphans(
   entryId: number,
   contenu: string,
+  updatedAt: Date,
 ): Promise<void> {
-  const cutoff = Date.now() - UPLOAD_GRACE_MS;
+  const cutoff = Date.now() - MEDIA_GRACE_MS;
+  // Another tab can trigger cleanup just after autosave removes an old image.
+  // Use the last save as a conservative bound on removal time so Undo still works.
+  if (!Number.isFinite(updatedAt.getTime()) || updatedAt.getTime() > cutoff) return;
+
   const prefix = `${STORAGE_PREFIX}${entryId}/`;
   const referenced = referencedMediaFileNames(entryId, contenu);
   for (const { key, lastModified } of await listObjectMetadata(prefix)) {
