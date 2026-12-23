@@ -1,7 +1,7 @@
 <script lang="ts">
   import "../app.css";
 
-  import { afterNavigate } from "$app/navigation";
+  import { beforeNavigate } from "$app/navigation";
   import * as env from "$app/env/public";
   import { untrack } from "svelte";
 
@@ -33,8 +33,8 @@
     document.cookie = `pitchou-admin-sidebar=${value}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
   }
 
-  // Close the mobile sidebar when a link inside it navigates.
-  afterNavigate(() => {
+  // A failed autosave can keep the editor open. Leave its retry button accessible.
+  beforeNavigate(() => {
     sidebarOpen = false;
   });
 </script>

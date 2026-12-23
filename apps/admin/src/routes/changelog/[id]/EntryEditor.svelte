@@ -22,7 +22,8 @@
   let publishBlockedOpen = $state(false);
 
   $effect(() => {
-    if (autosave.state === "saved") pageHeader.showSaved("Enregistré");
+    if (!model.date) pageHeader.clearFeedback();
+    else if (autosave.state === "saved") pageHeader.showSaved("Enregistré");
     else if (autosave.state === "pending" || autosave.state === "saving") pageHeader.showSaving();
     else if (autosave.state === "error") pageHeader.clearFeedback();
   });
@@ -59,7 +60,11 @@
       bind:html={model.contenu}
       uploadMedia={(file) => uploadChangelogMedia(entryId, file)}
     />
-    {#if autosave.state === "error"}
+    {#if !model.date}
+      <p class="fr-error-text fr-mb-0" role="alert">
+        Renseignez la date pour enregistrer vos modifications.
+      </p>
+    {:else if autosave.state === "error"}
       <p class="fr-error-text fr-mb-0" role="alert">
         Échec de l'enregistrement : {autosave.error}
       </p>

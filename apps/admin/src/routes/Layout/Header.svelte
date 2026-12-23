@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { afterNavigate, beforeNavigate } from "$app/navigation";
+  import { afterNavigate } from "$app/navigation";
   import { onDestroy } from "svelte";
 
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
@@ -19,9 +19,7 @@
   // A page may register a data-dependent title (e.g. the dossier name).
   const title = $derived(pageHeader.title ?? info.title);
 
-  beforeNavigate(({ from, to }) => {
-    if (from?.url.pathname !== to?.url.pathname) pageHeader.clearFeedback();
-  });
+  // Keep the saving indicator visible while the editor delays navigation.
   afterNavigate(({ from, to }) => {
     if (from && from.url.pathname !== to?.url.pathname) pageHeader.clearFeedback();
   });
