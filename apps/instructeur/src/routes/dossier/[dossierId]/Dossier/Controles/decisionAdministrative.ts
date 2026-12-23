@@ -68,7 +68,7 @@ export async function createPrescriptionControlesFromFichier(
         decision_administrative: decisionAdministrative.id,
         due_date: isValidDate(new Date(dueDate)) ? new Date(dueDate) : null,
         article_number: articleNumber == null ? null : String(articleNumber),
-        description,
+        description: description == null ? null : String(description),
         ...parseQuantities(row, index + 1, conversions),
         controles: undefined,
       };

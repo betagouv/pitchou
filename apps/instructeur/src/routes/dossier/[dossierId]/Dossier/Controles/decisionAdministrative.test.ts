@@ -47,12 +47,19 @@ test("imports the distributed template", async () => {
   ]);
 });
 
-test("accepts numeric decision and article numbers and keeps matching or unnumbered rows", async () => {
+test("normalizes numeric text cells and keeps matching or unnumbered rows", async () => {
   expect(
     await importFile(
       await ods([
-        ["Numéro décision administrative", "Numéro article", "Description"],
-        [987654321, 2, "Numeric decision"],
+        [
+          "Numéro décision administrative",
+          "Numéro article",
+          "Description",
+          "1 Date contrôle",
+          "1 Résultat contrôle",
+          "1 Commentaire",
+        ],
+        [987654321, 2, 123, "2026-11-23", "Conforme", 456],
         [" 987654321 ", "3", "Text decision"],
         ["", "4", "Unnumbered decision"],
         ["other", "5", "Other decision"],
@@ -60,7 +67,11 @@ test("accepts numeric decision and article numbers and keeps matching or unnumbe
     ),
   ).toBe(3);
   expect(addPrescriptionsAndControles).toHaveBeenCalledWith([
-    expect.objectContaining({ article_number: "2", description: "Numeric decision" }),
+    expect.objectContaining({
+      article_number: "2",
+      description: "123",
+      controles: [expect.objectContaining({ comment: "456" })],
+    }),
     expect.objectContaining({ article_number: "3" }),
     expect.objectContaining({ article_number: "4" }),
   ]);

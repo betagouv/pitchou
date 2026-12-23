@@ -47,7 +47,7 @@ export function parseControles(row: Record<string, any>): Omit<Controle, "id" | 
       controles.push({
         controle_date: isValidDate(new Date(controleDate)) ? new Date(controleDate) : null,
         result,
-        comment,
+        comment: comment == null ? null : String(comment),
         post_controle_action_type: postControleActionType,
         post_controle_action_date: isValidDate(new Date(postControleActionDate))
           ? new Date(postControleActionDate)
