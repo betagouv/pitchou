@@ -36,6 +36,16 @@ test("checks an uppercase XLSX extension against the workbook before assigning i
   );
 });
 
+test("asks the user to retry when storage stops responding", async () => {
+  vi.mocked(loadPendingUploadContent).mockRejectedValueOnce(
+    new DOMException("Aborted", "AbortError"),
+  );
+  await expect(validateSpeciesUpload(upload)).rejects.toMatchObject({
+    status: 504,
+    body: { message: "La lecture du tableur a pris trop de temps. Veuillez réessayer." },
+  });
+});
+
 test("rejects an invalid spreadsheet before registration", async () => {
   vi.mocked(loadPendingUploadContent).mockResolvedValue(Buffer.from("invalid"));
   vi.mocked(assertSpeciesSpreadsheet).mockRejectedValueOnce(new TypeError("Tableur invalide"));

@@ -25,6 +25,9 @@ export async function validateSpeciesUpload(upload: UploadedFichier): Promise<Va
   try {
     content = await loadPendingUploadContent(upload, maxSpeciesFileBytes);
   } catch (err) {
+    if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) {
+      error(504, "La lecture du tableur a pris trop de temps. Veuillez réessayer.");
+    }
     throwUploadedFichierHttpError(err);
   }
   const snapshot = Uint8Array.from(content).buffer;

@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
 import { randomUUID } from "node:crypto";
+import { addAbortSignal } from "node:stream";
 
 import { directDatabaseConnection } from "../database.ts";
 import { storeNewFichier } from "./fichier.ts";
@@ -29,12 +30,15 @@ export type PendingUpload = { contentLength: number; contentType: string | null 
  * storage reports them. Fails when the browser never sent it or it is above
  * the size limit (the object is then discarded).
  */
-export async function headPendingUpload(upload: UploadedFichier): Promise<PendingUpload> {
+export async function headPendingUpload(
+  upload: UploadedFichier,
+  signal?: AbortSignal,
+): Promise<PendingUpload> {
   const { id, name } = upload;
   if (!isUploadId(id)) {
     throw new UploadedFichierError(400, `Identifiant de fichier invalide : ${id}`);
   }
-  const head = await headObject(pendingKey(id));
+  const head = await headObject(pendingKey(id), signal);
   if (!head) {
     throw new UploadedFichierError(
       400,
@@ -42,7 +46,7 @@ export async function headPendingUpload(upload: UploadedFichier): Promise<Pendin
     );
   }
   if (head.contentLength > getMaxUploadSizeBytes()) {
-    await deleteObject(pendingKey(id)).catch(() => {});
+    await deleteObject(pendingKey(id), signal).catch(() => {});
     throw new UploadedFichierError(413, `Le fichier ${name} est trop volumineux.`);
   }
   return {
@@ -57,7 +61,9 @@ export async function loadPendingUploadContent(
   upload: UploadedFichier,
   maxBytes = Infinity,
 ): Promise<Buffer> {
-  const pending = await headPendingUpload(upload);
+  // Only the server-side validation read is timed. The browser has already uploaded the file.
+  const signal = AbortSignal.timeout(3 * 60 * 1000);
+  const pending = await headPendingUpload(upload, signal);
   const limit = Math.min(maxBytes, getMaxUploadSizeBytes());
   function checkSize(size: number) {
     if (size > limit) {
@@ -65,16 +71,22 @@ export async function loadPendingUploadContent(
     }
   }
   checkSize(pending.contentLength);
-  const { body } = await getObject(pendingKey(upload.id));
-  const chunks: Buffer[] = [];
-  // The pending object can change between the metadata check and the download.
-  let size = 0;
-  for await (const chunk of body) {
-    size += chunk.length;
-    checkSize(size);
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  const { body, contentLength } = await getObject(pendingKey(upload.id), signal);
+  try {
+    // The pending object can change between the metadata check and the download.
+    if (contentLength !== undefined) checkSize(contentLength);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of addAbortSignal(signal, body)) {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += bytes.length;
+      checkSize(size);
+      chunks.push(bytes);
+    }
+    return Buffer.concat(chunks, size);
+  } finally {
+    body.destroy();
   }
-  return Buffer.concat(chunks);
 }
 
 export type ValidatedUpload = {
