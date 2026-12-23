@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
+import { listObjectMetadata } from "@pitchou/server/objectStorage.ts";
 import { createSession } from "@pitchou/server/session.ts";
 import { fetchAuthenticated } from "../helpers/auth.ts";
 import { putPendingUpload } from "../helpers/fileStorage.ts";
@@ -11,6 +12,7 @@ test("public media follows the saved entry while authenticated admin can preview
   await db("auth_permission").insert([
     { user_id: user.id, permission: "admin:access" },
     { user_id: user.id, permission: "admin:changelog:update" },
+    { user_id: user.id, permission: "admin:changelog:delete" },
   ]);
   const token = await createSession(
     { userId: user.id, email: user.email, name: "Changelog", idToken: null },
@@ -34,6 +36,8 @@ test("public media follows the saved entry while authenticated admin can preview
   expect(uploaded.status).toBe(201);
   const { url } = await uploaded.json();
   const publicUrl = INTEGRATION_BASE_URL + url;
+  const [stored] = await listObjectMetadata(`changelog/${entry.id}/`);
+  expect(stored.lastModified).toBeInstanceOf(Date);
 
   expect((await fetch(publicUrl)).status).toBe(404);
   expect((await fetch(ADMIN_BASE_URL + url, { redirect: "manual" })).status).toBe(302);
@@ -79,5 +83,12 @@ test("public media follows the saved entry while authenticated admin can preview
   expect((await fetch(publicUrl)).status).toBe(404);
   expect((await fetchAuthenticated(token, ADMIN_BASE_URL + url)).status).toBe(200);
   expect((await cleanup()).status).toBe(204);
+  expect((await fetchAuthenticated(token, ADMIN_BASE_URL + url)).status).toBe(200);
+  expect((await fetch(publicUrl)).status).toBe(404);
+
+  const deleted = await fetchAuthenticated(token, `${ADMIN_BASE_URL}/api/changelog/${entry.id}`, {
+    method: "DELETE",
+  });
+  expect(deleted.status).toBe(204);
   expect((await fetchAuthenticated(token, ADMIN_BASE_URL + url)).status).toBe(404);
 });

@@ -117,8 +117,8 @@ export async function deleteObject(key: string): Promise<void> {
   await getObjectStorageClient().send(new DeleteObjectCommand({ Bucket: getBucket(), Key: key }));
 }
 
-export async function listObjectKeys(prefix: string): Promise<string[]> {
-  const keys: string[] = [];
+export async function listObjectMetadata(prefix: string) {
+  const objects: { key: string; lastModified?: Date }[] = [];
   let continuationToken: string | undefined;
   do {
     const result = await getObjectStorageClient().send(
@@ -129,11 +129,11 @@ export async function listObjectKeys(prefix: string): Promise<string[]> {
       }),
     );
     for (const object of result.Contents ?? []) {
-      if (object.Key) keys.push(object.Key);
+      if (object.Key) objects.push({ key: object.Key, lastModified: object.LastModified });
     }
     continuationToken = result.IsTruncated ? result.NextContinuationToken : undefined;
   } while (continuationToken);
-  return keys;
+  return objects;
 }
 
 export async function getObject(key: string): Promise<{

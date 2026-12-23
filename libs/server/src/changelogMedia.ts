@@ -13,7 +13,7 @@ import {
   copyObject,
   deleteObject,
   getObject,
-  listObjectKeys,
+  listObjectMetadata,
   pendingKey,
 } from "./objectStorage.ts";
 import { getMaxUploadSizeBytes, UploadedFichierError } from "./upload.ts";
@@ -22,6 +22,8 @@ import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
 
 // Changelog media lives under its own prefix, apart from the dossier `files/`.
 const STORAGE_PREFIX = "changelog/";
+// Another tab can trigger cleanup between upload registration and the first autosave.
+const UPLOAD_GRACE_MS = 60 * 60 * 1_000;
 // The pending upload lifecycle also removes staging copies left by a server crash.
 const STAGING_PREFIX = "pending/changelog-validation/";
 
@@ -153,20 +155,23 @@ export async function changelogMediaResponse(
   return new Response(Readable.toWeb(media.body) as ReadableStream, { headers });
 }
 
-/** Deletes the entry's stored media that `contenu` no longer references. */
+/** Keep recent uploads and files whose age storage cannot confirm. */
 export async function cleanupChangelogMediaOrphans(
   entryId: number,
   contenu: string,
 ): Promise<void> {
+  const cutoff = Date.now() - UPLOAD_GRACE_MS;
+  const prefix = `${STORAGE_PREFIX}${entryId}/`;
   const referenced = referencedMediaFileNames(entryId, contenu);
-  for (const key of await listObjectKeys(`${STORAGE_PREFIX}${entryId}/`)) {
-    const fileName = key.split("/").pop()!;
-    if (!referenced.has(fileName)) await deleteObject(key);
+  for (const { key, lastModified } of await listObjectMetadata(prefix)) {
+    const fileName = key.slice(prefix.length);
+    if (!isValidMediaFileName(fileName) || referenced.has(fileName)) continue;
+    if (lastModified && lastModified.getTime() <= cutoff) await deleteObject(key);
   }
 }
 
 export async function deleteAllChangelogMedia(entryId: number): Promise<void> {
-  for (const key of await listObjectKeys(`${STORAGE_PREFIX}${entryId}/`)) {
+  for (const { key } of await listObjectMetadata(`${STORAGE_PREFIX}${entryId}/`)) {
     await deleteObject(key);
   }
 }
