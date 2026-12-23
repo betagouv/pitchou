@@ -84,6 +84,47 @@ test("a draft deleted in another tab cannot be marked as saved", async ({ page, 
   expect(await db("changelog")).toHaveLength(0);
 });
 
+test("a delayed autosave cannot overwrite a confirmed recovery", async ({ page, db }) => {
+  const title = page.getByLabel("Titre", { exact: true });
+  const endpoint = page.url().replace("/changelog/", "/api/changelog/");
+  // Simulate losing the connection before the first request reaches the server.
+  await page.route(endpoint, (route) => route.abort("failed"), { times: 1 });
+  const firstSave = page.waitForRequest(endpoint);
+  await title.fill("Titre provisoire");
+  const request = await firstSave;
+  await expect(page.getByRole("alert")).toContainText("Échec de l'enregistrement");
+
+  await title.fill("Titre à conserver");
+  await expect(page.locator("header").getByRole("status")).toHaveText("Enregistré");
+  // Deliver the original request after the newer edit has committed.
+  const delayed = await page.request.put(endpoint, {
+    headers: request.headers(),
+    data: request.postData()!,
+  });
+  expect(await db("changelog").first("titre")).toEqual({ titre: "Titre à conserver" });
+  expect(delayed.status()).toBe(409);
+  await page.reload();
+  await expect(title).toHaveValue("Titre à conserver");
+});
+
+test("admins can retry an edit once the shared migration finishes", async ({ page, db }) => {
+  const title = page.getByLabel("Titre", { exact: true });
+  await db.schema.renameTable("changelog_autosave", "pending_changelog_autosave");
+  try {
+    await title.fill("Pendant la mise à jour");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("503");
+    await expect(alert).toContainText("Réessayez après la mise à jour de Pitchou.");
+    await expect(title).toHaveValue("Pendant la mise à jour");
+    expect(await db("changelog").first("titre")).toEqual({ titre: "Titre initial" });
+  } finally {
+    await db.schema.renameTable("pending_changelog_autosave", "changelog_autosave");
+  }
+  await page.getByRole("button", { name: "Réessayer l’enregistrement" }).click();
+  await expect(page.locator("header").getByRole("status")).toHaveText("Enregistré");
+  expect(await db("changelog").first("titre")).toEqual({ titre: "Pendant la mise à jour" });
+});
+
 test("Back saves the latest edit before returning to the list and preserves Forward", async ({
   page,
 }) => {

@@ -147,20 +147,38 @@ export async function createChangelogEntry(
   return row.id;
 }
 
-/** Returns false if the entry was deleted before the update. */
+/** A request can still reach the server after the browser reports a network error. */
 export async function updateChangelogEntry(
   id: number,
   entry: ChangelogEntryColumns,
-  databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
-): Promise<boolean> {
-  const updated = await databaseConnection("changelog")
+  trx: Knex.Transaction,
+  attempt?: { editorId: string; sequence: number; sessionId: string },
+): Promise<"saved" | "missing" | "superseded"> {
+  if (attempt) {
+    // Keep the entry alive for the foreign key. A failed update rolls back the counter too.
+    const current = await trx("changelog").where({ id }).forUpdate().first("id");
+    if (!current) return "missing";
+    const accepted = await trx("changelog_autosave")
+      .insert({
+        changelog_id: id,
+        editor_id: attempt.editorId,
+        session_id: attempt.sessionId,
+        sequence: attempt.sequence,
+      })
+      .onConflict(["changelog_id", "editor_id", "session_id"])
+      .merge(["sequence"])
+      .where("changelog_autosave.sequence", "<", attempt.sequence)
+      .returning("sequence");
+    if (accepted.length === 0) return "superseded";
+  }
+  const updated = await trx("changelog")
     .where({ id })
     .update({
       ...entry,
       contenu: sanitizeChangelogContenu(entry.contenu, id),
-      updated_at: databaseConnection.fn.now(),
+      updated_at: trx.fn.now(),
     });
-  return updated === 1;
+  return updated === 1 ? "saved" : "missing";
 }
 
 export async function deleteChangelogEntry(

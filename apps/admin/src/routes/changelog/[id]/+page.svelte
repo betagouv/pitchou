@@ -29,12 +29,17 @@
   let loadError = $state<string | null>(null);
 
   const model = new EntryModel();
+  let editorId: string | undefined;
+  let saveSequence = 0;
 
   const autosave = new Autosave<ChangelogEntryPayload>({
     snapshot: () => model.snapshot(),
     equals: sameSnapshot,
     canSave: (snapshot) => can("admin:changelog:update") && snapshot.date !== "",
-    save: (snapshot) => saveChangelogEntry(entryId!, snapshot),
+    save: (snapshot) => {
+      editorId ??= crypto.randomUUID();
+      return saveChangelogEntry(entryId!, snapshot, editorId, ++saveSequence);
+    },
     delay: 800,
   });
 
