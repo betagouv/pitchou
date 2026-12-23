@@ -21,9 +21,10 @@ export const PUT: RequestHandler = async ({ request, params, locals }) => {
 
   // `updated_by` is always the logged-in admin email, never trusted from the client.
   try {
-    await withAdminWriteAccess(locals, "admin:changelog:update", (trx, actor) =>
+    const updated = await withAdminWriteAccess(locals, "admin:changelog:update", (trx, actor) =>
       updateChangelogEntry(Number(id), { ...validation.value, updated_by: actor.email }, trx),
     );
+    if (!updated) error(404, "Cette entrée n’existe plus.");
   } catch (err) {
     // 23505 = unique_violation in PostgreSQL (version already taken).
     if ((err as { code?: unknown }).code === "23505") {
