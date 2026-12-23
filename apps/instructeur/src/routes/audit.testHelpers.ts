@@ -130,7 +130,11 @@ export function avisBody(withFile = false) {
 
 export const comment = { id: "11111111-1111-4111-8111-111111111111", content: "Comment" };
 export const prescriptions = [
-  { decision_administrative: "decision", article_number: "1", controles: [{ result: "Conforme" }] },
+  {
+    decision_administrative: "00000000-0000-4000-8000-000000000002",
+    article_number: "1",
+    controles: [{ result: "Conforme" }],
+  },
 ];
 
 beforeEach(() => {

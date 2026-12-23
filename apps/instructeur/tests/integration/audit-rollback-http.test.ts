@@ -48,7 +48,9 @@ async function bulkFixture() {
     {
       decision_administrative: decision.id,
       article_number: "1",
-      controles: [{ result: "Conforme" }],
+      due_date: "2028-02-29",
+      avoided_nids: 0,
+      controles: [{ result: "Conforme", controle_date: "2026-07-19T12:00:00.000Z" }],
     },
     {
       decision_administrative: decision.id,
@@ -85,29 +87,31 @@ test.each([
   }
 });
 
-test("a failed controle insert rolls back the whole prescription batch without success audits", async () => {
+test("an invalid controle date rejects the whole batch without writing any records", async () => {
   const { author, decision, prescriptions, metricsBefore } = await bulkFixture();
   const response = await post("prescriptions-et-controles", author.cap, [
     prescriptions[0],
     { ...prescriptions[1], controles: [{ controle_date: "invalid-date" }] },
   ]);
   expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({
+    status: 400,
+    message: "Les données des prescriptions et des contrôles sont invalides.",
+  });
   expect(await db("prescription").where({ decision_administrative: decision.id })).toEqual([]);
   expect(await db("controle")).toEqual([]);
   expect(await db("action_dossier").where({ dossier: author.dossier.id })).toEqual([]);
   expect(await metricsOf(author.id)).toEqual(metricsBefore);
 });
 
-test("an audit failure also rolls back successful bulk inserts", async () => {
+test.each(["controle", "action_dossier"])("rolls back imports on %s failure", async (table) => {
   const { author, decision, prescriptions, metricsBefore } = await bulkFixture();
-  await db.raw(
-    "ALTER TABLE action_dossier ADD CONSTRAINT reject_audit_test CHECK (false) NOT VALID",
-  );
+  await db.raw("ALTER TABLE ?? ADD CONSTRAINT reject_audit_test CHECK (false) NOT VALID", [table]);
   try {
     const response = await post("prescriptions-et-controles", author.cap, prescriptions);
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(500);
     expect(await response.json()).toEqual({
-      status: 400,
+      status: 500,
       message: "Impossible d’enregistrer les prescriptions et les contrôles.",
     });
     expect(await db("prescription").where({ decision_administrative: decision.id })).toEqual([]);
@@ -115,7 +119,7 @@ test("an audit failure also rolls back successful bulk inserts", async () => {
     expect(await db("action_dossier").where({ dossier: author.dossier.id })).toEqual([]);
     expect(await metricsOf(author.id)).toEqual(metricsBefore);
   } finally {
-    await db.raw("ALTER TABLE action_dossier DROP CONSTRAINT reject_audit_test");
+    await db.raw("ALTER TABLE ?? DROP CONSTRAINT reject_audit_test", [table]);
   }
 });
 

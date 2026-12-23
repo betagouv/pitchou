@@ -116,9 +116,38 @@ it("does not audit a comment update rejected by the ownership check", async () =
   expect(mocks.rollback).toHaveBeenCalledOnce();
 });
 
+it.each([
+  { decision_administrative: null },
+  { decision_administrative: "invalid" },
+  { id: "00000000-0000-4000-8000-000000000003" },
+  { description: { text: "invalid" } },
+  { article_number: "a".repeat(256) },
+  { due_date: "2026-02-29" },
+  { compensated_surface: 1.5 },
+  { avoided_individus: -1 },
+  { avoided_nids: 2147483648 },
+  { controles: "invalid" },
+  { controles: [null] },
+  { controles: [{ prescription: "another prescription" }] },
+  { controles: [{ comment: "invalid\0text" }] },
+  { controles: [{ controle_date: "2026-02-31T12:00:00Z" }] },
+])("rejects invalid import fields before starting a transaction: %j", async (fields) => {
+  const rows = [...prescriptions, { ...prescriptions[0], ...fields }];
+  await expect(bulk(event(rows))).rejects.toMatchObject({ status: 400 });
+  expect(mocks.database.transaction).not.toHaveBeenCalled();
+});
+
+it.for([new FormData(), {}, [{}], [null]])(
+  "rejects malformed batches before taking the write lock: %j",
+  async (body) => {
+    await expect(bulk(event(body))).rejects.toMatchObject({ status: 400 });
+    expect(mocks.database.transaction).not.toHaveBeenCalled();
+  },
+);
+
 it("does not audit a failed bulk insert", async () => {
   mocks.bulk.mockRejectedValueOnce(new Error("Invalid controle"));
-  await expect(bulk(event(prescriptions))).rejects.toMatchObject({ status: 400 });
+  await expect(bulk(event(prescriptions))).rejects.toMatchObject({ status: 500 });
   expect(mocks.insert).not.toHaveBeenCalled();
   expect(mocks.rollback).toHaveBeenCalledOnce();
 });
