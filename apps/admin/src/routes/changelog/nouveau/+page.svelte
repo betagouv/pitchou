@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
+  import { beforeNavigate, goto } from "$app/navigation";
   import { can } from "#lib/access.svelte.ts";
   import { createChangelogEntry } from "#lib/actions/adminChangelog.ts";
   import RichTextEditor from "#lib/components/RichTextEditor.svelte";
@@ -13,6 +13,29 @@
   const initial = model.snapshot();
   let saving = $state(false);
   let saveError = $state<string | null>(null);
+  let created = false;
+  let exitConfirmed: Promise<boolean> | undefined;
+
+  function hasUnsavedChanges() {
+    return !created && (saving || !sameSnapshot(initial, model.snapshot()));
+  }
+
+  beforeNavigate(({ from, to, willUnload, cancel, complete }) => {
+    // Full page exits already have the browser's beforeunload prompt.
+    if (willUnload || from?.url.pathname === to?.url.pathname || !hasUnsavedChanges()) return;
+    const message = saving
+      ? "L’enregistrement du brouillon est en cours. Quitter cette page sans attendre la confirmation ?"
+      : "Quitter cette page sans enregistrer le brouillon ?";
+    if (!window.confirm(message)) {
+      cancel();
+    } else if (saving) {
+      // Only a completed navigation should suppress the redirect after a slow save.
+      exitConfirmed = complete.then(
+        () => true,
+        () => false,
+      );
+    }
+  });
 
   $effect(() => {
     pageHeader.setTitle("Nouvelle entrée");
@@ -23,13 +46,17 @@
     event.preventDefault();
     if (saving || !can("admin:changelog:create")) return;
     saving = true;
+    exitConfirmed = undefined;
     saveError = null;
     pageHeader.clearFeedback();
     try {
       const id = await createChangelogEntry({ ...model.snapshot(), published: false });
+      created = true;
+      if (await exitConfirmed) return;
       await goto(`/changelog/${id}`);
       pageHeader.showSaved("Brouillon créé");
     } catch (error) {
+      created = false;
       saveError = error instanceof Error ? error.message : String(error);
       saving = false;
     }
@@ -38,7 +65,7 @@
 
 <svelte:window
   onbeforeunload={(event) => {
-    if (saving || !sameSnapshot(initial, model.snapshot())) event.preventDefault();
+    if (hasUnsavedChanges()) event.preventDefault();
   }}
 />
 
