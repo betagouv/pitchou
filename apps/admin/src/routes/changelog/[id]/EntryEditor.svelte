@@ -63,6 +63,15 @@
       <p class="fr-error-text fr-mb-0" role="alert">
         Échec de l'enregistrement : {autosave.error}
       </p>
+      {#if !readOnly}
+        <button
+          type="button"
+          class="fr-btn fr-btn--secondary fr-btn--sm self-start"
+          onclick={() => void autosave.saveNow()}
+        >
+          Réessayer l’enregistrement
+        </button>
+      {/if}
     {/if}
   </div>
 </div>

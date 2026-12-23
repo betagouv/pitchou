@@ -62,8 +62,7 @@
   onMount(() => {
     void load();
     // Purge media orphaned by a previous session that closed without cleaning up.
-    if (entryId !== null && can("admin:changelog:update"))
-      void cleanupChangelogMedia(entryId).catch(() => {});
+    cleanupMedia();
   });
 
   // The shell header shows what this entry is, following the edited version live.
@@ -121,9 +120,7 @@
 
   // Autosave: any edit (re)schedules a debounced save.
   $effect(() => {
-    const snapshot = model.snapshot();
-    if (etat !== "autorise" || autosave.isSaved(snapshot)) return;
-    autosave.schedule();
+    if (hasUnsavedChanges()) autosave.schedule();
   });
 
   function hasUnsavedChanges() {
@@ -135,14 +132,20 @@
   // Leaving the page flushes a pending save, then purges media that the saved
   // contenu no longer references. Not purging on every autosave keeps Ctrl+Z
   // working on a just-removed image during the editing session.
-  beforeNavigate(({ willUnload }) => {
+  beforeNavigate(({ from, to, willUnload, cancel }) => {
+    if (!willUnload && from?.url.pathname === to?.url.pathname) return;
+    if (!willUnload && autosave.state === "error" && hasUnsavedChanges()) {
+      const message =
+        "L’enregistrement a échoué. Quitter cette page sans enregistrer vos modifications ?";
+      if (!window.confirm(message)) cancel();
+      return;
+    }
     // The user can cancel the browser prompt and still undo a media removal.
     if (willUnload && hasUnsavedChanges()) void autosave.flush();
-    else void flushThenCleanupMedia();
+    else void autosave.flush().then(cleanupMedia);
   });
 
-  async function flushThenCleanupMedia() {
-    await autosave.flush();
+  function cleanupMedia() {
     // After a failed save the stored contenu lags behind the editor: skip the
     // purge rather than risk deleting media a later successful save references.
     if (entryId !== null && can("admin:changelog:update") && autosave.state !== "error") {
