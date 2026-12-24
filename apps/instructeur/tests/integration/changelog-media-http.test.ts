@@ -1,13 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
-import { listObjectMetadata } from "@pitchou/server/objectStorage.ts";
+import { listObjectMetadata, putObject } from "@pitchou/server/objectStorage.ts";
 import { createSession } from "@pitchou/server/session.ts";
 import { fetchAuthenticated } from "../helpers/auth.ts";
 import { putPendingUpload } from "../helpers/fileStorage.ts";
 import { db } from "../setup/db.ts";
 import { ADMIN_BASE_URL, INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
 
-test("public media follows the saved entry while authenticated admin can preview uploads", async () => {
+async function createEntry() {
   const [user] = await db("auth_user").insert({ email: "changelog@pitchou.test" }).returning("*");
   await db("auth_permission").insert([
     { user_id: user.id, permission: "admin:access" },
@@ -21,6 +21,37 @@ test("public media follows the saved entry while authenticated admin can preview
   const [entry] = await db("changelog")
     .insert({ titre: "Media", updated_by: user.email })
     .returning("id");
+  return { token, entry };
+}
+
+test("a failed commit keeps the changelog entry and its media available", async () => {
+  const { token, entry } = await createEntry();
+  const file = "6f9619ff-8b86-4d01-b42d-00cf4fc964ff.png";
+  const mediaUrl = `/changelog-media/${entry.id}/${file}`;
+  await db("changelog")
+    .where({ id: entry.id })
+    .update({ contenu: `<img src="${mediaUrl}" />` });
+  await putObject(`changelog/${entry.id}/${file}`, Buffer.from("original"), "image/png");
+  const url = `${ADMIN_BASE_URL}/api/changelog/${entry.id}`;
+  // Let DELETE succeed, then make PostgreSQL reject COMMIT in the Admin server.
+  await db.raw(`CREATE TABLE test_changelog_reference (
+    entry_id integer REFERENCES changelog(id) DEFERRABLE INITIALLY DEFERRED
+  )`);
+  try {
+    await db("test_changelog_reference").insert({ entry_id: entry.id });
+    const response = await fetchAuthenticated(token, url, { method: "DELETE" });
+    expect(response.status).toBe(500);
+    expect(await db("changelog").where({ id: entry.id })).toHaveLength(1);
+    const preview = await fetchAuthenticated(token, ADMIN_BASE_URL + mediaUrl);
+    expect(preview.status).toBe(200);
+    expect(await preview.text()).toBe("original");
+  } finally {
+    await db.schema.dropTable("test_changelog_reference");
+  }
+});
+
+test("public media follows the saved entry while authenticated admin can preview uploads", async () => {
+  const { token, entry } = await createEntry();
   const uploadUrl = `${ADMIN_BASE_URL}/api/changelog/${entry.id}/media`;
   const bytes = await readFile(
     new URL("../../../admin/static/favicon/apple-touch-icon.png", import.meta.url),
@@ -90,5 +121,9 @@ test("public media follows the saved entry while authenticated admin can preview
     method: "DELETE",
   });
   expect(deleted.status).toBe(204);
+  expect(await listObjectMetadata(`changelog/${entry.id}/`)).toEqual([]);
+  // Simulate an object left behind by a storage timeout after the database commit.
+  await putObject(stored.key, bytes, "image/png");
   expect((await fetchAuthenticated(token, ADMIN_BASE_URL + url)).status).toBe(404);
+  expect((await fetch(publicUrl)).status).toBe(404);
 });

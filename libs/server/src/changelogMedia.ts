@@ -17,7 +17,6 @@ import {
   pendingKey,
 } from "./objectStorage.ts";
 import { getMaxUploadSizeBytes, UploadedFichierError } from "./upload.ts";
-
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
 
 // Changelog media lives under its own prefix, apart from the dossier `files/`.
@@ -196,7 +195,9 @@ export async function cleanupChangelogMediaOrphans(
 }
 
 export async function deleteAllChangelogMedia(entryId: number): Promise<void> {
-  for (const { key } of await listObjectMetadata(`${STORAGE_PREFIX}${entryId}/`)) {
-    await deleteObject(key);
+  const signal = AbortSignal.timeout(10_000);
+  for (const { key } of await listObjectMetadata(`${STORAGE_PREFIX}${entryId}/`, signal)) {
+    signal.throwIfAborted();
+    await deleteObject(key, signal);
   }
 }

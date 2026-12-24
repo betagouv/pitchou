@@ -1,6 +1,7 @@
 import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
 import { error, json, text } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
+import { deleteAllChangelogMedia } from "@pitchou/server/changelogMedia.ts";
 import {
   deleteChangelogEntry,
   isValidIdParam,
@@ -65,8 +66,15 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
     error(400, "Paramètre 'id' invalide");
   }
 
-  await withAdminWriteAccess(locals, "admin:changelog:delete", (trx) =>
-    deleteChangelogEntry(Number(id), trx),
+  const entryId = Number(id);
+  const deleted = await withAdminWriteAccess(locals, "admin:changelog:delete", (trx) =>
+    deleteChangelogEntry(entryId, trx),
   );
+  // Storage cannot roll back. Wait for the database commit and release the admin write lock first.
+  if (deleted) {
+    await deleteAllChangelogMedia(entryId).catch(() => {
+      console.error(`Échec de la suppression des médias du changelog ${entryId}`);
+    });
+  }
   return new Response(null, { status: 204 });
 };

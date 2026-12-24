@@ -1,7 +1,6 @@
 import type { Knex } from "knex";
 
 import { directDatabaseConnection } from "../database.ts";
-import { deleteAllChangelogMedia } from "../changelogMedia.ts";
 import { sanitizeChangelogContenu } from "./changelog/sanitize.ts";
 
 export { sanitizeChangelogContenu } from "./changelog/sanitize.ts";
@@ -120,6 +119,11 @@ export function listChangelogEntries(
     ]);
 }
 
+export async function changelogEntryExists(id: number): Promise<boolean> {
+  const entry = await directDatabaseConnection("changelog").where({ id }).first("id");
+  return entry !== undefined;
+}
+
 /** One entry (draft or published), or `undefined` when `id` does not exist. */
 export function getChangelogEntry(
   id: number,
@@ -181,13 +185,7 @@ export async function updateChangelogEntry(
   return updated === 1 ? "saved" : "missing";
 }
 
-export async function deleteChangelogEntry(
-  id: number,
-  databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
-): Promise<void> {
-  await databaseConnection("changelog").where({ id }).delete();
-  // Best-effort: a leftover S3 object is invisible (nothing links to it anymore).
-  await deleteAllChangelogMedia(id).catch((err) => {
-    console.error(`Échec suppression des médias S3 du changelog ${id}`, err.message);
-  });
+export async function deleteChangelogEntry(id: number, trx: Knex.Transaction): Promise<boolean> {
+  const deleted = await trx("changelog").where({ id }).delete();
+  return deleted === 1;
 }
