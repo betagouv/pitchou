@@ -74,6 +74,7 @@ export function clearSessionOnLogoutNavigation() {
 
 function clearLocalSession() {
   aarri.sendDossierSearchEvent.cancel();
+  pendingAssignment = undefined;
   store.capabilities = {};
   store.identité = undefined;
 
@@ -94,9 +95,11 @@ let pendingAssignment: Promise<unknown> | undefined;
 // Only accept the authorization change made by this tab and only while the
 // actor can still instruct this dossier. Reload for any other change.
 export async function applyGroupAssignment(request: Promise<AssignmentAuthorization | undefined>) {
+  const capabilities = store.capabilities;
   pendingAssignment = request;
   try {
     const change = await request;
+    if (capabilities !== store.capabilities) return false;
     if (!change?.current || change.previous !== authorizationVersion) {
       if (change?.current) reloadAfterAccessChange();
       else window.location.reload();
@@ -105,7 +108,7 @@ export async function applyGroupAssignment(request: Promise<AssignmentAuthorizat
     authorizationVersion = change.current;
     return true;
   } finally {
-    pendingAssignment = undefined;
+    if (pendingAssignment === request) pendingAssignment = undefined;
   }
 }
 

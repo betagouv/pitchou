@@ -5,11 +5,23 @@ import { loadNotificationByDossierForCurrentInstructeur } from "#lib/shared/main
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 import type Personne from "@pitchou/types/database/public/Personne.ts";
 
-const pendingUpdates = new Map<Dossier["id"], Promise<void>>();
-const pendingReads = new Map<Dossier["id"], { stale: boolean }>();
+function createFollowSession() {
+  return {
+    capabilities: store.capabilities,
+    pendingUpdates: new Map<Dossier["id"], Promise<void>>(),
+    pendingReads: new Map<Dossier["id"], { stale: boolean }>(),
+  };
+}
+
+let session = createFollowSession();
+
+function followSession() {
+  if (session.capabilities !== store.capabilities) session = createFollowSession();
+  return session;
+}
 
 export async function loadRelationSuivi(dossierId: Dossier["id"]) {
-  const capabilities = store.capabilities;
+  const { capabilities, pendingUpdates, pendingReads } = followSession();
   if (!capabilities.listFollowRelations) return;
   const read = { stale: false };
   pendingReads.set(dossierId, read);
@@ -47,20 +59,28 @@ export async function loadRelationSuivi(dossierId: Dossier["id"]) {
 export function queueDossierFollowUpdate(
   dossierId: Dossier["id"],
   update: () => Promise<void>,
+  onSaved?: () => Promise<void>,
 ): Promise<void> {
+  const { capabilities, pendingUpdates, pendingReads } = followSession();
   // Invalidate even if this save finishes before the earlier request returns.
   const read = pendingReads.get(dossierId);
   if (read) read.stale = true;
   const previousUpdate = pendingUpdates.get(dossierId) ?? Promise.resolve();
-  const queuedUpdate = previousUpdate.then(update, update);
+  const run = () => {
+    if (capabilities === store.capabilities) return update();
+  };
+  const queuedUpdate = previousUpdate.then(run, run);
   pendingUpdates.set(dossierId, queuedUpdate);
 
-  return queuedUpdate.finally(() => {
+  const saved = queuedUpdate.finally(() => {
     if (pendingUpdates.get(dossierId) === queuedUpdate) pendingUpdates.delete(dossierId);
+  });
+  // Refresh outside the queue so a slow notification read cannot delay the next edit.
+  return saved.then(() => {
+    if (capabilities === store.capabilities) return onSaved?.();
   });
 }
 
-// Notification requests have their own queue and need not delay follower reads.
 async function refreshFollowNotifications(dossierId: Dossier["id"]) {
   try {
     await loadNotificationByDossierForCurrentInstructeur(dossierId);
@@ -73,52 +93,46 @@ export function instructeurFollowsDossier(
   instructeurEmail: NonNullable<Personne["email"]>,
   dossierId: Dossier["id"],
 ) {
-  const updateFollowRelation = store.capabilities.updateFollowRelation;
-
-  if (!updateFollowRelation) {
-    throw new Error(`Pas les droits suffisants pour modifier une relation de suivi`);
-  }
-
-  return queueDossierFollowUpdate(dossierId, async () => {
-    const relationsSuivi = store.followRelations || new SvelteMap();
-    const dossiersSuivisParInstructeur = relationsSuivi.get(instructeurEmail) || new SvelteSet();
-    const alreadyFollowed = dossiersSuivisParInstructeur.has(dossierId);
-    dossiersSuivisParInstructeur.add(dossierId);
-    relationsSuivi.set(instructeurEmail, dossiersSuivisParInstructeur);
-    store.followRelations = relationsSuivi;
-
-    try {
-      await updateFollowRelation("suivre", instructeurEmail, dossierId);
-    } catch (error) {
-      if (!alreadyFollowed) dossiersSuivisParInstructeur.delete(dossierId);
-      throw error;
-    }
-  }).then(() => refreshFollowNotifications(dossierId));
+  return updatePersonalFollow(instructeurEmail, dossierId, "suivre");
 }
 
 export function instructeurLeavesDossier(
   instructeurEmail: NonNullable<Personne["email"]>,
   dossierId: Dossier["id"],
 ) {
-  const updateFollowRelation = store.capabilities.updateFollowRelation;
+  return updatePersonalFollow(instructeurEmail, dossierId, "laisser");
+}
 
-  if (!updateFollowRelation) {
-    throw new Error(`Pas les droits suffisants pour modifier une relation de suivi`);
-  }
+function updatePersonalFollow(
+  email: string,
+  dossierId: Dossier["id"],
+  action: "suivre" | "laisser",
+) {
+  const capabilities = store.capabilities;
+  const update = capabilities.updateFollowRelation;
+  if (!update) throw new Error("Pas les droits suffisants pour modifier une relation de suivi");
 
-  return queueDossierFollowUpdate(dossierId, async () => {
-    const relationsSuivi = store.followRelations || new SvelteMap();
-    const dossiersSuivisParInstructeur = relationsSuivi.get(instructeurEmail) || new SvelteSet();
-    const alreadyFollowed = dossiersSuivisParInstructeur.has(dossierId);
-    dossiersSuivisParInstructeur.delete(dossierId);
-    relationsSuivi.set(instructeurEmail, dossiersSuivisParInstructeur);
-    store.followRelations = relationsSuivi;
+  return queueDossierFollowUpdate(
+    dossierId,
+    async () => {
+      const relations = store.followRelations ?? new SvelteMap();
+      const ids = relations.get(email) ?? new SvelteSet();
+      const wasFollowing = ids.has(dossierId);
+      if (action === "suivre") ids.add(dossierId);
+      else ids.delete(dossierId);
+      relations.set(email, ids);
+      store.followRelations = relations;
 
-    try {
-      await updateFollowRelation("laisser", instructeurEmail, dossierId);
-    } catch (error) {
-      if (alreadyFollowed) dossiersSuivisParInstructeur.add(dossierId);
-      throw error;
-    }
-  }).then(() => refreshFollowNotifications(dossierId));
+      try {
+        await update(action, email, dossierId);
+      } catch (error) {
+        if (capabilities === store.capabilities) {
+          if (wasFollowing) ids.add(dossierId);
+          else ids.delete(dossierId);
+        }
+        throw error;
+      }
+    },
+    () => refreshFollowNotifications(dossierId),
+  );
 }

@@ -28,12 +28,14 @@ export async function saveAssignment(
     return false;
 
   let saved = false;
+  const capabilities = store.capabilities;
   await queueDossierFollowUpdate(dossierId, async () => {
     const request = save(dossierId, update);
     if (groups) {
       if (!(await applyGroupAssignment(request))) return;
-      forgetLastDossiersPages();
     } else await request;
+    if (capabilities !== store.capabilities) return;
+    if (groups) forgetLastDossiersPages();
 
     if (personneEmails) {
       const followRelations = store.followRelations ?? new SvelteMap();
@@ -47,5 +49,5 @@ export async function saveAssignment(
     }
     saved = true;
   });
-  return saved;
+  return saved && capabilities === store.capabilities;
 }
