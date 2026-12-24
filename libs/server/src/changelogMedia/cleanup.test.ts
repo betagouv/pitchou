@@ -17,6 +17,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.resetAllMocks();
 });
 
@@ -39,7 +40,10 @@ test("a recent save protects an older image until Undo can restore it", async ()
   const restoredAt = new Date();
   vi.setSystemTime(restoredAt.getTime() + HOUR);
   await cleanupChangelogMediaOrphans(7, image, restoredAt);
-  expect(listObjectMetadata).toHaveBeenCalledExactlyOnceWith("changelog/7/");
+  expect(listObjectMetadata).toHaveBeenCalledExactlyOnceWith(
+    "changelog/7/",
+    expect.any(AbortSignal),
+  );
   expect(deleteObject).not.toHaveBeenCalled();
 });
 
@@ -56,5 +60,56 @@ test("cleanup only removes unreferenced media at least one hour after both uploa
   ]);
   const contenu = `<p>src="${changelogMediaUrl(7, FILE)}"</p><video src="${changelogMediaUrl(7, other)}"></video>`;
   await cleanupChangelogMediaOrphans(7, contenu, new Date(cutoff));
-  expect(deleteObject).toHaveBeenCalledExactlyOnceWith(key);
+  const signal = vi.mocked(listObjectMetadata).mock.calls[0][1];
+  expect(signal).toBeInstanceOf(AbortSignal);
+  expect(deleteObject).toHaveBeenCalledExactlyOnceWith(key, signal);
+});
+
+test("cleanup stops if the deadline expires while listing media", async () => {
+  const controller = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(controller.signal);
+  vi.mocked(listObjectMetadata).mockImplementationOnce(async (_, signal) => {
+    controller.abort(new DOMException("Deadline expired", "TimeoutError"));
+    signal?.throwIfAborted();
+    return [{ key: `changelog/7/${FILE}`, lastModified: new Date(0) }];
+  });
+
+  await cleanupChangelogMediaOrphans(7, "", new Date(0));
+  expect(AbortSignal.timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+  expect(deleteObject).not.toHaveBeenCalled();
+});
+
+test("a slow deletion leaves the remaining media for a later editor visit", async () => {
+  const controller = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(controller.signal);
+  const key = `changelog/7/${FILE}`;
+  vi.mocked(listObjectMetadata).mockResolvedValue([
+    { key, lastModified: new Date(0) },
+    { key: key.replace(".png", ".jpg"), lastModified: new Date(0) },
+  ]);
+  vi.mocked(deleteObject).mockImplementationOnce(async () => controller.abort());
+
+  await cleanupChangelogMediaOrphans(7, "", new Date(0));
+  expect(deleteObject).toHaveBeenCalledExactlyOnceWith(key, controller.signal);
+});
+
+test("an aborted storage request ends cleanup without failing the editor request", async () => {
+  const controller = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(controller.signal);
+  vi.mocked(listObjectMetadata).mockResolvedValue([
+    { key: `changelog/7/${FILE}`, lastModified: new Date(0) },
+  ]);
+  vi.mocked(deleteObject).mockImplementationOnce(async () => {
+    controller.abort();
+    throw new DOMException("Request aborted", "AbortError");
+  });
+  await expect(cleanupChangelogMediaOrphans(7, "", new Date(0))).resolves.toBeUndefined();
+  expect(deleteObject).toHaveBeenCalledTimes(1);
+});
+
+test("cleanup still reports storage failures unrelated to the deadline", async () => {
+  vi.mocked(listObjectMetadata).mockRejectedValueOnce(new Error("Storage unavailable"));
+  await expect(cleanupChangelogMediaOrphans(7, "", new Date(0))).rejects.toThrow(
+    "Storage unavailable",
+  );
 });

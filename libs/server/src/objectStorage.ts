@@ -121,16 +121,18 @@ export async function deleteObject(key: string, abortSignal?: AbortSignal): Prom
   });
 }
 
-export async function listObjectMetadata(prefix: string) {
+export async function listObjectMetadata(prefix: string, abortSignal?: AbortSignal) {
   const objects: { key: string; lastModified?: Date }[] = [];
   let continuationToken: string | undefined;
   do {
+    abortSignal?.throwIfAborted();
     const result = await getObjectStorageClient().send(
       new ListObjectsV2Command({
         Bucket: getBucket(),
         Prefix: prefix,
         ContinuationToken: continuationToken,
       }),
+      { abortSignal },
     );
     for (const object of result.Contents ?? []) {
       if (object.Key) objects.push({ key: object.Key, lastModified: object.LastModified });

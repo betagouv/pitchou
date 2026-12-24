@@ -167,10 +167,20 @@ export async function cleanupChangelogMediaOrphans(
 
   const prefix = `${STORAGE_PREFIX}${entryId}/`;
   const referenced = referencedMediaFileNames(entryId, contenu);
-  for (const { key, lastModified } of await listObjectMetadata(prefix)) {
-    const fileName = key.slice(prefix.length);
-    if (!isValidMediaFileName(fileName) || referenced.has(fileName)) continue;
-    if (lastModified && lastModified.getTime() <= cutoff) await deleteObject(key);
+  // The editor holds the shared admin write lock. Give the entire cleanup one deadline.
+  const signal = AbortSignal.timeout(10_000);
+  try {
+    for (const { key, lastModified } of await listObjectMetadata(prefix, signal)) {
+      if (signal.aborted) return;
+      const fileName = key.slice(prefix.length);
+      if (!isValidMediaFileName(fileName) || referenced.has(fileName)) continue;
+      if (lastModified && lastModified.getTime() <= cutoff) await deleteObject(key, signal);
+    }
+  } catch (error) {
+    // A later editor visit can recheck remaining files against the latest saved content.
+    const requestAborted = error instanceof Error && error.name === "AbortError";
+    if (signal.aborted && (error === signal.reason || requestAborted)) return;
+    throw error;
   }
 }
 
