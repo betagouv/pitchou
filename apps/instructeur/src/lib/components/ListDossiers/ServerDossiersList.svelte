@@ -87,8 +87,7 @@
     if (!update || !store.identité?.email)
       throw new Error("Impossible de modifier le suivi du dossier");
     const email = store.identité.email;
-    await queueDossierFollowUpdate(id, () => update(action, email, id));
-    await refresh();
+    await queueDossierFollowUpdate(id, () => update(action, email, id), refresh);
   }
 </script>
 
