@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { changelogMediaUrl, cleanupChangelogMediaOrphans } from "../changelogMedia.ts";
+import {
+  changelogMediaUrl,
+  cleanupChangelogMediaOrphans,
+  deleteAllChangelogMedia,
+} from "../changelogMedia.ts";
 import { deleteObject, listObjectMetadata } from "../objectStorage.ts";
 
 vi.mock(import("../objectStorage.ts"), () => ({
@@ -112,4 +116,17 @@ test("cleanup still reports storage failures unrelated to the deadline", async (
   await expect(cleanupChangelogMediaOrphans(7, "", new Date(0))).rejects.toThrow(
     "Storage unavailable",
   );
+});
+
+test("deleting an entry gives all media requests one shared deadline", async () => {
+  const controller = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(controller.signal);
+  const key = `changelog/7/${FILE}`;
+  vi.mocked(listObjectMetadata).mockResolvedValue([{ key }, { key: key.replace(".png", ".jpg") }]);
+  vi.mocked(deleteObject).mockImplementationOnce(async () => controller.abort());
+
+  await expect(deleteAllChangelogMedia(7)).rejects.toMatchObject({ name: "AbortError" });
+  expect(AbortSignal.timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+  expect(listObjectMetadata).toHaveBeenCalledExactlyOnceWith("changelog/7/", controller.signal);
+  expect(deleteObject).toHaveBeenCalledExactlyOnceWith(key, controller.signal);
 });
