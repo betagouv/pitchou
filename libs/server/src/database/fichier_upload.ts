@@ -23,6 +23,9 @@ export { UploadedFichierError } from "../upload.ts";
 /** Content types storage assigns on its own when the browser sent none. */
 const DEFAULT_CONTENT_TYPES = new Set(["application/octet-stream", "binary/octet-stream"]);
 
+// Only metadata checks and cleanup use this deadline. Large files can take longer to copy.
+const STORAGE_CONTROL_TIMEOUT_MS = 10_000;
+
 export type PendingUpload = { contentLength: number; contentType: string | null };
 
 /**
@@ -32,7 +35,7 @@ export type PendingUpload = { contentLength: number; contentType: string | null 
  */
 export async function headPendingUpload(
   upload: UploadedFichier,
-  signal?: AbortSignal,
+  signal = AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS),
 ): Promise<PendingUpload> {
   const { id, name } = upload;
   if (!isUploadId(id)) {
@@ -141,7 +144,7 @@ export async function registerUploadedFichier(
       databaseConnection,
     );
   } catch (err) {
-    await deleteObject(key).catch(() => {});
+    await deleteObject(key, AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS)).catch(() => {});
     throw err;
   }
 
@@ -150,7 +153,8 @@ export async function registerUploadedFichier(
 }
 
 async function discardPendingUpload(uploadId: UploadedFichier["id"]) {
-  await deleteObject(pendingKey(uploadId)).catch((err) => {
-    console.error(`Échec suppression objet S3 en attente ${pendingKey(uploadId)}`, err);
+  const signal = AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS);
+  await deleteObject(pendingKey(uploadId), signal).catch(() => {
+    console.error("Échec de la suppression du fichier en attente.");
   });
 }
