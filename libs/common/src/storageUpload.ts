@@ -35,35 +35,33 @@ export function putFileToStorage(
 }
 
 /**
- * Sends `files` one by one to their signed URLs (same order), reporting the
- * overall fraction sent, and returns the references the API expects.
+ * Sign each file just before its PUT so a slow transfer cannot use up the
+ * next URL's lifetime. Keep progress and returned references in file order.
  */
 export async function sendFilesToStorage(
   files: File[],
-  urls: UploadUrl[],
+  requestUploadUrls: (size: number) => Promise<UploadUrl[]>,
   onProgress: (fraction: number) => void,
 ): Promise<UploadedFichier[]> {
-  if (urls.length !== files.length) {
-    throw new Error("Le serveur n'a pas renvoyé une URL par fichier.");
-  }
+  const empty = files.find((file) => file.size === 0);
+  if (empty) throw new Error(`Le fichier ${empty.name} est vide.`);
+
+  const uploads: UploadedFichier[] = [];
   const total = files.reduce((sum, file) => sum + file.size, 0);
   let sentBefore = 0;
-  onProgress(0);
-  for (const [index, file] of files.entries()) {
+  for (const file of files) {
+    const urls = await requestUploadUrls(file.size);
+    if (urls.length !== 1) {
+      throw new Error("Le serveur n'a pas renvoyé une URL par fichier.");
+    }
+    const [{ id, url }] = urls;
+    if (sentBefore === 0) onProgress(0);
     const completedBytes = sentBefore;
-    await putFileToStorage(urls[index].url, file, (loaded) => {
-      onProgress(total === 0 ? 1 : (completedBytes + loaded) / total);
+    await putFileToStorage(url, file, (loaded) => {
+      onProgress((completedBytes + loaded) / total);
     });
     sentBefore += file.size;
+    uploads.push({ id, name: file.name });
   }
-  return files.map((file, index) => ({ id: urls[index].id, name: file.name }));
-}
-
-/** Splits `items` into consecutive groups of at most `size`. */
-export function chunk<T>(items: T[], size: number): T[][] {
-  const groups: T[][] = [];
-  for (let start = 0; start < items.length; start += size) {
-    groups.push(items.slice(start, start + size));
-  }
-  return groups;
+  return uploads;
 }
