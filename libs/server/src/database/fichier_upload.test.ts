@@ -35,8 +35,8 @@ const deleteObject = vi.mocked(objectStorage.deleteObject);
 const addFile = vi.mocked(fileModule.addFile);
 
 const id = "aabbccdd-1234-4567-89ab-0123456789ab" as FileId;
-const uploadId = "0f4b1e3c-7d2a-4c5e-9b1f-2a3c4d5e6f70" as FileId;
-const upload = { id: uploadId, name: "arrete.pdf" };
+const upload = { id: "0f4b1e3c-7d2a-4c5e-9b1f-2a3c4d5e6f70" as FileId, name: "arrete.pdf" };
+const pending = `pending/${upload.id}`;
 
 beforeEach(() => {
   headObject.mockReset();
@@ -57,16 +57,17 @@ describe("registerUploadedFichier", () => {
     addFile.mockResolvedValue({ id, name: "arrete.pdf" });
     const db = fakeDatabase().build();
 
+    const timeout = vi.spyOn(AbortSignal, "timeout");
     const result = await registerUploadedFichier(upload, db.knex);
 
-    expect(headObject).toHaveBeenCalledWith(`pending/${uploadId}`, undefined);
-    expect(copyObject).toHaveBeenCalledWith(`pending/${uploadId}`, `files/${id}`);
-    expect(copyObject).not.toHaveBeenCalledWith(expect.anything(), `files/${uploadId}`);
+    expect(timeout.mock.calls).toEqual([[10_000], [10_000]]);
+    expect(headObject).toHaveBeenCalledWith(pending, timeout.mock.results[0].value);
+    expect(copyObject).toHaveBeenCalledExactlyOnceWith(pending, `files/${id}`);
     expect(addFile).toHaveBeenCalledWith(
       { id, name: "arrete.pdf", media_type: "application/pdf", size: "12" },
       db.knex,
     );
-    expect(deleteObject).toHaveBeenCalledWith(`pending/${uploadId}`);
+    expect(deleteObject).toHaveBeenCalledWith(pending, timeout.mock.results[1].value);
     expect(result).toEqual({ id, name: "arrete.pdf" });
     // The insert must be done before the pending object goes away.
     expect(addFile.mock.invocationCallOrder[0]).toBeLessThan(
@@ -115,7 +116,7 @@ describe("registerUploadedFichier", () => {
     ).rejects.toMatchObject({
       status: 413,
     });
-    expect(deleteObject).toHaveBeenCalledWith(`pending/${uploadId}`, undefined);
+    expect(deleteObject).toHaveBeenCalledWith(pending, expect.any(AbortSignal));
     expect(copyObject).not.toHaveBeenCalled();
   });
 
@@ -126,8 +127,7 @@ describe("registerUploadedFichier", () => {
     await expect(registerUploadedFichier(upload, fakeDatabase().build().knex)).rejects.toThrow(
       "db down",
     );
-    expect(deleteObject).toHaveBeenCalledTimes(1);
-    expect(deleteObject).toHaveBeenCalledWith(`files/${id}`);
+    expect(deleteObject).toHaveBeenCalledExactlyOnceWith(`files/${id}`, expect.any(AbortSignal));
   });
 
   it("still succeeds when dropping the pending object fails", async () => {
@@ -139,7 +139,9 @@ describe("registerUploadedFichier", () => {
     await expect(registerUploadedFichier(upload, fakeDatabase().build().knex)).resolves.toEqual({
       id,
     });
-    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      "Échec de la suppression du fichier en attente.",
+    );
   });
 });
 
@@ -153,7 +155,7 @@ describe("loadPendingUploadContent", () => {
     expect((await loadPendingUploadContent(upload, 6)).toString()).toBe("abcdef");
     const signal = headObject.mock.calls[0][1];
     expect(signal).toBeInstanceOf(AbortSignal);
-    expect(objectStorage.getObject).toHaveBeenCalledWith(`pending/${uploadId}`, signal);
+    expect(objectStorage.getObject).toHaveBeenCalledWith(pending, signal);
   });
 
   it("fails before reading when the object was never sent", async () => {
