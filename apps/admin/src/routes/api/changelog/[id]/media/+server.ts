@@ -30,6 +30,9 @@ export const POST: RequestHandler = async ({ request, params, locals }) => {
       return json({ url: await registerChangelogMediaUpload(id, upload) }, { status: 201 });
     });
   } catch (err) {
+    if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) {
+      return new Response(null, { status: 504 });
+    }
     throwUploadedFichierHttpError(err);
   }
 };

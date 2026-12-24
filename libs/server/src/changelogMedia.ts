@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Readable } from "node:stream";
+import { addAbortSignal, Readable } from "node:stream";
 import sanitizeHtml from "sanitize-html";
 
 import {
@@ -77,8 +77,12 @@ export function hasChangelogMediaReference(contenu: string, entryId: number, fil
   return referencedMediaFileNames(entryId, contenu).has(fileName);
 }
 
-async function validateStagedMedia(stagedKey: string, name: string): Promise<string> {
-  const { body, contentType, contentLength } = await getObject(stagedKey);
+async function validateStagedMedia(
+  stagedKey: string,
+  name: string,
+  signal: AbortSignal,
+): Promise<string> {
+  const { body, contentType, contentLength } = await getObject(stagedKey, signal);
   try {
     if (contentLength === undefined)
       throw new Error("Staged changelog media has no content length");
@@ -86,7 +90,7 @@ async function validateStagedMedia(stagedKey: string, name: string): Promise<str
       throw new UploadedFichierError(413, `Le fichier ${name} est trop volumineux.`);
     }
     const extension = mediaExtension(contentType);
-    if (!matchesMediaFormat(await readMediaHeader(body), extension)) {
+    if (!matchesMediaFormat(await readMediaHeader(addAbortSignal(signal, body)), extension)) {
       throw new UploadedFichierError(
         400,
         `Le contenu du fichier ${name} ne correspond pas à son type.`,
@@ -103,19 +107,26 @@ export async function registerChangelogMediaUpload(
   entryId: number,
   upload: UploadedFichier,
 ): Promise<string> {
-  const { contentType } = await headPendingUpload(upload);
+  // The browser upload has finished. Registration holds the shared admin write lock.
+  const signal = AbortSignal.timeout(3 * 60 * 1000);
+  const { contentType } = await headPendingUpload(upload, signal);
   mediaExtension(contentType);
   const sourceKey = pendingKey(upload.id);
   const stagedKey = `${STAGING_PREFIX}${randomUUID()}`;
+  let registered = false;
   try {
-    await copyObject(sourceKey, stagedKey);
-    const extension = await validateStagedMedia(stagedKey, upload.name);
+    await copyObject(sourceKey, stagedKey, signal);
+    const extension = await validateStagedMedia(stagedKey, upload.name, signal);
     const fileName = `${randomUUID()}.${extension}`;
-    await copyObject(stagedKey, mediaKey(entryId, fileName));
-    await deleteObject(sourceKey).catch(() => {});
+    await copyObject(stagedKey, mediaKey(entryId, fileName), signal);
+    registered = true;
     return changelogMediaUrl(entryId, fileName);
   } finally {
-    await deleteObject(stagedKey).catch(() => {});
+    // Cleanup can still run after registration times out. Keep the source on failure.
+    const cleanup = AbortSignal.timeout(10_000);
+    const deletions = [deleteObject(stagedKey, cleanup)];
+    if (registered) deletions.push(deleteObject(sourceKey, cleanup));
+    await Promise.allSettled(deletions);
   }
 }
 

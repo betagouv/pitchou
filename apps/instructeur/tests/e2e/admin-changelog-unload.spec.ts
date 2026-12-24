@@ -77,6 +77,27 @@ async function holdNextSave(page: Page, id: number) {
   return { started: started.promise, release: release.resolve };
 }
 
+test("a media timeout releases the editor and lets the admin retry", async ({ page, db }) => {
+  const [{ id }] = await db("changelog")
+    .insert({ titre: "Illustration", updated_by: email })
+    .returning("id");
+  await page.goto(`${E2E_ADMIN_BASE_URL}/changelog/${id}`);
+  const media = `**/api/changelog/${id}/media`;
+  await page.route(media, (route) =>
+    route.request().method() === "POST" ? route.fulfill({ status: 504 }) : route.continue(),
+  );
+  const input = page.locator('input[type="file"]');
+  const file = "../admin/static/favicon/apple-touch-icon.png";
+  await input.setInputFiles(file);
+  await expect(page.getByText(/Le traitement du média a pris trop de temps/u)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Insérer un média" })).toBeEnabled();
+  await expect(page.locator(".tiptap img")).toHaveCount(0);
+  await page.unroute(media);
+  await input.setInputFiles(file);
+  await expect(page.locator(".tiptap img")).toBeVisible();
+  await expect(page.locator("header").getByRole("status")).toHaveText("Enregistré");
+});
+
 test("opening another tab keeps a new image while its first autosave is pending", async ({
   page,
   context,
