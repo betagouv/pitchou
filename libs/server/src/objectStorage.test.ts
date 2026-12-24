@@ -32,6 +32,7 @@ vi.mock("@aws-sdk/client-s3", () => {
     PutObjectCommand,
     GetObjectCommand,
     HeadObjectCommand: GetObjectCommand,
+    ListObjectsV2Command: GetObjectCommand,
     DeleteObjectCommand,
     S3Client,
   };
@@ -69,6 +70,22 @@ it.each(["headObject", "getObject", "deleteObject"] as const)(
     expect(sendMock.mock.calls[0][1].abortSignal).toBe(signal);
   },
 );
+
+it("uses the same deadline on every page and stops pagination when it expires", async () => {
+  const { listObjectMetadata } = await import("./objectStorage.ts");
+  const controller = new AbortController();
+  sendMock.mockResolvedValueOnce({ IsTruncated: true, NextContinuationToken: "second" });
+  sendMock.mockImplementationOnce(async () => {
+    controller.abort();
+    return { IsTruncated: true, NextContinuationToken: "third" };
+  });
+  await expect(listObjectMetadata("changelog/7/", controller.signal)).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  expect(sendMock).toHaveBeenCalledTimes(2);
+  for (const [, options] of sendMock.mock.calls)
+    expect(options.abortSignal).toBe(controller.signal);
+});
 
 describe("getObject", () => {
   it("throws when the response has no body", async () => {
