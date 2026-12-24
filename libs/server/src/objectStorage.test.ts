@@ -30,6 +30,7 @@ vi.mock("@aws-sdk/client-s3", () => {
   }
   return {
     PutObjectCommand,
+    CopyObjectCommand: GetObjectCommand,
     GetObjectCommand,
     HeadObjectCommand: GetObjectCommand,
     ListObjectsV2Command: GetObjectCommand,
@@ -70,6 +71,13 @@ it.each(["headObject", "getObject", "deleteObject"] as const)(
     expect(sendMock.mock.calls[0][1].abortSignal).toBe(signal);
   },
 );
+
+it("passes the copy deadline to S3", async () => {
+  const { copyObject } = await import("./objectStorage.ts");
+  const { signal } = new AbortController();
+  await copyObject("pending/a", "changelog/7/a", signal);
+  expect(sendMock.mock.calls[0][1].abortSignal).toBe(signal);
+});
 
 it("uses the same deadline on every page and stops pagination when it expires", async () => {
   const { listObjectMetadata } = await import("./objectStorage.ts");

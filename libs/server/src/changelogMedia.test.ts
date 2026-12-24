@@ -22,6 +22,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
@@ -121,11 +122,14 @@ test.each([
   expect(fileName.endsWith(`.${extension}`)).toBe(true);
   const stagedKey = vi.mocked(copyObject).mock.calls[0][1];
   expect(stagedKey).toMatch(/^pending\/changelog-validation\//u);
-  expect(getObject).toHaveBeenCalledExactlyOnceWith(stagedKey);
-  expect(copyObject).toHaveBeenNthCalledWith(2, stagedKey, `changelog/7/${fileName}`);
+  const signal = vi.mocked(headPendingUpload).mock.calls[0][1];
+  expect(signal).toBeInstanceOf(AbortSignal);
+  expect(copyObject).toHaveBeenNthCalledWith(1, PENDING_KEY, stagedKey, signal);
+  expect(getObject).toHaveBeenCalledExactlyOnceWith(stagedKey, signal);
+  expect(copyObject).toHaveBeenNthCalledWith(2, stagedKey, `changelog/7/${fileName}`, signal);
   expect(objects.get(`changelog/7/${fileName}`)).toEqual(bytes);
-  expect(deleteObject).toHaveBeenCalledWith(PENDING_KEY);
-  expect(deleteObject).toHaveBeenCalledWith(stagedKey);
+  expect(deleteObject).toHaveBeenCalledWith(PENDING_KEY, expect.any(AbortSignal));
+  expect(deleteObject).toHaveBeenCalledWith(stagedKey, expect.any(AbortSignal));
 });
 
 test("registerChangelogMediaUpload refuses a type the changelog does not serve", async () => {
@@ -148,7 +152,8 @@ test.each(["image/png", "video/mp4", "video/webm"])(
     ).rejects.toMatchObject({ status: 400 });
 
     expect(copyObject).toHaveBeenCalledTimes(1);
-    expect(deleteObject).toHaveBeenCalledExactlyOnceWith(vi.mocked(copyObject).mock.calls[0][1]);
+    const stagedKey = vi.mocked(copyObject).mock.calls[0][1];
+    expect(deleteObject).toHaveBeenCalledExactlyOnceWith(stagedKey, expect.any(AbortSignal));
   },
 );
 
@@ -161,6 +166,21 @@ test("enforces the size limit on the private copy", async () => {
     registerChangelogMediaUpload(7, { id: UPLOAD_ID, name: "large.png" }),
   ).rejects.toMatchObject({ status: 413 });
   expect(copyObject).toHaveBeenCalledTimes(1);
+});
+
+test("a stalled header read closes the stream and only cleans up the staged copy", async () => {
+  const controller = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(controller.signal);
+  mockStorage("image/png", Buffer.alloc(40));
+  const body = new Readable({ read: () => controller.abort() });
+  vi.mocked(getObject).mockResolvedValueOnce({ body, contentLength: 40, contentType: "image/png" });
+  const request = registerChangelogMediaUpload(7, { id: UPLOAD_ID, name: "sample.png" });
+  await expect(request).rejects.toMatchObject({ name: "AbortError" });
+  expect(body.destroyed).toBe(true);
+  expect(copyObject).toHaveBeenCalledTimes(1);
+  const stagedKey = vi.mocked(copyObject).mock.calls[0][1];
+  const cleanup = expect.objectContaining({ aborted: false });
+  expect(deleteObject).toHaveBeenCalledExactlyOnceWith(stagedKey, cleanup);
 });
 
 test("media response uses the approved filename type", async () => {

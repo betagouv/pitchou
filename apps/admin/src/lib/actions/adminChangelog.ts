@@ -111,6 +111,9 @@ export async function uploadChangelogMedia(id: number, file: File): Promise<stri
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ file: upload }),
   });
+  if (response.status === 504) {
+    throw new Error("Le traitement du média a pris trop de temps. Veuillez réessayer.");
+  }
   await checkResponse(response, "de l'envoi du média");
 
   const { url } = await response.json();

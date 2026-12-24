@@ -105,13 +105,18 @@ export async function headObject(
 }
 
 /** Server-side copy within the bucket; the bytes never leave storage. */
-export async function copyObject(sourceKey: string, destinationKey: string): Promise<void> {
+export async function copyObject(
+  sourceKey: string,
+  destinationKey: string,
+  abortSignal?: AbortSignal,
+): Promise<void> {
   await getObjectStorageClient().send(
     new CopyObjectCommand({
       Bucket: getBucket(),
       Key: destinationKey,
       CopySource: encodeURI(`${getBucket()}/${sourceKey}`),
     }),
+    { abortSignal },
   );
 }
 
