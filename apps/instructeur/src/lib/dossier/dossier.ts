@@ -23,6 +23,20 @@ export function recordLocalWrite(id: DossierFull["id"]) {
   localWriteVersions.set(id, (localWriteVersions.get(id) ?? 0) + 1);
 }
 
+// Concurrent edits share the same server snapshot until a detail read replaces or removes it.
+const editedSnapshots = new Map<DossierFull["id"], symbol>();
+
+function rollbackScope(id: DossierFull["id"]) {
+  const { capabilities, dossierSummaries } = store;
+  const snapshot = editedSnapshots.get(id) ?? Symbol();
+  editedSnapshots.set(id, snapshot);
+  return {
+    current: () => capabilities === store.capabilities && editedSnapshots.get(id) === snapshot,
+    summary: () =>
+      store.dossierSummaries === dossierSummaries ? dossierSummaries.get(id) : undefined,
+  };
+}
+
 export function updateDossier(dossier: DossierFull, updates: Partial<DossierFull>): Promise<void> {
   if (!store.capabilities.modifierDossier)
     throw new TypeError(`Capability modifierDossier manquante`);
@@ -37,6 +51,7 @@ export function updateDossier(dossier: DossierFull, updates: Partial<DossierFull
 
   // The metric events of these changes are recorded by the server, along with the
   // historique of the dossier, so a single act is never reported twice.
+  const scope = rollbackScope(dossier.id);
   recordLocalWrite(dossier.id);
   setDossierFull(updatedDossier);
 
@@ -44,12 +59,16 @@ export function updateDossier(dossier: DossierFull, updates: Partial<DossierFull
     // On error, roll back the champs of this save only: restoring the whole
     // pre-save snapshot would also revert what another save merged meanwhile.
     const current = store.fullDossiers.get(dossier.id);
-    if (current) {
-      const revertedChamps = Object.fromEntries(
-        Object.keys(updates).map((champ) => [champ, dossier[champ as keyof DossierFull]]),
-      );
+    if (scope.current() && current && current.access === dossier.access) {
+      const keys = Object.keys(updates) as (keyof DossierFull)[];
+      const unchanged = keys.filter((key) => current[key] === updatedDossier[key]);
+      if (unchanged.length === 0) throw err;
+      const revertedChamps = Object.fromEntries(unchanged.map((key) => [key, dossier[key]]));
       recordLocalWrite(dossier.id);
-      setDossierFull({ ...current, ...revertedChamps });
+      const reverted = { ...current, ...revertedChamps };
+      const summary = scope.summary();
+      if (summary && summary.access === current.access) setDossierFull(reverted);
+      else store.fullDossiers.set(dossier.id, reverted);
     }
     throw err;
   });
@@ -67,6 +86,7 @@ export function updateDossierNextDueDate(
   if (!store.capabilities.modifierDossier)
     throw new TypeError(`Capability modifierDossier manquante`);
 
+  const scope = rollbackScope(id);
   const summary = store.dossierSummaries.get(id);
   const full = store.fullDossiers.get(id);
 
@@ -79,10 +99,26 @@ export function updateDossierNextDueDate(
   }
 
   return store.capabilities.modifierDossier(id, { next_due_date: nextDueDate }).catch((err) => {
-    // on error, put the échéance back the way it was before the optimistic update
-    if (summary) store.dossierSummaries.set(id, summary);
+    if (!scope.current()) throw err;
+    const shown = scope.summary();
+    if (
+      summary &&
+      shown &&
+      shown.access === summary.access &&
+      shown.next_due_date === nextDueDate
+    ) {
+      store.dossierSummaries.set(
+        id,
+        Object.freeze({ ...shown, next_due_date: summary.next_due_date }),
+      );
+    }
     const current = store.fullDossiers.get(id);
-    if (full && current) {
+    if (
+      full &&
+      current &&
+      current.access === full.access &&
+      current.next_due_date === nextDueDate
+    ) {
       recordLocalWrite(id);
       store.fullDossiers.set(id, { ...current, next_due_date: full.next_due_date });
     }
@@ -123,6 +159,7 @@ export async function fetchDossierFullSnapshot(
         failure instanceof RequestError &&
         [401, 403, 404].includes(failure.status)
       ) {
+        editedSnapshots.delete(id);
         store.fullDossiers.delete(id);
         store.readOnlyDossiers.delete(id);
         store.dossierSummaries.delete(id);
@@ -147,11 +184,13 @@ export async function fetchDossierFullSnapshot(
     // `fullDossiers`, nor overwrite the summary the dossier list is built from.
     store.readOnlyDossiers.set(id, dossierFull);
     if (dossierFull.access === "lecture") {
+      editedSnapshots.delete(id);
       store.fullDossiers.delete(id);
       if (store.dossierSummaries.get(id)?.access !== "lecture") store.dossierSummaries.delete(id);
       if (!dossierFull.notificationSnapshot) store.notificationByDossier.delete(id);
     }
   } else {
+    editedSnapshots.delete(id);
     setDossierFull(dossierFull);
   }
   registerReviewSnapshot(dossierFull);
