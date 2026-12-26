@@ -1,6 +1,5 @@
 import { deleteDossierByDSNumber, dumpDossiers } from "@pitchou/server/database/dossier.ts";
 import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
-import getAllDeletedDossiers from "@pitchou/server/demarche-numerique/getAllDeletedDossiers.ts";
 import { withDeferredActionNotifications } from "@pitchou/server/dossierNotificationEmails/actions.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
@@ -24,10 +23,9 @@ export async function synchronizeDemarcheNumerique(options: SynchronizationOptio
 }
 
 async function persistSynchronization(options: SynchronizationOptions): Promise<void> {
-  const { apiToken, demarcheNumber, pitchouKeyToChampDS, transaction } = options;
-  const deletedDossiersP = getAllDeletedDossiers(apiToken, demarcheNumber);
+  const { demarcheNumber, pitchouKeyToChampDS, transaction } = options;
   const prepared = await prepareSynchronization(options);
-  const { dossiersDS, existingDossiers, dossiersForSync } = prepared;
+  const { dossiersDS, deletedNumbers, existingDossiers, dossiersForSync } = prepared;
   const fileDownloads = await startDossierFileDownloads(
     dossiersDS,
     demarcheNumber,
@@ -37,7 +35,6 @@ async function persistSynchronization(options: SynchronizationOptions): Promise<
 
   // Finish DN and object-storage reads before taking the access lock for database writes.
   const files = await prepareDossierFiles(fileDownloads, transaction);
-  const deleted = await deletedDossiersP;
   const { dossiersToInitialize, dossiersToUpdate, dossiersChangedByEntreprises } =
     await persistSynchronizationPreparation(prepared, transaction);
   const replacedFiles = await repairDecisionFiles(dossiersToUpdate, transaction);
@@ -45,10 +42,7 @@ async function persistSynchronization(options: SynchronizationOptions): Promise<
     dossiersToInitialize.length > 0 || dossiersToUpdate.length > 0
       ? await dumpDossiers(dossiersToInitialize, dossiersToUpdate, transaction)
       : undefined;
-  await deleteDossierByDSNumber(
-    deleted.map(({ number }) => number),
-    transaction,
-  );
+  await deleteDossierByDSNumber([...deletedNumbers], transaction);
 
   const {
     dossierIdByDNNumber,
