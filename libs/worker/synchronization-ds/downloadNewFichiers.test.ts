@@ -25,6 +25,7 @@ test("download and storage diagnostics contain only stages and counts", async ()
         url,
         contentType: "text/plain",
         checksum: filename,
+        byteSizeBigInt: "1",
         createdAt: "2026-01-01",
       }) as DSFile,
   );
@@ -69,6 +70,7 @@ test("downloads overlap while file stores await the previous transaction write",
         url: filename,
         contentType: "text/plain",
         checksum: filename,
+        byteSizeBigInt: "1",
         createdAt: "2026-01-01",
       }) as DSFile,
   );
@@ -124,6 +126,7 @@ test("the next download batch waits for the buffered batch to finish storing", a
         url: String(index),
         contentType: "text/plain",
         checksum: String(index),
+        byteSizeBigInt: "1",
         createdAt: "2026-01-01",
       }) as DSFile,
   );
@@ -138,4 +141,35 @@ test("the next download batch waits for the buffered batch to finish storing", a
   }
   expect(downloadFichierDS).toHaveBeenCalledTimes(6);
   expect(storeNewFichier).toHaveBeenCalledTimes(6);
+});
+
+test("groups downloads by combined size and still imports larger files on their own", async () => {
+  const files = [64, 64, 1, 201, 1, 1].map(
+    (size, index) =>
+      ({
+        filename: String(index),
+        url: String(index),
+        contentType: "application/pdf",
+        checksum: String(index),
+        byteSizeBigInt: String(size * 1024 * 1024),
+        createdAt: "2026-01-01",
+      }) as DSFile,
+  );
+  const downloadsStartedAtEachStore: number[] = [];
+  vi.mocked(findExistingFichiers).mockResolvedValue([]);
+  vi.mocked(downloadFichierDS).mockResolvedValue({ content: new ArrayBuffer(1), mediaType: null });
+  vi.mocked(storeNewFichier).mockImplementation(async ({ name }) => {
+    downloadsStartedAtEachStore.push(vi.mocked(downloadFichierDS).mock.calls.length);
+    return { id: name as FileId };
+  });
+
+  const result = await downloadNewFichiers(
+    new Map([
+      [101, files.slice(0, 1)],
+      [102, files.slice(1)],
+    ]),
+  );
+  expect(downloadsStartedAtEachStore).toEqual([2, 2, 3, 4, 6, 6]);
+  expect(result.get(101)).toEqual(["0"]);
+  expect(result.get(102)).toEqual(["1", "2", "3", "4", "5"]);
 });
