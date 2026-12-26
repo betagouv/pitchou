@@ -57,6 +57,25 @@ function demarcheNumeriqueContentTypeToActualMediaType({
   return contentType;
 }
 
+// Limit the bytes buffered together, never the size of an individual file.
+function* downloadBatches(candidates: { number: number; fichier: FichierToDownload }[]) {
+  const maxBatchBytes = 128 * 1024 * 1024;
+  let batch: typeof candidates = [];
+  let bytes = 0;
+  for (const candidate of candidates) {
+    // Invalid sizes are rejected before the downloader reads any bytes.
+    const size = candidate.fichier.expectedSize || 0;
+    if (batch.length === 5 || (batch.length > 0 && bytes + size > maxBatchBytes)) {
+      yield batch;
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(candidate);
+    bytes += size;
+  }
+  if (batch.length > 0) yield batch;
+}
+
 export default async function downloadNewFichiers(
   candidateFichiers: Map<DossierDS88444["number"], DSFile[]>,
   transaction?: Knex.Transaction | Knex,
@@ -98,17 +117,14 @@ export default async function downloadNewFichiers(
   );
   const newFichiersByDossier = new Map<DossierDS88444["number"], FileId[]>();
   let storedCount = 0;
-  // Bound buffered downloads and serialize storage calls sharing the transaction.
-  const downloadBatchSize = 5;
-  for (let index = 0; index < downloadCandidates.length; index += downloadBatchSize) {
+  // Serialize storage calls sharing the transaction.
+  for (const batch of downloadBatches(downloadCandidates)) {
     const downloadedFichiers = await Promise.all(
-      downloadCandidates
-        .slice(index, index + downloadBatchSize)
-        .map(async ({ number, fichier }) => ({
-          number,
-          fichier,
-          buffer: await downloadFichier(fichier),
-        })),
+      batch.map(async ({ number, fichier }) => ({
+        number,
+        fichier,
+        buffer: await downloadFichier(fichier),
+      })),
     );
     for (const { number, fichier, buffer } of downloadedFichiers) {
       if (!buffer) continue;
