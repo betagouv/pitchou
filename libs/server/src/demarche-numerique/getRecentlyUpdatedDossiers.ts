@@ -26,17 +26,12 @@ export async function getRecentlyUpdatedDossiers(
   updatedSince: Date,
 ): Promise<any> {
   let dossiers: any[] = [];
-  let hasPreviousPage = true;
-  let startCursor = undefined;
+  const cursors = new Set<string>();
+  let before: string | undefined;
 
-  while (hasPreviousPage) {
+  while (true) {
     const pageQueryStart = Date.now();
-    const page = await getRecentlyUpdatedDossiersPage(
-      token,
-      demarcheNumber,
-      updatedSince,
-      startCursor,
-    );
+    const page = await getRecentlyUpdatedDossiersPage(token, demarcheNumber, updatedSince, before);
     const pageQueryEnd = Date.now();
 
     const pageDossiers = page.demarche.dossiers.nodes;
@@ -48,11 +43,17 @@ export async function getRecentlyUpdatedDossiers(
       console.log("dossiers récupérés jusque-là", dossiers.length, `(${duration.toFixed(1)}secs)`);
     }
 
-    const pageInfo = page.demarche.dossiers.pageInfo;
-
-    hasPreviousPage = pageInfo.hasPreviousPage;
-    startCursor = pageInfo.startCursor;
+    const { hasPreviousPage, startCursor } = page.demarche.dossiers.pageInfo ?? {};
+    if (hasPreviousPage === false) return dossiers;
+    if (
+      hasPreviousPage !== true ||
+      typeof startCursor !== "string" ||
+      !startCursor.trim() ||
+      cursors.has(startCursor)
+    ) {
+      throw new Error("Pagination des dossiers modifiés invalide.");
+    }
+    cursors.add(startCursor);
+    before = startCursor;
   }
-
-  return dossiers;
 }
