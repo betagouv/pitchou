@@ -1,4 +1,43 @@
 import type ImpactEspece from "@pitchou/types/database/public/ImpactEspece.ts";
+import type File from "@pitchou/types/database/public/File.ts";
+import type Dossier from "@pitchou/types/database/public/Dossier.ts";
+import type { Knex } from "knex";
+
+type SpeciesDossier = Pick<Dossier, "id" | "demarche_numerique_number" | "especes_impactees">;
+
+// Compare the locked dossier pointers with the size-checked DN files in one lookup.
+export async function findSpeciesRepairs(
+  dossiers: SpeciesDossier[],
+  incoming: ReadonlyMap<number, File["id"] | null>,
+  db: Knex.Transaction | Knex,
+) {
+  const pairs = dossiers.flatMap(
+    ({ id, demarche_numerique_number, especes_impactees: previous }) => {
+      const next = incoming.get(Number(demarche_numerique_number));
+      return previous && next && previous !== next ? [{ id, previous, next }] : [];
+    },
+  );
+  const repairs = new Set<Dossier["id"]>();
+  if (pairs.length === 0) return repairs;
+  const files: Pick<File, "id" | "name" | "media_type" | "demarche_numerique_checksum" | "size">[] =
+    await db("file")
+      .select("id", "name", "media_type", "demarche_numerique_checksum", "size")
+      .whereIn("id", [...new Set(pairs.flatMap(({ previous, next }) => [previous, next]))]);
+  const byId = new Map(files.map((file) => [file.id, file]));
+  for (const { id, previous, next } of pairs) {
+    const old = byId.get(previous);
+    const replacement = byId.get(next);
+    if (
+      old?.demarche_numerique_checksum &&
+      old.demarche_numerique_checksum === replacement?.demarche_numerique_checksum &&
+      old.name === replacement.name &&
+      old.media_type === replacement.media_type &&
+      old.size !== replacement.size
+    )
+      repairs.add(id);
+  }
+  return repairs;
+}
 
 type ImpactValues = Pick<
   ImpactEspece,

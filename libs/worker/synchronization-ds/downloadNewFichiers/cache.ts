@@ -29,8 +29,8 @@ export async function findCachedFichiers(
     // A different ID for the same document can create a new dossier event or decision.
     const existing = ids && matches?.find(({ id, size }) => ids.has(id) && size === expectedSize);
     if (existing) return existing.id;
-    // Only petitioner attachments can currently replace a file ID without a dossier revision.
-    if (relation === "attachment")
+    // Decision imports still use the file ID to identify an existing decision.
+    if (relation === "attachment" || relation === "species")
       return matches?.findLast(({ size }) => size === expectedSize)?.id;
     return matches?.at(-1)?.id;
   };

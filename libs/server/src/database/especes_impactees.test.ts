@@ -96,7 +96,7 @@ test("quantity change creates one group action in the locked replacement transac
   ]);
   expect(queries[0].sql).toMatch(/^BEGIN/u);
   expect(queries[1].sql).toContain('order by "id" asc for update');
-  expect(queries[2].sql).toContain('from "impact_espece"');
+  expect(queries[3].sql).toContain('from "impact_espece"');
   expect(queries.at(-1)?.sql).toMatch(/^COMMIT/u);
   expect(deleteFichiersWithoutOtherReferences).toHaveBeenCalledWith(
     [oldFile],

@@ -1,4 +1,7 @@
-import type { PreparedImpactFile } from "./impact_espece/prepareImpactEspeceFile.ts";
+import {
+  prepareImpactEspeceFile,
+  type PreparedImpactFile,
+} from "./impact_espece/prepareImpactEspeceFile.ts";
 import type { Knex } from "knex";
 
 import { speciesImpactChangeField } from "@pitchou/common/especes/impactGroup.ts";
@@ -7,7 +10,7 @@ import { directDatabaseConnection } from "../database.ts";
 import { logActionsDossier } from "./action_dossier.ts";
 import { deleteFichiersWithoutOtherReferences } from "./fichier.ts";
 import { dumpImpactEspeceFromFichier } from "./impact_espece/dumpImpactEspeceFromFichier.ts";
-import { changedImpactTypes } from "./impact_espece/changes.ts";
+import { changedImpactTypes, findSpeciesRepairs } from "./impact_espece/changes.ts";
 
 import type { default as Dossier } from "@pitchou/types/database/public/Dossier.ts";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
@@ -50,53 +53,67 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
     .orderBy("id")
     .forUpdate();
   const changedDossiers = new Set<DossierId>();
+  const repairs = await findSpeciesRepairs(
+    currentRows,
+    especesImpacteesByDossierNumber,
+    databaseConnection,
+  );
+  const cleanup = new Set<FileId>();
   for (const current of currentRows) {
     const number = Number(current.demarche_numerique_number);
     const fileId = especesImpacteesByDossierNumber.get(number);
     if (fileId === undefined || dossierIdByDNNumber.get(number) !== current.id) continue;
 
-    await synchronizeDossierImpacts(
+    const rejected = await synchronizeDossierImpacts(
       current,
       fileId,
       changedDossiers,
       databaseConnection,
+      repairs.has(current.id),
       preparedFiles,
     );
+    if (rejected) cleanup.add(rejected);
+    else if (current.especes_impactees && current.especes_impactees !== fileId)
+      cleanup.add(current.especes_impactees);
   }
 
-  const oldFileIds = currentRows.flatMap(({ especes_impactees }) =>
-    especes_impactees ? [especes_impactees] : [],
-  );
   // A caller adding other file references must finish those writes before orphan cleanup.
   if (deferredFileCleanup) {
-    for (const fileId of oldFileIds) deferredFileCleanup.add(fileId);
+    for (const fileId of cleanup) deferredFileCleanup.add(fileId);
   } else {
-    await deleteFichiersWithoutOtherReferences(oldFileIds, databaseConnection);
+    await deleteFichiersWithoutOtherReferences([...cleanup], databaseConnection);
   }
 
   return changedDossiers;
 }
 
+// Return the rejected file ID so orphan cleanup can run after all links are written.
 async function synchronizeDossierImpacts(
   current: { id: DossierId; especes_impactees: FileId | null },
   fileId: FileId | null,
   changedDossiers: Set<DossierId>,
   databaseConnection: Knex.Transaction | Knex,
+  repair: boolean,
   preparedFiles?: ReadonlyMap<FileId, PreparedImpactFile>,
 ) {
   const before: ImpactEspece[] = await databaseConnection("impact_espece").where({
     dossier: current.id,
   });
+  let prepared = fileId && preparedFiles ? (preparedFiles.get(fileId) ?? null) : undefined;
+  if (repair && fileId && before.length > 0) {
+    if (prepared === undefined)
+      prepared = await prepareImpactEspeceFile(fileId, databaseConnection);
+    // A failed or partial repair must not discard the last usable import.
+    if (prepared && (!prepared.impactEspece || prepared.anomalies.length > 0)) {
+      console.warn("Réparation du fichier d’espèces reportée après une erreur de lecture.");
+      return fileId;
+    }
+  }
   await databaseConnection("dossier")
     .where({ id: current.id })
     .update({ especes_impactees: fileId });
   const anomalies = fileId
-    ? await dumpImpactEspeceFromFichier(
-        current.id,
-        fileId,
-        databaseConnection,
-        preparedFiles ? (preparedFiles.get(fileId) ?? null) : undefined,
-      )
+    ? await dumpImpactEspeceFromFichier(current.id, fileId, databaseConnection, prepared)
     : [];
   if (anomalies.length > 0) {
     console.warn("Anomalies dans un fichier d’espèces impactées", anomalies.length);
@@ -109,7 +126,7 @@ async function synchronizeDossierImpacts(
   await obsolete.delete();
 
   // Materializing an existing file is not an applicant edit, even if no rows existed yet.
-  if (fileId === current.especes_impactees) return;
+  if (repair || fileId === current.especes_impactees) return;
   const after: ImpactEspece[] = await databaseConnection("impact_espece").where({
     dossier: current.id,
   });
