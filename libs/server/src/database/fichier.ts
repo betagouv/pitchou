@@ -15,7 +15,7 @@ import type { FileId } from "@pitchou/types/database/public/File.ts";
  * Does not use created_at because DS modifies it whenever a new file is added to the same field.
  */
 export function makeFichierHash(fichier: Partial<File>): string {
-  return [fichier.name, fichier.media_type, fichier.demarche_numerique_checksum].join("-");
+  return JSON.stringify([fichier.name, fichier.media_type, fichier.demarche_numerique_checksum]);
 }
 
 /**
@@ -24,9 +24,9 @@ export function makeFichierHash(fichier: Partial<File>): string {
 export function findExistingFichiers(
   fichierDescriptions: Pick<File, "name" | "media_type" | "demarche_numerique_checksum">[],
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
-): Promise<Pick<File, "id" | "name" | "media_type" | "demarche_numerique_checksum">[]> {
+): Promise<Pick<File, "id" | "name" | "media_type" | "demarche_numerique_checksum" | "size">[]> {
   return databaseConnection("file")
-    .select(["id", "demarche_numerique_checksum", "name", "media_type"])
+    .select(["id", "demarche_numerique_checksum", "name", "media_type", "size"])
     .whereIn(
       ["demarche_numerique_checksum", "name", "media_type"],
       // SQL tuple equality never matches NULL, so omit those candidates.
