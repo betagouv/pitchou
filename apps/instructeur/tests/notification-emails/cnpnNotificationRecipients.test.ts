@@ -1,8 +1,9 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
 import {
   markDossierCnpnEmailReadReceiptSent,
   recordDossierCnpnEmailBrevoEvent,
+  releaseDossierCnpnEmailReadReceipt,
 } from "@pitchou/server/database/dossier_cnpn_email.ts";
 import { pendingCnpnEmail } from "./fixtures.ts";
 
@@ -93,3 +94,47 @@ test("a sender with full read access keeps the same mailbox and read receipt ded
   await markDossierCnpnEmailReadReceiptSent(id, result.readReceipt.claimedAt, db);
   expect(await record()).toEqual({ matched: true });
 });
+
+test.each(["sent", "released"] as const)(
+  "a duplicate opening sees the receipt being %s by a concurrent transaction",
+  async (outcome) => {
+    const { id, event } = await pendingCnpnEmail(reason);
+    const opened = { ...event, type: "opened" as const };
+    const first = await recordDossierCnpnEmailBrevoEvent(opened, db);
+    if (!first.matched || !first.readReceipt) throw new Error("Missing read receipt claim");
+    const { claimedAt } = first.readReceipt;
+
+    const completion = await db.transaction();
+    let replay: ReturnType<typeof recordDossierCnpnEmailBrevoEvent> | undefined;
+    try {
+      const {
+        rows: [blocker],
+      } = await completion.raw("select pg_backend_pid() as pid");
+      if (outcome === "sent") await markDossierCnpnEmailReadReceiptSent(id, claimedAt, completion);
+      else await releaseDossierCnpnEmailReadReceipt(id, claimedAt, completion);
+
+      // Commit only once the duplicate has reached the row, without relying on a delay.
+      let finished = false;
+      replay = recordDossierCnpnEmailBrevoEvent(opened, db).finally(() => {
+        finished = true;
+      });
+      await vi.waitFor(
+        async () => {
+          const { rows } = await db.raw(
+            "select pid from pg_stat_activity where datname = current_database() and ? = any(pg_blocking_pids(pid))",
+            [blocker.pid],
+          );
+          expect(finished || rows.length > 0).toBe(true);
+        },
+        { timeout: 3000 },
+      );
+      await completion.commit();
+      const result = await replay;
+      if (outcome === "sent") expect(result).toEqual({ matched: true });
+      else expect(result).toMatchObject({ matched: true, readReceipt: { eventId: id } });
+    } finally {
+      if (!completion.isCompleted()) await completion.rollback();
+      await replay;
+    }
+  },
+);

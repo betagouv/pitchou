@@ -24,10 +24,16 @@ export async function recordDossierCnpnEmailBrevoEvent(
       retryFailureNotification?: boolean;
     }
 > {
+  if (event.type === "opened" && !db.isTransaction) {
+    return db.transaction((trx) => recordDossierCnpnEmailBrevoEvent(event, trx));
+  }
+
   const column = event.type === "delivered" ? "delivered_at" : "opened_at";
   const messageQuery = db("dossier_cnpn_email_sent_event");
   if (event.requestId) messageQuery.where({ id: event.requestId });
   else messageQuery.where({ status: "sent", provider_message_id: event.providerMessageId });
+  // Duplicate openings may leave opened_at unchanged. Lock the row through the receipt decision.
+  if (event.type === "opened") messageQuery.forUpdate();
   const message = await messageQuery.first(["id", "recipient_email", "status", "created_at"]);
   if (!message) return { matched: false };
 
