@@ -120,12 +120,13 @@ test("demande un nouvel essai pendant l'envoi d'un accusé", async () => {
   expect(sendCnpnEmailReadReceipt).not.toHaveBeenCalled();
 });
 
-test("libère l'accusé pour un nouvel essai si Brevo refuse l'envoi", async () => {
+test("releases a receipt after an ambiguous error without resetting its retry deadline", async () => {
   recordDossierCnpnEmailBrevoEvent.mockResolvedValue({
     matched: true,
     readReceipt: {
       eventId: "email-event-id",
       claimedAt,
+      firstAttempt: true,
       sentByEmail: "instructeur@example.com",
       dossierId: 42,
       subject: "Saisine du CNPN - Projet test",
@@ -135,6 +136,11 @@ test("libère l'accusé pour un nouvel essai si Brevo refuse l'envoi", async () 
 
   await expect(processDossierCnpnEmailBrevoEvent(event)).rejects.toThrow("Brevo unavailable");
 
-  expect(releaseDossierCnpnEmailReadReceipt).toHaveBeenCalledWith("email-event-id", claimedAt);
+  expect(releaseDossierCnpnEmailReadReceipt).toHaveBeenCalledWith(
+    "email-event-id",
+    claimedAt,
+    expect.objectContaining({ transaction }),
+    false,
+  );
   expect(markDossierCnpnEmailReadReceiptSent).not.toHaveBeenCalled();
 });

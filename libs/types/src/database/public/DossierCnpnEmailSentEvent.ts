@@ -62,6 +62,8 @@ export default interface DossierCnpnEmailSentEvent {
   failure_notification_first_attempt_at: Date | null;
 
   failure_notification_uncertain_at: Date | null;
+
+  read_receipt_retry_until: Date | null;
 }
 
 /** Represents the initializer for the table public.dossier_cnpn_email_sent_event */
@@ -122,6 +124,8 @@ export interface DossierCnpnEmailSentEventInitializer {
   failure_notification_first_attempt_at?: Date | null;
 
   failure_notification_uncertain_at?: Date | null;
+
+  read_receipt_retry_until?: Date | null;
 }
 
 /** Represents the mutator for the table public.dossier_cnpn_email_sent_event */
@@ -177,4 +181,6 @@ export interface DossierCnpnEmailSentEventMutator {
   failure_notification_first_attempt_at?: Date | null;
 
   failure_notification_uncertain_at?: Date | null;
+
+  read_receipt_retry_until?: Date | null;
 }

@@ -101,6 +101,7 @@ test("persiste l'envoi et le charge dans le dossier complet", async () => {
     readReceipt: {
       eventId: requestId,
       claimedAt: expect.any(Date),
+      firstAttempt: true,
       sentByEmail: "sender@example.com",
       dossierId,
       subject: "Saisine du CNPN - Projet test",

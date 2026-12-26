@@ -15,6 +15,7 @@ export async function recordDossierCnpnEmailBrevoEvent(
       readReceipt?: {
         eventId: string;
         claimedAt: Date;
+        firstAttempt: boolean;
         sentByEmail: string;
         dossierId: Dossier["id"];
         subject: string;
@@ -33,7 +34,7 @@ export async function recordDossierCnpnEmailBrevoEvent(
   if (event.requestId) messageQuery.where({ id: event.requestId });
   else messageQuery.where({ status: "sent", provider_message_id: event.providerMessageId });
   // Duplicate openings may leave opened_at unchanged. Lock the row through the receipt decision.
-  if (event.type === "opened") messageQuery.forUpdate();
+  if (event.type === "opened") messageQuery.forUpdate().select("read_receipt_retry_until");
   const message = await messageQuery.first(["id", "recipient_email", "status", "created_at"]);
   if (!message) return { matched: false };
 
@@ -56,7 +57,9 @@ export async function recordDossierCnpnEmailBrevoEvent(
   const updated = await query.update({ [column]: event.occurredAt }).returning("id");
 
   if (event.type === "opened") {
-    const receipt = await claimReadReceipt(match, db);
+    const deadline = message.read_receipt_retry_until;
+    if (deadline && +deadline <= Date.now()) return { matched: true };
+    const receipt = await claimReadReceipt(match, !deadline, db);
     if (receipt) return receipt;
   }
 
@@ -95,17 +98,23 @@ export async function releaseDossierCnpnEmailReadReceipt(
   eventId: string,
   claimedAt: Date,
   db: Knex.Transaction | Knex = directDatabaseConnection,
+  definitiveFirstFailure = false,
 ): Promise<void> {
   await db("dossier_cnpn_email_sent_event")
     .where({ id: eventId, read_receipt_claimed_at: claimedAt })
     .whereNull("read_receipt_sent_at")
-    .update({ read_receipt_claimed_at: null });
+    .update({
+      read_receipt_claimed_at: null,
+      ...(definitiveFirstFailure ? { read_receipt_retry_until: null } : {}),
+    });
 }
 
 async function claimReadReceipt(
   match: { id: string; status: string },
+  firstAttempt: boolean,
   db: Knex.Transaction | Knex,
 ) {
+  // The database sets the deadline on the first claim and rejects expired claims.
   const claimedAt = new Date();
   const claimExpiredBefore = new Date(claimedAt.getTime() - 5 * 60 * 1000);
   const [receipt] = await db("dossier_cnpn_email_sent_event")
@@ -130,6 +139,7 @@ async function claimReadReceipt(
       readReceipt: {
         eventId: receipt.id,
         claimedAt,
+        firstAttempt,
         sentByEmail: receipt.sent_by_email,
         dossierId: receipt.dossier,
         subject: receipt.subject,

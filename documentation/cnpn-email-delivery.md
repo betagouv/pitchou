@@ -91,6 +91,20 @@ restent des protections distinctes.
 
 ## Ouverture et lecture
 
+Pitchou peut reprendre l’envoi de l’accusé de lecture si Brevo signale à nouveau
+l’ouverture du mail. La première tentative fixe une échéance de 25 minutes
+(`read_receipt_retry_until`). Après cette échéance, Pitchou continue d’enregistrer
+les ouvertures et les confirmations tardives sans renvoyer l’accusé. Un refus
+explicite de la première tentative efface l’échéance. Un refus ultérieur ne permet
+pas d’écarter la prise en charge d’une tentative précédente restée sans réponse.
+
+La migration clôt les reprises pour les mails déjà ouverts sans confirmation
+d’accusé. Les anciennes données ne permettent pas de distinguer un envoi resté
+sans réponse d’une absence de tentative. Vérifier ces cas dans Brevo avant tout
+renvoi manuel. Le déclencheur PostgreSQL protège aussi les anciennes instances
+pendant le déploiement. Conserver la migration en cas de retour à la version
+applicative précédente pour préserver les échéances.
+
 Dans l’administration, les onglets « Historique » et « Informations » indiquent quand
 Pitchou a enregistré la confirmation de prise en charge de l’accusé de lecture par Brevo.
 Si la première réponse a été perdue, Brevo peut confirmer une tentative antérieure lors

@@ -65,6 +65,8 @@ export async function processDossierCnpnEmailBrevoEvent(
     await releaseDossierCnpnEmailReadReceipt(
       recorded.readReceipt.eventId,
       recorded.readReceipt.claimedAt,
+      directDatabaseConnection,
+      recorded.readReceipt.firstAttempt && isDefinitiveEmailSendFailure(error),
     ).catch(() => {});
     throw error;
   }
