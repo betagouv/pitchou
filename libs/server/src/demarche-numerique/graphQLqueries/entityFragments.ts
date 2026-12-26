@@ -19,7 +19,7 @@ fragment PersonneMoraleFragment on PersonneMorale {
 }
 fragment PersonneMoraleIncompleteFragment on PersonneMoraleIncomplete { siret }
 fragment PersonnePhysiqueFragment on PersonnePhysique { civilite nom prenom email }
-fragment FileFragment on File { filename contentType checksum url createdAt }
+fragment FileFragment on File { filename contentType checksum url createdAt byteSizeBigInt }
 fragment AddressFragment on Address {
   label
   streetAddress
