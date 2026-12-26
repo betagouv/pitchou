@@ -77,6 +77,8 @@ async function publishNotification(notification: DossierNotification): Promise<v
       const { fetchDossierFullSnapshot } = await import("./dossier.ts");
       if (capabilities !== store.capabilities) return;
       const fresh = await fetchDossierFullSnapshot(notification.dossier);
+      // A restricted reader who no longer follows the dossier gets no personal notification.
+      if (fresh.access === "lecture" && !fresh.notificationSnapshot) return;
       if (
         fresh.notificationSnapshot &&
         fresh.notificationSnapshot !== cached.notificationSnapshot &&
@@ -85,11 +87,18 @@ async function publishNotification(notification: DossierNotification): Promise<v
       )
         return;
     } catch {
-      if (capabilities === store.capabilities)
-        store.errors.add({
-          message:
-            "Impossible d'actualiser les valeurs du dossier. Actualisez les modifications avant de les valider.",
-        });
+      if (capabilities !== store.capabilities) return;
+      // A denied detail read evicts both copies. Only transient failures on a
+      // still-cached dossier should retain unread changes for a retry.
+      if (
+        !store.fullDossiers.has(notification.dossier) &&
+        !store.readOnlyDossiers.has(notification.dossier)
+      )
+        return;
+      store.errors.add({
+        message:
+          "Impossible d'actualiser les valeurs du dossier. Actualisez les modifications avant de les valider.",
+      });
     }
   }
   if (capabilities === store.capabilities)
