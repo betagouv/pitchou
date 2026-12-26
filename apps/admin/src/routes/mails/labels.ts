@@ -24,7 +24,7 @@ export const eventLabels: Record<string, string> = {
   created: "Création de la demande d’envoi",
   delivered: "Réception confirmée par le CNPN",
   opened: "Ouverture détectée",
-  read_receipt: "Accusé de lecture envoyé",
+  read_receipt: "Prise en charge de l’accusé de lecture confirmée par Brevo",
   queued: "Mise en file",
   attempted: "Tentative",
   sent: "Pris en charge par Brevo",

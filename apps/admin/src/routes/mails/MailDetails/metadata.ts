@@ -1,5 +1,5 @@
 import type { EmailDetail } from "@pitchou/types/adminEmails.ts";
-import { environmentLabels, formatDate, reasonLabels } from "../labels.ts";
+import { environmentLabels, eventLabels, formatDate, reasonLabels } from "../labels.ts";
 export function mailMetadata(detail: EmailDetail): [string, string][] {
   const row = detail.row;
   const fields: [string, string][] = [
@@ -32,7 +32,9 @@ export function mailMetadata(detail: EmailDetail): [string, string][] {
     fields.push(
       ["Reçu par le CNPN", formatDate(row.delivered_at)],
       ["Ouverture détectée", formatDate(row.opened_at)],
-      ["Accusé de lecture envoyé", formatDate(detail.readReceiptSentAt)],
+      detail.readReceiptSentAt
+        ? [eventLabels.read_receipt, formatDate(detail.readReceiptSentAt)]
+        : ["Accusé de lecture", "Aucune confirmation enregistrée"],
     );
   return fields;
 }

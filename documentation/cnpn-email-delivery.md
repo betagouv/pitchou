@@ -91,6 +91,11 @@ restent des protections distinctes.
 
 ## Ouverture et lecture
 
+Dans l’administration, les onglets « Historique » et « Informations » indiquent quand
+Pitchou a enregistré la confirmation de prise en charge de l’accusé de lecture par Brevo.
+Si la première réponse a été perdue, Brevo peut confirmer une tentative antérieure lors
+d’une nouvelle demande. Cette date ne prouve pas la distribution de l’accusé à l’instructeur.
+
 Brevo mesure le chargement d'une image de suivi, pas la lecture humaine. Le logiciel de
 messagerie peut bloquer les images et les réglages Brevo peuvent limiter le suivi. Sans
 événement d'ouverture dans Brevo, Pitchou ne peut pas retrouver une date de lecture.

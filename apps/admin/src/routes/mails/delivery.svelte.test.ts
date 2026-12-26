@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 import { cleanup, render } from "@testing-library/svelte";
 import type { EmailDetail } from "@pitchou/types/adminEmails.ts";
 import MailDetails from "./MailDetails.svelte";
+import { formatDate } from "./labels.ts";
 
 afterEach(cleanup);
 const detail: EmailDetail = {
@@ -83,4 +84,48 @@ test("notification details show the reported failure reason as text and preserve
     .toBeVisible();
   await expect.element(page.getByText(reason, { exact: true })).toBeVisible();
   expect(document.querySelector(".mail-timeline img")).toBeNull();
+});
+
+test("CNPN history and information show when Brevo acceptance of the receipt was confirmed", async () => {
+  const confirmedAt = "2026-10-23T06:12:00Z";
+  const label = "Prise en charge de l’accusé de lecture confirmée par Brevo";
+  render(MailDetails, {
+    detail: {
+      ...detail,
+      row: { ...detail.row, opened_at: "2026-10-23T06:05:00Z" },
+      readReceiptSentAt: confirmedAt,
+      history: [
+        {
+          id: "receipt",
+          notification_id: detail.row.id,
+          event: "read_receipt",
+          environment: detail.row.environment,
+          occurred_at: confirmedAt,
+          attempt: 0,
+          details: {},
+        },
+      ],
+    },
+    onClose: vi.fn(),
+    trigger: null,
+  });
+
+  const timeline = page.getByRole("list", { name: "Historique du mail" });
+  await expect.element(timeline.getByText(label)).toBeVisible();
+  await expect.element(timeline).toMatchTextContent(formatDate(confirmedAt));
+  await page.getByRole("tab", { name: "Informations" }).click();
+  await expect.element(page.getByText(label)).toBeVisible();
+  expect(page.getByText(label).element().nextElementSibling?.textContent).toBe(
+    formatDate(confirmedAt),
+  );
+});
+
+test("an opening alone does not confirm the read receipt", async () => {
+  render(MailDetails, {
+    detail: { ...detail, row: { ...detail.row, opened_at: "2026-10-23T06:05:00Z" } },
+    onClose: vi.fn(),
+    trigger: null,
+  });
+  await page.getByRole("tab", { name: "Informations" }).click();
+  await expect.element(page.getByText("Aucune confirmation enregistrée")).toBeVisible();
 });
