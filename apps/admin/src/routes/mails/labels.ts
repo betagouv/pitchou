@@ -25,6 +25,7 @@ export const eventLabels: Record<string, string> = {
   delivered: "Réception confirmée par le CNPN",
   opened: "Ouverture détectée",
   read_receipt: "Prise en charge de l’accusé de lecture confirmée par Brevo",
+  read_receipt_retry_expired: "Accusé de lecture non confirmé à la fin du délai de reprise",
   queued: "Mise en file",
   attempted: "Tentative",
   sent: "Pris en charge par Brevo",

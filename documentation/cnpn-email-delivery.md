@@ -110,6 +110,12 @@ Pitchou a enregistré la confirmation de prise en charge de l’accusé de lectu
 Si la première réponse a été perdue, Brevo peut confirmer une tentative antérieure lors
 d’une nouvelle demande. Cette date ne prouve pas la distribution de l’accusé à l’instructeur.
 
+Si l’accusé reste sans confirmation après la fin des reprises automatiques et qu’aucune
+tentative n’est en cours, l’historique affiche l’échéance enregistrée. Pour les anciens
+mails, cette date peut correspondre à la migration. Elle ne prouve ni un envoi ni un échec.
+Vérifier la prise en charge dans Brevo avant tout renvoi. Si une confirmation arrive
+plus tard, elle remplace cette indication au prochain chargement des détails.
+
 Brevo mesure le chargement d'une image de suivi, pas la lecture humaine. Le logiciel de
 messagerie peut bloquer les images et les réglages Brevo peuvent limiter le suivi. Sans
 événement d'ouverture dans Brevo, Pitchou ne peut pas retrouver une date de lecture.

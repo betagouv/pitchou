@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
 import type { EmailDetail, EmailRow } from "@pitchou/types/adminEmails.ts";
+import { READ_RECEIPT_CLAIM_MS } from "../dossier_cnpn_email/brevo.ts";
 import { emailPreviewHtml } from "./preview.ts";
 import { emailRows } from "./query.ts";
 import { notificationDeliveryIssues } from "./issues.ts";
@@ -67,19 +68,33 @@ async function cnpnDetail(row: EmailRow, db: Knex.Transaction): Promise<EmailDet
       "attachment_ids",
       "attachment_names",
       "read_receipt_sent_at",
+      "read_receipt_retry_until",
+      "read_receipt_claimed_at",
       "delivery_failed_at",
       "delivery_failure_event",
       "delivery_failure_reason",
       "failure_notification_sent_at",
       "failure_notification_uncertain_at",
     );
-  // These are existing timestamps, not a reconstructed attempt history.
+  const now = Date.now();
+  const deadline = stored.read_receipt_retry_until;
+  // A retry started just before the deadline can still confirm acceptance.
+  const expired =
+    row.status === "sent" &&
+    row.opened_at &&
+    !stored.read_receipt_sent_at &&
+    deadline &&
+    +deadline <= now &&
+    (!stored.read_receipt_claimed_at ||
+      +stored.read_receipt_claimed_at < now - READ_RECEIPT_CLAIM_MS);
+  // The deadline records when retries closed, even for legacy mail with no known attempt.
   const history = [
     ["created", row.created_at],
     ["sent", row.sent_at],
     ["delivered", row.delivered_at],
     ["opened", row.opened_at],
     ["read_receipt", stored.read_receipt_sent_at],
+    ["read_receipt_retry_expired", expired ? deadline : null],
     [stored.delivery_failure_event ?? "delivery_failed", stored.delivery_failed_at],
     ["failure_notification", stored.failure_notification_sent_at],
     ["failure_notification_uncertain", stored.failure_notification_uncertain_at],
