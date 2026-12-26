@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { RequestError } from "#lib/shared/http.ts";
 import { store } from "#lib/state/store.svelte.ts";
 import { fakeDossierFull } from "../../../routes/fakeDossier.ts";
 import { getDossierFull, refreshDossierFull } from "../dossier.ts";
@@ -135,3 +136,38 @@ test.each(["complet", "lecture_complete"] as const)(
     expect(fetch).toHaveBeenLastCalledWith(id, false);
   },
 );
+
+test.each([401, 403, 404])(
+  "a %s detail response prevents an older notification from restoring unread changes",
+  async (status) => {
+    store.capabilities = {
+      recupérerDossierComplet: vi
+        .fn()
+        .mockResolvedValueOnce(body("complet", "Description", ["r1"]))
+        .mockRejectedValueOnce(new RequestError(status, "Unavailable")),
+      listerNotifications: vi.fn().mockResolvedValue([notice(["r2"])]),
+    };
+    await refreshDossierFull(id);
+    expect(store.notificationByDossier.has(id)).toBe(true);
+    await refreshNotifications(id);
+    expect(store.fullDossiers.has(id)).toBe(false);
+    expect(store.dossierSummaries.has(id)).toBe(false);
+    expect(store.errors.size).toBe(0);
+    expect(store.notificationByDossier.has(id)).toBe(false);
+  },
+);
+
+test("an acknowledgment cannot restore a restricted reader's notification after unfollowing", async () => {
+  const restricted = fakeDossierFull({ id, access: "lecture", notificationSnapshot: undefined });
+  store.capabilities = {
+    recupérerDossierComplet: vi
+      .fn()
+      .mockResolvedValueOnce(body("lecture", "Description", ["r1"]))
+      .mockResolvedValueOnce(restricted),
+    updateNotificationForDossier: vi.fn().mockResolvedValue(notice(["r2"])),
+  };
+  await refreshDossierFull(id);
+  await updateNotificationForDossier({ dossier: id, arrival: true });
+  expect(store.readOnlyDossiers.get(id)).toBe(restricted);
+  expect(store.notificationByDossier.has(id)).toBe(false);
+});
