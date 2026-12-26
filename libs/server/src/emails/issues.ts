@@ -8,6 +8,7 @@ import {
   type EmailMessage,
 } from "../emails.ts";
 import { assertStagingRecipients, StagingEmailSuppressedError } from "./recipients.ts";
+import { getEmailEnvironmentTag, isEmailDeliveryDisabled } from "./delivery.ts";
 
 export const TECH_EMAIL = "tech@pitchou.beta.gouv.fr";
 export const ISSUE_NOTIFICATION_TAG = "pitchou-email-issue";
@@ -31,7 +32,7 @@ export async function reportEmailIssue(
   options: { db?: Knex; send?: (message: EmailMessage) => Promise<unknown> } = {},
 ): Promise<"processed" | "retry"> {
   // Test servers must not send alerts either. Staging retains its exact-address allowlist.
-  if (process.env.PITCHOU_EMAIL_DELIVERY_DISABLED === "true") return "processed";
+  if (isEmailDeliveryDisabled()) return "processed";
   try {
     assertStagingRecipients([TECH_EMAIL]);
   } catch (error) {
@@ -132,7 +133,6 @@ export async function retryEmailIssues(
   options: Parameters<typeof reportEmailIssue>[1] & { dryRun?: boolean } = {},
 ) {
   const db = options.db ?? directDatabaseConnection;
-  const { getEmailEnvironmentTag } = await import("./delivery.ts");
   const rows = await db("email_issue_notification")
     .whereNull("sent_at")
     .whereNull("uncertain_at")

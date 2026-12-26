@@ -1,6 +1,6 @@
 import { StagingEmailSuppressedError } from "./emails/recipients.ts";
 import { createHash } from "node:crypto";
-import { sendBrevoEmail } from "./emails/delivery.ts";
+import { EmailDeliveryDisabledError, sendBrevoEmail } from "./emails/delivery.ts";
 import { base64MimeBytes } from "@pitchou/common/emailSize.ts";
 export { MAX_EMAIL_BYTES, base64MimeBytes } from "@pitchou/common/emailSize.ts";
 export { getEmailEnvironmentTag, EMAIL_ENVIRONMENT_TAG_PREFIX } from "./emails/delivery.ts";
@@ -49,7 +49,9 @@ export function estimateEmailBytes({
 }
 
 export function isDefinitiveEmailSendFailure(value: unknown): boolean {
-  if (value instanceof StagingEmailSuppressedError) return true;
+  if (value instanceof StagingEmailSuppressedError || value instanceof EmailDeliveryDisabledError) {
+    return true;
+  }
   if (value instanceof Error && value.message === "Missing BREVO_API_KEY environment variable") {
     return true;
   }
