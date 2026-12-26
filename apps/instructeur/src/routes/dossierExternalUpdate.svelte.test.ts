@@ -159,3 +159,27 @@ test("a failed save rolls back its own champ only, not one saved meanwhile", asy
   expect(current?.enjeu).toBe(false);
   expect(current?.onagre_demande_identifier).toBe("2026-01");
 });
+
+test("rapid échéance edits stay visible and reach the server in order", async () => {
+  const first = Promise.withResolvers<void>();
+  modifierDossier.mockReturnValueOnce(first.promise);
+  setDossierFull(fakeDossierFull({ id: DOSSIER_ID }));
+  render(PageDossier, dossierPageProps(DOSSIER_ID));
+  const input = await screen.findByLabelText<HTMLInputElement>("Prochaine échéance");
+
+  await fireEvent.input(input, { target: { value: "10/09/2026" } });
+  await fireEvent.input(input, { target: { value: "11/09/2026" } });
+  await fireEvent.input(input, { target: { value: "10/09/2026" } });
+  expect(input.value).toBe("10/09/2026");
+  expect(modifierDossier).toHaveBeenCalledOnce();
+  first.resolve();
+
+  await waitFor(() => expect(modifierDossier).toHaveBeenCalledTimes(3));
+  expect(modifierDossier.mock.calls).toEqual(
+    ["10", "11", "10"].map((day) => [
+      DOSSIER_ID,
+      { next_due_date: new Date(`2026-09-${day}T00:00:00`) },
+    ]),
+  );
+  expect(input.value).toBe("10/09/2026");
+});

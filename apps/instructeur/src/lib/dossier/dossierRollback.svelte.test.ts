@@ -99,8 +99,9 @@ test.each([true, false])(
     const { id, fail } = startSave(fromList);
     const date = new Date("2026-10-01");
     store.capabilities.modifierDossier = vi.fn().mockResolvedValue(undefined);
-    await updateDossierNextDueDate(id, date);
+    const saving = updateDossierNextDueDate(id, date);
     await fail();
+    await saving;
     expect(store.fullDossiers.get(id)?.next_due_date).toEqual(date);
     expect(store.dossierSummaries.get(id)?.next_due_date).toEqual(date);
   },

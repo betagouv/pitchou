@@ -1,3 +1,4 @@
+import { captureDeadlineRead, forgetDeadline, saveDeadline } from "./dossier/deadlines.ts";
 import { RequestError } from "#lib/shared/http.ts";
 import { store, setDossierFull } from "#lib/state/store.svelte.ts";
 import { enqueueNotificationRequest, formatNotification } from "./notification.ts";
@@ -55,13 +56,21 @@ export function updateDossier(dossier: DossierFull, updates: Partial<DossierFull
   recordLocalWrite(dossier.id);
   setDossierFull(updatedDossier);
 
-  return store.capabilities.modifierDossier(dossier.id, updates).catch((err) => {
+  const modify = store.capabilities.modifierDossier;
+  const save = () => modify(dossier.id, updates);
+  const saving =
+    updates.next_due_date === undefined
+      ? save()
+      : saveDeadline(dossier.id, updates.next_due_date, dossier.next_due_date, save);
+  return saving.catch((err) => {
     // On error, roll back the champs of this save only: restoring the whole
     // pre-save snapshot would also revert what another save merged meanwhile.
     const current = store.fullDossiers.get(dossier.id);
     if (scope.current() && current && current.access === dossier.access) {
       const keys = Object.keys(updates) as (keyof DossierFull)[];
-      const unchanged = keys.filter((key) => current[key] === updatedDossier[key]);
+      const unchanged = keys.filter(
+        (key) => key !== "next_due_date" && current[key] === updatedDossier[key],
+      );
       if (unchanged.length === 0) throw err;
       const revertedChamps = Object.fromEntries(unchanged.map((key) => [key, dossier[key]]));
       recordLocalWrite(dossier.id);
@@ -86,7 +95,7 @@ export function updateDossierNextDueDate(
   if (!store.capabilities.modifierDossier)
     throw new TypeError(`Capability modifierDossier manquante`);
 
-  const scope = rollbackScope(id);
+  const modify = store.capabilities.modifierDossier;
   const summary = store.dossierSummaries.get(id);
   const full = store.fullDossiers.get(id);
 
@@ -98,32 +107,12 @@ export function updateDossierNextDueDate(
     store.fullDossiers.set(id, { ...full, next_due_date: nextDueDate });
   }
 
-  return store.capabilities.modifierDossier(id, { next_due_date: nextDueDate }).catch((err) => {
-    if (!scope.current()) throw err;
-    const shown = scope.summary();
-    if (
-      summary &&
-      shown &&
-      shown.access === summary.access &&
-      shown.next_due_date === nextDueDate
-    ) {
-      store.dossierSummaries.set(
-        id,
-        Object.freeze({ ...shown, next_due_date: summary.next_due_date }),
-      );
-    }
-    const current = store.fullDossiers.get(id);
-    if (
-      full &&
-      current &&
-      current.access === full.access &&
-      current.next_due_date === nextDueDate
-    ) {
-      recordLocalWrite(id);
-      store.fullDossiers.set(id, { ...current, next_due_date: full.next_due_date });
-    }
-    throw err;
-  });
+  return saveDeadline(
+    id,
+    nextDueDate,
+    summary ? summary.next_due_date : (full?.next_due_date ?? null),
+    () => modify(id, { next_due_date: nextDueDate }),
+  );
 }
 
 // Reopening waits for the server's current access decision.
@@ -151,7 +140,8 @@ export async function fetchDossierFullSnapshot(
   if (!capabilities.recupérerDossierComplet)
     throw new TypeError(`Capability recupérerDossierComplet manquante`);
 
-  const dossierFull = await capabilities
+  const reconcileDeadline = captureDeadlineRead(id);
+  let dossierFull = await capabilities
     .recupérerDossierComplet(id, readOnly)
     .catch((failure: unknown) => {
       if (
@@ -160,6 +150,7 @@ export async function fetchDossierFullSnapshot(
         [401, 403, 404].includes(failure.status)
       ) {
         editedSnapshots.delete(id);
+        forgetDeadline(id);
         store.fullDossiers.delete(id);
         store.readOnlyDossiers.delete(id);
         store.dossierSummaries.delete(id);
@@ -169,6 +160,8 @@ export async function fetchDossierFullSnapshot(
     });
   if (capabilities !== store.capabilities)
     throw new Error("La session a changé pendant le chargement du dossier.");
+
+  if (dossierFull.access !== "complet") forgetDeadline(id);
 
   if ((localWriteVersions.get(id) ?? 0) !== writeVersion) {
     // Preserve cached local edits. An empty preview cache has no edits to protect
@@ -191,6 +184,7 @@ export async function fetchDossierFullSnapshot(
     }
   } else {
     editedSnapshots.delete(id);
+    if (dossierFull.access === "complet") dossierFull = reconcileDeadline(dossierFull);
     setDossierFull(dossierFull);
   }
   registerReviewSnapshot(dossierFull);
