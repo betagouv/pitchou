@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { processDossierCnpnEmailBrevoEvent } from "@pitchou/server/cnpnEmailBrevo.ts";
 import { directDatabaseConnection as db } from "@pitchou/server/database.ts";
 import * as receipts from "@pitchou/server/database/dossier_cnpn_email.ts";
+import { emailFilters, emailOverview } from "@pitchou/server/database/email_monitoring.ts";
 import * as emails from "@pitchou/server/emails.ts";
 import {
   down,
@@ -34,6 +35,43 @@ test("a late opening cannot resend a receipt after the provider response was los
   advanceTo(35);
   expect(await replay()).toBe("processed");
   expect(send).toHaveBeenCalledOnce();
+});
+
+async function receiptHistory(id: string) {
+  const filters = emailFilters(new URLSearchParams({ email: `cnpn:${id}` }));
+  const { detail } = await emailOverview(filters, db);
+  return detail!.history.filter(({ event }) => event.startsWith("read_receipt"));
+}
+
+test("Admin shows the expired deadline without needing another opening", async () => {
+  const { id, replay, send, advanceTo, row } = await setupReceipt();
+  send.mockRejectedValueOnce(new TypeError("Lost response"));
+  await expect(replay()).rejects.toThrow("Lost response");
+  const deadline = (await row()).read_receipt_retry_until;
+  advanceTo(24);
+  expect(await receiptHistory(id)).toEqual([]);
+  advanceTo(25);
+  expect(await receiptHistory(id)).toMatchObject([
+    { event: "read_receipt_retry_expired", occurred_at: deadline },
+  ]);
+  expect(send).toHaveBeenCalledOnce();
+});
+
+test("Admin waits for an active receipt claim and honours late confirmation", async () => {
+  const { id, replay, send, advanceTo, row } = await setupReceipt();
+  send.mockRejectedValueOnce(new TypeError("Lost response"));
+  await expect(replay()).rejects.toThrow("Lost response");
+  advanceTo(24);
+  vi.spyOn(receipts, "markDossierCnpnEmailReadReceiptSent").mockRejectedValueOnce(
+    new Error("DB error"),
+  );
+  await expect(replay()).rejects.toThrow("DB error");
+  advanceTo(26);
+  expect(await receiptHistory(id)).toEqual([]);
+  advanceTo(30);
+  expect(await receiptHistory(id)).toMatchObject([{ event: "read_receipt_retry_expired" }]);
+  await receipts.markDossierCnpnEmailReadReceiptSent(id, (await row()).read_receipt_claimed_at, db);
+  expect(await receiptHistory(id)).toMatchObject([{ event: "read_receipt" }]);
 });
 
 const refusal = Object.assign(new Error("Refused"), { response: { status: 403 } });

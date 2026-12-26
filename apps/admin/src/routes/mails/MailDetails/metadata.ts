@@ -32,9 +32,19 @@ export function mailMetadata(detail: EmailDetail): [string, string][] {
     fields.push(
       ["Reçu par le CNPN", formatDate(row.delivered_at)],
       ["Ouverture détectée", formatDate(row.opened_at)],
-      detail.readReceiptSentAt
-        ? [eventLabels.read_receipt, formatDate(detail.readReceiptSentAt)]
-        : ["Accusé de lecture", "Aucune confirmation enregistrée"],
+      readReceiptMetadata(detail),
     );
   return fields;
+}
+
+function readReceiptMetadata(detail: EmailDetail): [string, string] {
+  if (detail.readReceiptSentAt)
+    return [eventLabels.read_receipt, formatDate(detail.readReceiptSentAt)];
+  if (detail.history.some(({ event }) => event === "read_receipt_retry_expired")) {
+    return [
+      "Accusé de lecture",
+      "Reprises automatiques terminées. Vérifier la prise en charge dans Brevo.",
+    ];
+  }
+  return ["Accusé de lecture", "Aucune confirmation enregistrée"];
 }

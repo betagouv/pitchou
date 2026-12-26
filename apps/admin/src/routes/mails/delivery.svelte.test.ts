@@ -86,21 +86,19 @@ test("notification details show the reported failure reason as text and preserve
   expect(document.querySelector(".mail-timeline img")).toBeNull();
 });
 
-test("CNPN history and information show when Brevo acceptance of the receipt was confirmed", async () => {
-  const confirmedAt = "2026-10-23T06:12:00Z";
-  const label = "Prise en charge de l’accusé de lecture confirmée par Brevo";
+function renderReceipt(event: "read_receipt" | "read_receipt_retry_expired", occurredAt: string) {
   render(MailDetails, {
     detail: {
       ...detail,
       row: { ...detail.row, opened_at: "2026-10-23T06:05:00Z" },
-      readReceiptSentAt: confirmedAt,
+      readReceiptSentAt: event === "read_receipt" ? occurredAt : null,
       history: [
         {
           id: "receipt",
           notification_id: detail.row.id,
-          event: "read_receipt",
+          event,
           environment: detail.row.environment,
-          occurred_at: confirmedAt,
+          occurred_at: occurredAt,
           attempt: 0,
           details: {},
         },
@@ -110,7 +108,13 @@ test("CNPN history and information show when Brevo acceptance of the receipt was
     trigger: null,
   });
 
-  const timeline = page.getByRole("list", { name: "Historique du mail" });
+  return page.getByRole("list", { name: "Historique du mail" });
+}
+
+test("CNPN history and information show when Brevo acceptance of the receipt was confirmed", async () => {
+  const confirmedAt = "2026-10-23T06:12:00Z";
+  const label = "Prise en charge de l’accusé de lecture confirmée par Brevo";
+  const timeline = renderReceipt("read_receipt", confirmedAt);
   await expect.element(timeline.getByText(label)).toBeVisible();
   await expect.element(timeline).toMatchTextContent(formatDate(confirmedAt));
   await page.getByRole("tab", { name: "Informations" }).click();
@@ -118,6 +122,21 @@ test("CNPN history and information show when Brevo acceptance of the receipt was
   expect(page.getByText(label).element().nextElementSibling?.textContent).toBe(
     formatDate(confirmedAt),
   );
+});
+
+test("Admin shows the receipt deadline and directs staff to Brevo without asserting a send", async () => {
+  const deadline = "2026-10-23T06:30:00Z";
+  const timeline = renderReceipt("read_receipt_retry_expired", deadline);
+  await expect
+    .element(timeline.getByText("Accusé de lecture non confirmé à la fin du délai de reprise"))
+    .toBeVisible();
+  await expect.element(timeline).toMatchTextContent(formatDate(deadline));
+  await page.getByRole("tab", { name: "Informations" }).click();
+  await expect
+    .element(
+      page.getByText("Reprises automatiques terminées. Vérifier la prise en charge dans Brevo."),
+    )
+    .toBeVisible();
 });
 
 test("an opening alone does not confirm the read receipt", async () => {

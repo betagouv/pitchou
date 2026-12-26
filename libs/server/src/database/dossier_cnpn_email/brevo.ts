@@ -5,6 +5,8 @@ import type { DossierCnpnEmailBrevoEvent } from "../../cnpnEmailBrevo.ts";
 import { recordDeliveryFailure, type FailureNotification } from "./failure.ts";
 import { eligibleCnpnSender } from "./sender.ts";
 
+export const READ_RECEIPT_CLAIM_MS = 5 * 60_000;
+
 export async function recordDossierCnpnEmailBrevoEvent(
   event: DossierCnpnEmailBrevoEvent,
   db: Knex.Transaction | Knex = directDatabaseConnection,
@@ -116,7 +118,7 @@ async function claimReadReceipt(
 ) {
   // The database sets the deadline on the first claim and rejects expired claims.
   const claimedAt = new Date();
-  const claimExpiredBefore = new Date(claimedAt.getTime() - 5 * 60 * 1000);
+  const claimExpiredBefore = new Date(claimedAt.getTime() - READ_RECEIPT_CLAIM_MS);
   const [receipt] = await db("dossier_cnpn_email_sent_event")
     .where(match)
     .whereExists(eligibleCnpnSender(db))
