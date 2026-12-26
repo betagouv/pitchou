@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
+import type { ChampFormulaire88444 } from "@pitchou/types/API_Pitchou.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { DossierDS88444 } from "@pitchou/types/demarche-numerique/apiSchema.ts";
 import { synchronizeFichiersPiecesJointesPetitionnaireFromDS88444 as synchronize } from "@pitchou/server/database/edge_dossier__fichier_pieces_jointes_petitionnaire.ts";
@@ -8,6 +9,48 @@ import { getTestS3 } from "../setup/s3.ts";
 import { createDossier } from "../factories/dossier.ts";
 import { createFichierS3 } from "../factories/fichier.ts";
 import { s3HasKey } from "../helpers/fileStorage.ts";
+import { getPiecesJointesPetitionnaire88444 } from "../../../../libs/worker/synchronization-ds/synchronization-dossier-88444.ts";
+
+test("the same attachment in two DN fields creates one history entry per dossier", async () => {
+  const file = await createFichierS3(db, await getTestS3());
+  const checksum = randomUUID();
+  await db("file").where({ id: file.id }).update({ demarche_numerique_checksum: checksum });
+  const a = (await createDossier(db)).id as DossierId;
+  const b = (await createDossier(db)).id as DossierId;
+  const fields: ChampFormulaire88444[] = ["Diagnostic écologique", "Plan des installations"];
+  const mapping = new Map(fields.map((field) => [field, field]));
+  const attachment = { filename: file.name, contentType: "application/pdf", checksum };
+  const descriptions = [1, 2].map((number) => ({
+    number,
+    champs: fields.map((id) => ({ id, label: id, files: [attachment] })),
+    annotations: [],
+  })) as unknown as DossierDS88444[];
+  const ids = new Map([
+    [1, a],
+    [2, b],
+  ]);
+  const sync = async () => {
+    const files = await getPiecesJointesPetitionnaire88444(descriptions, mapping, fields, db);
+    const candidates = new Map([
+      [a, files.get(1)!],
+      [b, files.get(2)!],
+    ]);
+    return synchronize(candidates, descriptions, ids, mapping, fields, db);
+  };
+
+  expect(await sync()).toEqual(new Set([a, b]));
+  expect(await sync()).toEqual(new Set());
+  const actions = await db("action_dossier")
+    .where({ type: "piece_jointe_importee" })
+    .orderBy("dossier");
+  expect(actions.map(({ dossier }) => dossier)).toEqual([a, b]);
+  for (const action of actions) {
+    expect(action.data).toMatchObject({
+      notification: true,
+      notification_field: `piece:${file.id}`,
+    });
+  }
+});
 
 test("keeps a deduplicated file transferred from dossier A to B in one sync batch", async () => {
   const a = (await createDossier(db)).id as DossierId;
