@@ -1,4 +1,4 @@
-import { collectFileChecksums } from "./edge_dossier__fichier_pieces_jointes_petitionnaire/candidates.ts";
+import { collectExpectedFiles } from "./edge_dossier__fichier_pieces_jointes_petitionnaire/candidates.ts";
 import {
   insertFileEdges,
   logRemovedFiles,
@@ -35,14 +35,18 @@ export async function synchronizeFichiersPiecesJointesPetitionnaireFromDS88444(
         trx,
       ),
     );
-  const { dossierIds, checksumsByDossier } = collectFileChecksums(
+  const expectedFiles = collectExpectedFiles(
     dossiersDS,
     dossierIdByDS_number,
     pitchouKeyToChampDS,
     fieldsWithPiecesJointes,
   );
-  //console.log('dossierIds', dossierIds)
-  //console.log('checksumsDS', checksumsDS)
+  // Keep previous attachments until all replacements are available for this dossier.
+  const completeDossierIds: DossierId[] = [];
+  for (const [id, { count }] of expectedFiles) {
+    const received = fichiersPiecesJointesPetitionnaireByDossierId.get(id)?.length ?? 0;
+    if (received === count) completeDossierIds.push(id);
+  }
 
   // Compare each dossier with its own files, even when two dossiers share a checksum.
   const existingFileEdges = await databaseConnection(
@@ -55,9 +59,9 @@ export async function synchronizeFichiersPiecesJointesPetitionnaireFromDS88444(
       "f.demarche_numerique_checksum as checksum",
     ])
     .innerJoin("file as f", "f.id", "a.fichier")
-    .whereIn("a.dossier", [...dossierIds]);
+    .whereIn("a.dossier", completeDossierIds);
   const edgesToDelete = existingFileEdges.filter(
-    (edge) => !checksumsByDossier.get(edge.dossier)?.has(edge.checksum),
+    (edge) => !expectedFiles.get(edge.dossier)?.checksums.has(edge.checksum),
   );
 
   if (edgesToDelete.length > 0) {

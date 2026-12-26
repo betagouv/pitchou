@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import type { ChampFormulaire88444 } from "@pitchou/types/API_Pitchou.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { DossierDS88444 } from "@pitchou/types/demarche-numerique/apiSchema.ts";
@@ -10,6 +10,83 @@ import { createDossier } from "../factories/dossier.ts";
 import { createFichierS3 } from "../factories/fichier.ts";
 import { s3HasKey } from "../helpers/fileStorage.ts";
 import { getPiecesJointesPetitionnaire88444 } from "../../../../libs/worker/synchronization-ds/synchronization-dossier-88444.ts";
+import downloadFichierDS from "../../../../libs/worker/synchronization-ds/downloadFichierDS.ts";
+
+vi.mock("../../../../libs/worker/synchronization-ds/downloadFichierDS.ts", () => ({
+  default: vi.fn(),
+}));
+
+test.each(["total", "partial"])(
+  "keeps the previous attachment after a %s download failure",
+  async (failure) => {
+    const a = (await createDossier(db)).id as DossierId;
+    const b = (await createDossier(db)).id as DossierId;
+    const previous = await createFichierS3(db, await getTestS3());
+    await db("file")
+      .where({ id: previous.id })
+      .update({ demarche_numerique_checksum: randomUUID() });
+    const edges = "edge_dossier__fichier_pieces_jointes_petitionnaire";
+    await db(edges).insert([a, b].map((dossier) => ({ dossier, fichier: previous.id })));
+
+    const fields: ChampFormulaire88444[] = ["Diagnostic écologique", "Plan des installations"];
+    const mapping = new Map(fields.map((field) => [field, field]));
+    const attachment = (filename: string) => ({
+      filename,
+      contentType: "application/pdf",
+      checksum: randomUUID(),
+      createdAt: "2026-01-01",
+      url: `https://example.invalid/${filename}`,
+    });
+    const replacement = attachment("replacement.pdf");
+    const extra = failure === "partial" ? [attachment("extra.pdf")] : [];
+    const descriptions = [
+      {
+        number: 1,
+        champs: [
+          { id: fields[0], label: fields[0], files: extra },
+          { id: fields[1], label: fields[1], files: [...extra, replacement] },
+        ],
+        annotations: [],
+      },
+      { number: 2, champs: [], annotations: [] },
+    ] as unknown as DossierDS88444[];
+    const ids = new Map([
+      [1, a],
+      [2, b],
+    ]);
+    const sync = async () => {
+      const files = await getPiecesJointesPetitionnaire88444(descriptions, mapping, fields, db);
+      const candidates = new Map([...files].map(([number, files]) => [ids.get(number)!, files]));
+      return synchronize(candidates, descriptions, ids, mapping, fields, db);
+    };
+    const download = { content: new ArrayBuffer(16), mediaType: "application/pdf" };
+    onTestFinished(() => {
+      vi.mocked(downloadFichierDS).mockReset();
+    });
+    vi.mocked(downloadFichierDS).mockImplementation(async (url) => {
+      if (url === replacement.url) throw new Error("Download failed");
+      return download;
+    });
+    const changed = await sync();
+    expect(await db(edges).where({ fichier: previous.id }).pluck("dossier")).toEqual([a]);
+    expect(await s3HasKey(previous.key)).toBe(true);
+    expect(changed).toEqual(new Set(failure === "partial" ? [a, b] : [b]));
+    expect(await db("action_dossier").where({ dossier: a }).pluck("type")).toEqual(
+      failure === "partial" ? ["piece_jointe_importee"] : [],
+    );
+
+    vi.mocked(downloadFichierDS).mockResolvedValue(download);
+    expect(await sync()).toEqual(new Set([a]));
+    expect(await sync()).toEqual(new Set());
+    const names = await db(edges)
+      .join("file", "file.id", "fichier")
+      .where({ dossier: a })
+      .pluck("file.name");
+    expect(names.sort()).toEqual([...extra, replacement].map(({ filename }) => filename).sort());
+    expect(await db("action_dossier").where({ dossier: a, type: "champ_modifie" })).toHaveLength(1);
+    await expect.poll(() => s3HasKey(previous.key)).toBe(false);
+  },
+);
 
 test("the same attachment in two DN fields creates one history entry per dossier", async () => {
   const file = await createFichierS3(db, await getTestS3());
