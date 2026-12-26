@@ -171,8 +171,8 @@ few minutes, until the instructeur has migrated.
    nothing, the value is not a URL: stop and check the app's configuration.
 
 4. Note the UTC time (`date -u +%Y-%m-%dT%H:%M:%SZ`), then pause the Démarche Numérique sync and
-   the notification emails. Both apps run `cron.json`, but the admin app keeps
-   `PAUSE_DN_SYNC_AND_EMAILS=true` at all times, so only the instructeur app runs these jobs.
+   the notification emails. Only `PITCHOU_APP=instructeur` runs scheduled workers. Keep
+   `PAUSE_DN_SYNC_AND_EMAILS=true` on admin in case of a rollback to an older version.
    Check it: `scalingo --region osc-secnum-fr1 --app "$ADMIN_APP" env-get PAUSE_DN_SYNC_AND_EMAILS`
    must print `true`; if not, set it first:
    `scalingo --region osc-secnum-fr1 --app "$ADMIN_APP" env-set PAUSE_DN_SYNC_AND_EMAILS=true`.

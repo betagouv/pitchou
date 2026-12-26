@@ -220,6 +220,12 @@ Les déploiements manuels restent une autre voie et ne doivent pas servir à con
 échec. Ne pas déclencher un déploiement ou un reset pour vérifier ce point sans accord.
 Aucun nouveau secret ou deuxième mécanisme de déploiement n'est nécessaire.
 
+Le [planificateur Scalingo](https://doc.scalingo.com/platform/app/task-scheduling/scalingo-scheduler)
+lit le même `cron.json` sur les deux apps. Seule la valeur `PITCHOU_APP=instructeur` lance les
+workers. Si la variable est absente ou incorrecte, les commandes se terminent sans rien lancer.
+Après déploiement, vérifier la valeur sur Instructeur et la présence des résultats dans les
+journaux. Une exécution planifiée visible sur Admin ne signifie pas que le worker a démarré.
+
 Risques applicatifs conservés pour une décision séparée :
 
 - Instructeur applique les migrations à chaque démarrage. Une migration échouée empêche
@@ -233,12 +239,6 @@ Risques applicatifs conservés pour une décision séparée :
 - Le [rollback Scalingo](https://doc.scalingo.com/platform/app/rollback) redéploie une image
   précédente. Il ne constitue pas un rollback de la base ni du bucket. Évaluer les migrations
   déjà appliquées et les sauvegardes avant de revenir sur une version.
-- `cron.json` est commun aux deux apps et les quatre tâches sont effectivement configurées
-  sur les apps admin. Le worker de notifications ignore explicitement `PITCHOU_APP=admin`,
-  mais les autres commandes n'ont pas cette garde. Préparer une modification séparée pour
-  réserver synchronisation, rétention et sessions à instructeur. Le
-  [scheduler Scalingo](https://doc.scalingo.com/platform/app/task-scheduling/scalingo-scheduler)
-  lit automatiquement `cron.json` ; un simple réglage de dashboard ne le remplace pas.
 
 Déplacer les migrations vers un hook et rendre le reset staging explicite demandent une
 coordination des déploiements. Ce travail reste séparé de la remise à niveau CI.
