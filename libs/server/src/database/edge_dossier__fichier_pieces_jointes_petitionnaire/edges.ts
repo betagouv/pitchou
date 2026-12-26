@@ -4,35 +4,20 @@ import type { FileId } from "@pitchou/types/database/public/File.ts";
 import { logActionsDossier } from "../action_dossier.ts";
 
 export async function insertFileEdges(
-  edgesFichierDossierPiecesJointePetitionnaires: { dossier: DossierId; fichier: FileId }[],
+  edges: { dossier: DossierId; fichier: FileId }[],
   dossiersWithNewPiecesJointes: Set<DossierId>,
   databaseConnection: Knex.Transaction | Knex,
 ) {
-  if (edgesFichierDossierPiecesJointePetitionnaires.length > 0) {
-    // The insert ignores conflicts, so the historique must only log the edges
-    // that do not exist yet — every sync run re-submits the same candidates.
-    const existingEdges: { dossier: DossierId; fichier: FileId }[] = await databaseConnection(
+  if (edges.length > 0) {
+    // Several DN fields or overlapping syncs can submit the same link.
+    // Only the insert that creates it should record an import in the history.
+    const newEdges: typeof edges = await databaseConnection(
       "edge_dossier__fichier_pieces_jointes_petitionnaire",
     )
-      .select(["dossier", "fichier"])
-      .whereIn(
-        ["dossier", "fichier"],
-        edgesFichierDossierPiecesJointePetitionnaires.map(({ dossier, fichier }) => [
-          dossier,
-          fichier,
-        ]),
-      );
-    const existingKeys = new Set(
-      existingEdges.map(({ dossier, fichier }) => `${dossier}:${fichier}`),
-    );
-    const newEdges = edgesFichierDossierPiecesJointePetitionnaires.filter(
-      ({ dossier, fichier }) => !existingKeys.has(`${dossier}:${fichier}`),
-    );
-
-    await databaseConnection("edge_dossier__fichier_pieces_jointes_petitionnaire")
-      .insert(edgesFichierDossierPiecesJointePetitionnaires)
+      .insert(edges)
       .onConflict(["dossier", "fichier"])
-      .ignore();
+      .ignore()
+      .returning(["dossier", "fichier"]);
 
     if (newEdges.length > 0) {
       const fileNames = new Map<FileId, string | null>(

@@ -42,6 +42,8 @@ beforeEach(() => {
         sql.startsWith("select")
       )
         rows = edges;
+      if (sql.startsWith('insert into "edge_dossier__fichier_pieces_jointes_petitionnaire"'))
+        rows = edges.length > 0 ? [] : [{ dossier, fichier: file }];
       if (sql.includes('from "file"') && sql.startsWith("select"))
         rows = [{ id: file, name: "plan.pdf" }];
       callback(null, { rows, rowCount: rows.length, command: sql.split(" ")[0].toUpperCase() });
