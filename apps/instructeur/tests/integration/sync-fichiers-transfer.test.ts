@@ -10,15 +10,16 @@ import { createDossier } from "../factories/dossier.ts";
 import { createFichierS3 } from "../factories/fichier.ts";
 import { s3HasKey } from "../helpers/fileStorage.ts";
 import { getPiecesJointesPetitionnaire88444 } from "../../../../libs/worker/synchronization-ds/synchronization-dossier-88444.ts";
-import downloadFichierDS from "../../../../libs/worker/synchronization-ds/downloadFichierDS.ts";
 
-vi.mock("../../../../libs/worker/synchronization-ds/downloadFichierDS.ts", () => ({
-  default: vi.fn(),
-}));
-
-test.each(["total", "partial"])(
-  "keeps the previous attachment after a %s download failure",
-  async (failure) => {
+test.each([
+  { status: 403, bytes: 0, withExtra: false },
+  { status: 403, bytes: 0, withExtra: true },
+  { status: 200, bytes: 15, withExtra: true },
+  { status: 200, bytes: 17, withExtra: false },
+  { status: 206, bytes: 16, withExtra: false },
+])(
+  "keeps the previous attachment on HTTP $status with $bytes bytes (extra file: $withExtra)",
+  async ({ status, bytes, withExtra }) => {
     const a = (await createDossier(db)).id as DossierId;
     const b = (await createDossier(db)).id as DossierId;
     const previous = await createFichierS3(db, await getTestS3());
@@ -33,12 +34,13 @@ test.each(["total", "partial"])(
     const attachment = (filename: string) => ({
       filename,
       contentType: "application/pdf",
+      byteSizeBigInt: "16",
       checksum: randomUUID(),
       createdAt: "2026-01-01",
       url: `https://example.invalid/${filename}`,
     });
     const replacement = attachment("replacement.pdf");
-    const extra = failure === "partial" ? [attachment("extra.pdf")] : [];
+    const extra = withExtra ? [attachment("extra.pdf")] : [];
     const descriptions = [
       {
         number: 1,
@@ -59,23 +61,25 @@ test.each(["total", "partial"])(
       const candidates = new Map([...files].map(([number, files]) => [ids.get(number)!, files]));
       return synchronize(candidates, descriptions, ids, mapping, fields, db);
     };
-    const download = { content: new ArrayBuffer(16), mediaType: "application/pdf" };
+    let retry = false;
     onTestFinished(() => {
-      vi.mocked(downloadFichierDS).mockReset();
+      vi.unstubAllGlobals();
     });
-    vi.mocked(downloadFichierDS).mockImplementation(async (url) => {
-      if (url === replacement.url) throw new Error("Download failed");
-      return download;
+    vi.stubGlobal("fetch", async (request: Request) => {
+      if (!retry && request.url === replacement.url)
+        return new Response(new ArrayBuffer(bytes), { status });
+      return new Response(new ArrayBuffer(16));
     });
     const changed = await sync();
     expect(await db(edges).where({ fichier: previous.id }).pluck("dossier")).toEqual([a]);
     expect(await s3HasKey(previous.key)).toBe(true);
-    expect(changed).toEqual(new Set(failure === "partial" ? [a, b] : [b]));
+    expect(await db("file").where({ name: replacement.filename })).toHaveLength(0);
+    expect(changed).toEqual(new Set(withExtra ? [a, b] : [b]));
     expect(await db("action_dossier").where({ dossier: a }).pluck("type")).toEqual(
-      failure === "partial" ? ["piece_jointe_importee"] : [],
+      withExtra ? ["piece_jointe_importee"] : [],
     );
 
-    vi.mocked(downloadFichierDS).mockResolvedValue(download);
+    retry = true;
     expect(await sync()).toEqual(new Set([a]));
     expect(await sync()).toEqual(new Set());
     const names = await db(edges)

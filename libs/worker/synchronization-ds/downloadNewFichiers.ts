@@ -16,6 +16,7 @@ import type { Knex } from "knex";
 type FichierToDownload = {
   name: string;
   url: string;
+  expectedSize: number;
   media_type: string | null;
   demarche_numerique_checksum: string | null;
   demarche_numerique_created_at: Date | null;
@@ -63,8 +64,9 @@ export default async function downloadNewFichiers(
   const candidateFichiersDB: Map<DossierDS88444["number"], FichierToDownload[]> = new Map(
     [...candidateFichiers].map(([number, fichiers]): [number, FichierToDownload[]] => [
       number,
-      fichiers.map(({ filename, contentType, checksum, createdAt, url }) => ({
+      fichiers.map(({ filename, contentType, checksum, createdAt, url, byteSizeBigInt }) => ({
         name: filename,
+        expectedSize: /^\d+$/u.test(byteSizeBigInt) ? Number(byteSizeBigInt) : NaN,
         media_type: demarcheNumeriqueContentTypeToActualMediaType({ filename, contentType }),
         demarche_numerique_checksum: checksum,
         demarche_numerique_created_at: new Date(createdAt),
@@ -105,7 +107,7 @@ export default async function downloadNewFichiers(
         .map(async ({ number, fichier }) => ({
           number,
           fichier,
-          buffer: await downloadFichier(fichier.url),
+          buffer: await downloadFichier(fichier),
         })),
     );
     for (const { number, fichier, buffer } of downloadedFichiers) {
@@ -138,9 +140,9 @@ export default async function downloadNewFichiers(
   return fichiersByDossier;
 }
 
-async function downloadFichier(url: string) {
+async function downloadFichier({ url, expectedSize }: FichierToDownload) {
   try {
-    const { content } = await downloadFichierDS(url);
+    const { content } = await downloadFichierDS(url, expectedSize);
     return Buffer.from(content);
   } catch (err) {
     if (err instanceof HTTPError) {
