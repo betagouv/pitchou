@@ -6,6 +6,16 @@ import { captureEmail } from "./capture.ts";
 const BREVO_EMAIL_SEND_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
 export const EMAIL_ENVIRONMENT_TAG_PREFIX = "pitchou-env-";
 
+export class EmailDeliveryDisabledError extends Error {
+  constructor() {
+    super("Email delivery is disabled in this environment");
+  }
+}
+
+export function isEmailDeliveryDisabled(): boolean {
+  return process.env.PITCHOU_EMAIL_DELIVERY_DISABLED === "true";
+}
+
 export function getEmailEnvironmentTag(): string {
   const environment =
     process.env.PUBLIC_PITCHOU_ENV === "staging"
@@ -20,9 +30,7 @@ export function sendBrevoEmail({
   tags = [],
   ...payload
 }: Record<string, unknown> & { tags?: string[] }): Promise<BrevoSendResponse> {
-  if (process.env.PITCHOU_EMAIL_DELIVERY_DISABLED === "true") {
-    throw new Error("Email delivery is disabled in this environment");
-  }
+  if (isEmailDeliveryDisabled()) throw new EmailDeliveryDisabledError();
   const captured = captureEmail(payload, tags);
   if (captured) return captured;
   assertStagingEmailPayload(payload);

@@ -62,6 +62,18 @@ test.each(["fermeture", "démontage"])("annule l'envoi en attente lors de la %s"
   expect(sendCnpnEmail).not.toHaveBeenCalled();
 });
 
+test("keeps the draft editable after the countdown when delivery is disabled", async () => {
+  const message = "L'envoi de mails est désactivé dans cet environnement.";
+  vi.mocked(sendCnpnEmail).mockRejectedValueOnce(new RequestError(403, message));
+  render(CnpnEmailModal, { dossier, email: "sender@example.com", followers: [], onClose: vi.fn() });
+  await page.getByRole("button", { name: "Envoyer", exact: true }).click();
+  await vi.advanceTimersByTimeAsync(3000);
+
+  await expect.element(page.getByRole("alert")).toMatchTextContent(message);
+  await page.getByLabelText("Objet").fill("Saisine corrigée");
+  await expect.element(page.getByRole("button", { name: "Envoyer", exact: true })).toBeEnabled();
+});
+
 test("annuler une nouvelle tentative conserve le payload figé et son identifiant", async () => {
   vi.mocked(sendCnpnEmail).mockRejectedValueOnce(
     new RequestError(502, "Réessayez sans modifier le mail."),

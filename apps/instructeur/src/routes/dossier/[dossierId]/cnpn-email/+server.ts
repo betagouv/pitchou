@@ -1,3 +1,4 @@
+import { isEmailDeliveryDisabled } from "@pitchou/server/emails/delivery.ts";
 import { StagingEmailSuppressedError } from "@pitchou/server/emails/recipients.ts";
 import { error, json } from "@sveltejs/kit";
 import { dev } from "$app/env";
@@ -54,6 +55,9 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const pendingAttempt = await getPendingDossierCnpnEmailSendAttempt(dossierId);
   if (pendingAttempt) {
     error(425, "Un envoi est déjà en cours ou doit être vérifié dans Brevo.");
+  }
+  if (isEmailDeliveryDisabled()) {
+    error(403, "L'envoi de mails est désactivé dans cet environnement.");
   }
 
   const files = await getAuthorizedDossierFiles(dossierId, draft.attachmentIds);

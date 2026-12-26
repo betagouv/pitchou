@@ -9,6 +9,8 @@ const { post, json, reportBrevoSendFailure } = vi.hoisted(() => ({
 vi.mock("ky", () => ({ default: { post } }));
 vi.mock("./sendFailure.ts", () => ({ reportBrevoSendFailure }));
 import { sendBrevoEmail } from "./delivery.ts";
+import { isDefinitiveEmailSendFailure } from "../emails.ts";
+import { sendCnpnEmailDeliveryFailure } from "./cnpnFailure.ts";
 
 beforeEach(() => {
   vi.stubEnv("NODE_ENV", "production");
@@ -36,6 +38,19 @@ test("test server overrides prevent all delivery despite inherited credentials a
   } finally {
     fetchSpy.mockRestore();
   }
+});
+
+test("disabled delivery is a definitive failure before contacting the provider", async () => {
+  vi.stubEnv("PITCHOU_EMAIL_DELIVERY_DISABLED", "true");
+  await expect(
+    sendCnpnEmailDeliveryFailure("user@example.com", {
+      eventId: "event",
+      dossierId: 1,
+      subject: "Saisine",
+      reason: "Rejet",
+    }),
+  ).rejects.toSatisfy(isDefinitiveEmailSendFailure);
+  expect(post).not.toHaveBeenCalled();
 });
 
 test("reports API errors while preserving the original failure if alerting also fails", async () => {
