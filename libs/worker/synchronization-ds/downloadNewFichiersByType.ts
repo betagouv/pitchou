@@ -15,7 +15,7 @@ export async function downloadNewFichiersFromChampId(
     findCandidateFichiersToDownload(dossiers, champDescriptorId);
 
   if (candidateFichiers.size > 0) {
-    return downloadNewFichiers(candidateFichiers, synchronizationTransactionDS);
+    return downloadNewFichiers(candidateFichiers, synchronizationTransactionDS, "attachment");
   }
 }
 
@@ -41,6 +41,7 @@ export async function downloadNewFichiersEspecesImpactees(
     return downloadNewFichiers(
       candidateFichiersEspecesImpacteesOnePerChamp,
       synchronizationTransactionDS,
+      "species",
     ).then((newFichiers) => {
       return new Map([...newFichiers].map(([number, [id]]) => [number, id]));
     });
@@ -69,6 +70,7 @@ export async function downloadNewFichiersMotivation(
     return downloadNewFichiers(
       candidateFichiersMotivationForDownload,
       synchronizationTransactionDS,
+      "motivation",
     ).then((newFichiers) => {
       return new Map([...newFichiers].map(([number, [id]]) => [number, id]));
     });

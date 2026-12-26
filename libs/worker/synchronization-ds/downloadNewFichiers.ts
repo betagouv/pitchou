@@ -1,11 +1,9 @@
 import { extname } from "node:path";
 import { HTTPError } from "ky";
 
-import {
-  makeFichierHash,
-  storeNewFichier,
-  findExistingFichiers,
-} from "@pitchou/server/database/fichier.ts";
+import { storeNewFichier } from "@pitchou/server/database/fichier.ts";
+import { findCachedFichiers } from "./downloadNewFichiers/cache.ts";
+import type { FichierRelation } from "./downloadNewFichiers/links.ts";
 
 import downloadFichierDS from "./downloadFichierDS.ts";
 
@@ -79,6 +77,7 @@ function* downloadBatches(candidates: { number: number; fichier: FichierToDownlo
 export default async function downloadNewFichiers(
   candidateFichiers: Map<DossierDS88444["number"], DSFile[]>,
   transaction?: Knex.Transaction | Knex,
+  relation?: FichierRelation,
 ): Promise<Map<DossierDS88444["number"], FileId[]>> {
   const candidateFichiersDB: Map<DossierDS88444["number"], FichierToDownload[]> = new Map(
     [...candidateFichiers].map(([number, fichiers]): [number, FichierToDownload[]] => [
@@ -94,20 +93,13 @@ export default async function downloadNewFichiers(
     ]),
   );
 
-  const fichiersAlreadyInDB = await findExistingFichiers(
-    [...candidateFichiersDB.values()].flat(),
-    transaction,
-  );
-
-  const fichierIdByHashAlreadyInDB = new Map(
-    fichiersAlreadyInDB.map((f) => [makeFichierHash(f), f.id]),
-  );
+  const cachedId = await findCachedFichiers(candidateFichiersDB, transaction, relation);
 
   const fichiersToDownload: typeof candidateFichiersDB = new Map(
     [...candidateFichiersDB]
       .map(([number, fichiers]): [number, FichierToDownload[]] => [
         number,
-        fichiers.filter((f) => !fichierIdByHashAlreadyInDB.has(makeFichierHash(f))),
+        fichiers.filter((f) => cachedId(number, f) === undefined),
       ])
       .filter(([, fichiers]) => fichiers.length > 0),
   );
@@ -143,7 +135,7 @@ export default async function downloadNewFichiers(
   const fichiersByDossier = new Map<DossierDS88444["number"], FileId[]>();
   for (const [dossierNumber, candidates] of candidateFichiersDB) {
     const fichierIdsAlreadyInDB = candidates
-      .map((c) => fichierIdByHashAlreadyInDB.get(makeFichierHash(c)))
+      .map((c) => cachedId(dossierNumber, c))
       .filter((id): id is FileId => id !== undefined);
 
     const newFichierIds = newFichiersByDossier.get(dossierNumber) ?? [];
