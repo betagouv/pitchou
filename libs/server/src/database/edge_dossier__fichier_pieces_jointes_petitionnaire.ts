@@ -1,4 +1,5 @@
 import { collectExpectedFiles } from "./edge_dossier__fichier_pieces_jointes_petitionnaire/candidates.ts";
+import { findAttachmentChanges } from "./edge_dossier__fichier_pieces_jointes_petitionnaire/changes.ts";
 import {
   insertFileEdges,
   logRemovedFiles,
@@ -41,28 +42,12 @@ export async function synchronizeFichiersPiecesJointesPetitionnaireFromDS88444(
     pitchouKeyToChampDS,
     fieldsWithPiecesJointes,
   );
-  // Keep previous attachments until all replacements are available for this dossier.
-  const completeDossierIds: DossierId[] = [];
-  for (const [id, { count }] of expectedFiles) {
-    const received = fichiersPiecesJointesPetitionnaireByDossierId.get(id)?.length ?? 0;
-    if (received === count) completeDossierIds.push(id);
-  }
-
-  // Compare each dossier with its own files, even when two dossiers share a checksum.
-  const existingFileEdges = await databaseConnection(
-    "edge_dossier__fichier_pieces_jointes_petitionnaire as a",
-  )
-    .select([
-      "a.dossier as dossier",
-      "a.fichier as fichier",
-      "f.name",
-      "f.demarche_numerique_checksum as checksum",
-    ])
-    .innerJoin("file as f", "f.id", "a.fichier")
-    .whereIn("a.dossier", completeDossierIds);
-  const edgesToDelete = existingFileEdges.filter(
-    (edge) => !expectedFiles.get(edge.dossier)?.checksums.has(edge.checksum),
+  const { removed, replaced, repairs } = await findAttachmentChanges(
+    expectedFiles,
+    fichiersPiecesJointesPetitionnaireByDossierId,
+    databaseConnection,
   );
+  const edgesToDelete = [...removed, ...replaced];
 
   if (edgesToDelete.length > 0) {
     await databaseConnection("edge_dossier__fichier_pieces_jointes_petitionnaire")
@@ -81,15 +66,14 @@ export async function synchronizeFichiersPiecesJointesPetitionnaireFromDS88444(
     )
     .flat();
 
-  const dossiersWithNewPiecesJointes = new Set<DossierId>(
-    edgesToDelete.map(({ dossier }) => dossier),
-  );
-  await logRemovedFiles(edgesToDelete, databaseConnection);
+  const dossiersWithNewPiecesJointes = new Set<DossierId>(removed.map(({ dossier }) => dossier));
+  await logRemovedFiles(removed, databaseConnection);
 
   await insertFileEdges(
     edgesFichierDossierPiecesJointePetitionnaires,
     dossiersWithNewPiecesJointes,
     databaseConnection,
+    repairs,
   );
 
   // A removed file may be linked to another dossier in this same batch.

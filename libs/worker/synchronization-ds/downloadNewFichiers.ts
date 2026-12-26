@@ -1,7 +1,7 @@
 import { extname } from "node:path";
 import { HTTPError } from "ky";
 
-import { storeNewFichier } from "@pitchou/server/database/fichier.ts";
+import { makeFichierHash, storeNewFichier } from "@pitchou/server/database/fichier.ts";
 import { findCachedFichiers } from "./downloadNewFichiers/cache.ts";
 import type { FichierRelation } from "./downloadNewFichiers/links.ts";
 
@@ -56,13 +56,13 @@ function demarcheNumeriqueContentTypeToActualMediaType({
 }
 
 // Limit the bytes buffered together, never the size of an individual file.
-function* downloadBatches(candidates: { number: number; fichier: FichierToDownload }[]) {
+function* downloadBatches(candidates: { number: number; copies: FichierToDownload[] }[]) {
   const maxBatchBytes = 128 * 1024 * 1024;
   let batch: typeof candidates = [];
   let bytes = 0;
   for (const candidate of candidates) {
     // Invalid sizes are rejected before the downloader reads any bytes.
-    const size = candidate.fichier.expectedSize || 0;
+    const size = candidate.copies[0].expectedSize || 0;
     if (batch.length === 5 || (batch.length > 0 && bytes + size > maxBatchBytes)) {
       yield batch;
       batch = [];
@@ -95,36 +95,34 @@ export default async function downloadNewFichiers(
 
   const cachedId = await findCachedFichiers(candidateFichiersDB, transaction, relation);
 
-  const fichiersToDownload: typeof candidateFichiersDB = new Map(
-    [...candidateFichiersDB]
-      .map(([number, fichiers]): [number, FichierToDownload[]] => [
-        number,
-        fichiers.filter((f) => cachedId(number, f) === undefined),
-      ])
-      .filter(([, fichiers]) => fichiers.length > 0),
-  );
-
-  const downloadCandidates = [...fichiersToDownload].flatMap(([number, fichiers]) =>
-    fichiers.map((fichier) => ({ number, fichier })),
-  );
+  const downloadCandidates = [...candidateFichiersDB].flatMap(([number, fichiers]) => {
+    const missing = fichiers.filter((f) => cachedId(number, f) === undefined);
+    const groups = Map.groupBy(missing, (file) =>
+      relation === "attachment" && file.demarche_numerique_checksum
+        ? JSON.stringify([makeFichierHash(file), file.expectedSize])
+        : file,
+    );
+    return [...groups.values()].map((copies) => ({ number, copies }));
+  });
   const newFichiersByDossier = new Map<DossierDS88444["number"], FileId[]>();
   let storedCount = 0;
   // Serialize storage calls sharing the transaction.
   for (const batch of downloadBatches(downloadCandidates)) {
     const downloadedFichiers = await Promise.all(
-      batch.map(async ({ number, fichier }) => ({
+      batch.map(async ({ number, copies }) => ({
         number,
-        fichier,
-        buffer: await downloadFichier(fichier),
+        copies,
+        buffer: await downloadCopies(copies),
       })),
     );
-    for (const { number, fichier, buffer } of downloadedFichiers) {
+    for (const { number, copies, buffer } of downloadedFichiers) {
       if (!buffer) continue;
-      const fileId = await storeFichier(fichier, buffer, transaction);
+      const fileId = await storeFichier(copies[0], buffer, transaction);
       if (fileId === undefined) continue;
       storedCount++;
       const fileIds = newFichiersByDossier.get(number) ?? [];
-      fileIds.push(fileId);
+      // One stored file, but the completeness check counts every field occurrence.
+      for (let i = 0; i < copies.length; i++) fileIds.push(fileId);
       newFichiersByDossier.set(number, fileIds);
     }
   }
@@ -148,7 +146,14 @@ export default async function downloadNewFichiers(
   return fichiersByDossier;
 }
 
-async function downloadFichier({ url, expectedSize }: FichierToDownload) {
+async function downloadCopies(copies: FichierToDownload[]) {
+  for (const url of new Set(copies.map((file) => file.url))) {
+    const buffer = await downloadFichier(url, copies[0].expectedSize);
+    if (buffer) return buffer;
+  }
+}
+
+async function downloadFichier(url: string, expectedSize: number) {
   try {
     const { content } = await downloadFichierDS(url, expectedSize);
     return Buffer.from(content);

@@ -24,12 +24,14 @@ export async function findCachedFichiers(
 
   return (number: number, candidate: Candidate) => {
     const matches = byHash.get(makeFichierHash(candidate));
+    const expectedSize = String(candidate.expectedSize);
     const ids = linked?.get(number);
     // A different ID for the same document can create a new dossier event or decision.
-    // Preserve the previous fallback when there is no matching linked copy.
-    const existing =
-      ids &&
-      matches?.find(({ id, size }) => ids.has(id) && size === String(candidate.expectedSize));
-    return (existing ?? matches?.at(-1))?.id;
+    const existing = ids && matches?.find(({ id, size }) => ids.has(id) && size === expectedSize);
+    if (existing) return existing.id;
+    // Only petitioner attachments can currently replace a file ID without a dossier revision.
+    if (relation === "attachment")
+      return matches?.findLast(({ size }) => size === expectedSize)?.id;
+    return matches?.at(-1)?.id;
   };
 }

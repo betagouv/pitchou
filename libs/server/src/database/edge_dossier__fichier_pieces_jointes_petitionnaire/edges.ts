@@ -7,11 +7,12 @@ export async function insertFileEdges(
   edges: { dossier: DossierId; fichier: FileId }[],
   dossiersWithNewPiecesJointes: Set<DossierId>,
   databaseConnection: Knex.Transaction | Knex,
+  repairs: ReadonlyMap<DossierId, ReadonlySet<FileId>>,
 ) {
   if (edges.length > 0) {
     // Several DN fields or overlapping syncs can submit the same link.
     // Only the insert that creates it should record an import in the history.
-    const newEdges: typeof edges = await databaseConnection(
+    const inserted: typeof edges = await databaseConnection(
       "edge_dossier__fichier_pieces_jointes_petitionnaire",
     )
       .insert(edges)
@@ -19,6 +20,8 @@ export async function insertFileEdges(
       .ignore()
       .returning(["dossier", "fichier"]);
 
+    // Restoring the same attachment is not a new submission by the petitioner.
+    const newEdges = inserted.filter(({ dossier, fichier }) => !repairs.get(dossier)?.has(fichier));
     if (newEdges.length > 0) {
       const fileNames = new Map<FileId, string | null>(
         (
