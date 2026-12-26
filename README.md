@@ -301,11 +301,13 @@ Puis lancer `node outils/liste-espèces.js` pour régénérer une liste d'espèc
 
 ##### Synchronisation régulière
 
-Un [crontab](cron.json) tourne régulièrement pour récupérer les dossiers récemment modifiés dans DS et les synchroniser en base de données
+Scalingo lit le même [fichier de planification](cron.json) sur les deux applications. Seule l’application avec `PITCHOU_APP=instructeur` exécute les tâches. Elle synchronise les dossiers récemment modifiés dans DS toutes les dix minutes.
 
 Pour modifier le cron : https://crontab.guru/
 
-Pour mettre en pause la synchronisation DS et l'envoi des e-mails de notification, par exemple pendant une opération sur la base, mettre `PAUSE_DN_SYNC_AND_EMAILS=true` sur chaque app avec `scalingo env-set`, puis le remettre à `false` : `cron.json` est commun aux deux apps. Les tâches de nettoyage (sessions, événements) continuent de tourner. Le bouton de synchronisation de la page « Tech » de l'admin ne tient pas compte de cette variable. La variable ne s'applique qu'aux tâches qui démarrent après sa modification : avant l'opération, vérifier avec `scalingo --app <app> ps` qu'aucune tâche planifiée n'est encore en cours. Après une pause de plus de 12 heures, lancer une synchronisation avec `--lastModified <début de la pause>` (commande de la section suivante), car une synchronisation planifiée ne lit que les 12 dernières heures.
+Pour suspendre la synchronisation DS et l’envoi des e-mails de notification, mettre `PAUSE_DN_SYNC_AND_EMAILS=true` sur Instructeur avec `scalingo env-set`, puis remettre la variable à `false` à la reprise. Laisser la pause activée sur Admin pour protéger les versions antérieures en cas de retour en arrière. Le nettoyage des sessions et des événements continue sur Instructeur. Le bouton de synchronisation de la page « Tech » d’Admin reste disponible.
+
+La pause concerne uniquement les prochains démarrages. Avant l’opération, vérifier avec `scalingo --app <app> ps` qu’aucune tâche planifiée n’est encore en cours. Après une pause de plus de 12 heures, lancer une synchronisation avec `--lastModified <début de la pause>` (commande de la section suivante), car une synchronisation planifiée ne lit que les 12 dernières heures.
 
 ##### Synchronisation complète ponctuelle
 

@@ -2,9 +2,6 @@ import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { expect, test } from "vitest";
 
-// `test`, not `[`: Scalingo's one-off launcher greps the command and logs "Invalid regular expression" on `[`.
-const guard = 'test "$PAUSE_DN_SYNC_AND_EMAILS" = "true" || ';
-
 async function cronCommands() {
   const cron = new URL("../../cron.json", import.meta.url);
   const { jobs } = JSON.parse(await readFile(cron, "utf8")) as { jobs: { command: string }[] };
@@ -12,30 +9,44 @@ async function cronCommands() {
   return jobs.map(({ command }) => command.split(" ").slice(5).join(" "));
 }
 
-function runGuarded(paused: string | undefined) {
-  const { PAUSE_DN_SYNC_AND_EMAILS: _, ...env } = process.env;
-  const result = spawnSync("sh", ["-c", `${guard}sh -c 'echo ran; exit 3'`], {
-    env: paused === undefined ? env : { ...env, PAUSE_DN_SYNC_AND_EMAILS: paused },
+function run(command: string, app?: string, paused?: string) {
+  // Exercise the real shell conditions without letting any worker reach the database.
+  const stub = 'PATH=/nonexistent\npnpm() { echo "$*"; return 3; }';
+  const result = spawnSync("sh", ["-c", `${stub}\n${command}`], {
+    env: { PATH: process.env.PATH, PITCHOU_APP: app, PAUSE_DN_SYNC_AND_EMAILS: paused },
     encoding: "utf8",
   });
   return { status: result.status, stdout: result.stdout };
 }
 
-test("only the DN sync and the e-mail jobs are guarded, and a new job must choose", async () => {
-  const commands = await cronCommands();
-  const guarded = commands
-    .filter((command) => command.startsWith(guard))
-    .map((command) => command.match(/tsx (\S+)/u)?.[1]);
-  expect(guarded).toEqual(["sync-demarche-numerique.ts", "send-dossier-notification-emails.ts"]);
-  expect(commands, "decide whether the new job must be paused").toHaveLength(4);
+const commands = await cronCommands();
+const skipped = { status: 0, stdout: "" };
+
+test("each scheduled worker has an explicit pause policy", () => {
+  expect(commands.map((command) => command.match(/tsx (\S+)/u)?.[1]).sort()).toEqual([
+    "aarri/delete-evenements.ts",
+    "delete-expired-sessions.ts",
+    "send-dossier-notification-emails.ts",
+    "sync-demarche-numerique.ts",
+  ]);
+  // Scalingo's launcher treats an opening bracket as an invalid regular expression.
+  for (const command of commands) expect(command).not.toContain("[");
 });
 
-test("the guard runs the job and keeps its exit code unless the switch is exactly true", () => {
-  expect(runGuarded(undefined)).toEqual({ status: 3, stdout: "ran\n" });
-  expect(runGuarded("false")).toEqual({ status: 3, stdout: "ran\n" });
-  expect(runGuarded("TRUE")).toEqual({ status: 3, stdout: "ran\n" });
+test.each(commands)("only instructeur starts the scheduled worker in %s", (command) => {
+  for (const app of ["admin", undefined, "unknown"]) {
+    expect(run(command, app, "true")).toEqual(skipped);
+    expect(run(command, app, "false")).toEqual(skipped);
+  }
 });
 
-test("the guard skips the job and succeeds when the switch is true", () => {
-  expect(runGuarded("true")).toEqual({ status: 0, stdout: "" });
+test.each(commands)("instructeur respects the pause and worker exit code in %s", (command) => {
+  const ran = { status: 3, stdout: `${command.split("pnpm ")[1]}\n` };
+  for (const paused of [undefined, "false", "TRUE"]) {
+    expect(run(command, "instructeur", paused)).toEqual(ran);
+  }
+  const pausable =
+    command.includes("sync-demarche-numerique.ts") ||
+    command.includes("send-dossier-notification-emails.ts");
+  expect(run(command, "instructeur", "true")).toEqual(pausable ? skipped : ran);
 });
