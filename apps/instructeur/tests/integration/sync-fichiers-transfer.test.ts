@@ -100,7 +100,12 @@ test("the same attachment in two DN fields creates one history entry per dossier
   const b = (await createDossier(db)).id as DossierId;
   const fields: ChampFormulaire88444[] = ["Diagnostic écologique", "Plan des installations"];
   const mapping = new Map(fields.map((field) => [field, field]));
-  const attachment = { filename: file.name, contentType: "application/pdf", checksum };
+  const attachment = {
+    filename: file.name,
+    contentType: "application/pdf",
+    checksum,
+    byteSizeBigInt: String(file.bytes.byteLength),
+  };
   const descriptions = [1, 2].map((number) => ({
     number,
     champs: fields.map((id) => ({ id, label: id, files: [attachment] })),
