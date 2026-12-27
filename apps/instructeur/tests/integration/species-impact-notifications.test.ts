@@ -1,5 +1,6 @@
 import { sessionUserId } from "../helpers/auth.ts";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import * as storage from "@pitchou/server/objectStorage.ts";
 import type { Knex } from "knex";
 import {
   ods,
@@ -125,6 +126,19 @@ test("real replacements expose group revisions atomically and acknowledgments re
   expect(await synchronize(identical.id)).toEqual(new Set());
   expect(await synchronize(identical.id)).toEqual(new Set());
   expect(await pending()).toEqual([]);
+});
+
+test("recovering the first file after a storage outage adds no second revision", async () => {
+  const { id, synchronize, pending } = await setup();
+  const first = await speciesFile(initial);
+  using read = vi.spyOn(storage, "getObject").mockRejectedValueOnce(new Error("offline"));
+  await synchronize(first.id);
+  expect(read).toHaveBeenCalledOnce();
+  const revisions = await pending();
+  expect(revisions).toHaveLength(1);
+  expect(await synchronize(first.id)).toEqual(new Set());
+  expect(await pending()).toEqual(revisions);
+  expect(await db("impact_espece").where({ dossier: id })).toHaveLength(2);
 });
 
 test("later first additions, reordering, moving groups and clearing use canonical values", async () => {

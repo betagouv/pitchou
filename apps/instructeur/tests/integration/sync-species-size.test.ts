@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { ods } from "@pitchou/common/impact_espece/parseFichierEspecesImpactees.fixture.ts";
 import { synchronizeFichiersEspecesImpacteesFromDS88444 as synchronize } from "@pitchou/server/database/especes_impactees.ts";
+import * as storage from "@pitchou/server/objectStorage.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { DossierDS88444 } from "@pitchou/types/demarche-numerique/apiSchema.ts";
 import { downloadNewFichiersEspecesImpactees } from "../../../../libs/worker/synchronization-ds/downloadNewFichiersByType.ts";
@@ -141,6 +142,50 @@ test("an unreadable repair cannot erase existing species data", async () => {
     { source_file: await current(), nombre_individus: "11-100" },
   ]);
   expect(await db("action_dossier").where({ dossier })).toHaveLength(0);
+});
+
+test("a failed storage read preserves the previous species import until a replacement succeeds", async () => {
+  const { dossier, file, sync, current } = await setup();
+  await sync();
+  const previous = await current();
+  const impacts = await db("impact_espece").where({ dossier });
+  expect(impacts).toHaveLength(1);
+  file.checksum = randomUUID();
+  const read = vi.spyOn(storage, "getObject").mockRejectedValueOnce(new Error("storage offline"));
+  onTestFinished(() => {
+    read.mockRestore();
+  });
+
+  const changed = await sync();
+  expect(read).toHaveBeenCalledOnce();
+  expect(await current()).toBe(previous);
+  expect(changed).toEqual(new Set());
+  expect(await db("impact_espece").where({ dossier })).toEqual(impacts);
+  expect(await db("action_dossier").where({ dossier })).toHaveLength(0);
+  expect(await s3HasKey(storage.fileKey(previous))).toBe(true);
+  await expect.poll(() => s3HasKey(read.mock.calls[0][0])).toBe(false);
+
+  await sync();
+  expect(await current()).not.toBe(previous);
+  expect(await db("impact_espece").where({ dossier })).toMatchObject([
+    { source_file: await current(), nombre_individus: "11-100" },
+  ]);
+});
+
+test("direct synchronization rejects a stored spreadsheet shorter than its recorded size", async () => {
+  const { dossier, file, sync, current, store, bytes } = await setup();
+  await sync();
+  const previous = await current();
+  file.checksum = randomUUID();
+  const short = await store(bytes.slice(0, 8));
+  await db("file")
+    .where({ id: short.id })
+    .update({ size: String(bytes.byteLength) });
+  const changed = await synchronize(new Map([[101, short.id]]), new Map([[101, dossier]]), db);
+  expect(await current()).toBe(previous);
+  expect(changed).toEqual(new Set());
+  expect(await db("impact_espece").where({ dossier, source_file: previous })).toHaveLength(1);
+  await expect.poll(() => s3HasKey(short.key)).toBe(false);
 });
 
 test("a different DN checksum still triggers a species review", async () => {

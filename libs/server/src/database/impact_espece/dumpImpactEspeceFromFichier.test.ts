@@ -1,4 +1,4 @@
-import { Readable } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import knex, { type Knex } from "knex";
 import {
@@ -7,6 +7,7 @@ import {
   referentiel,
 } from "@pitchou/common/impact_espece/parseFichierEspecesImpactees.fixture.ts";
 import { dumpImpactEspeceFromFichier } from "./dumpImpactEspeceFromFichier.ts";
+import { prepareImpactEspeceFile } from "./prepareImpactEspeceFile.ts";
 import { getFile } from "../file.ts";
 import { getObject } from "../../objectStorage.ts";
 import { loadEspeceByCD_REF } from "../../especeProtegee.ts";
@@ -39,7 +40,6 @@ beforeEach(async () => {
   queries = [];
   insertError = undefined;
   alreadyImported = false;
-  vi.mocked(getFile).mockResolvedValue(file);
   vi.mocked(loadEspeceByCD_REF).mockResolvedValue(especeByCD_REF);
   vi.mocked(getReferentielTypeImpactMethodeMoyenDePoursuite).mockResolvedValue(referentiel);
   const bytes = await ods(
@@ -47,6 +47,7 @@ beforeEach(async () => {
     [["2437", "P-2-1", "11-100"]],
   );
   vi.mocked(getObject).mockResolvedValue({ body: Readable.from(Buffer.from(bytes)) });
+  vi.mocked(getFile).mockResolvedValue({ ...file, size: String(bytes.byteLength) });
   db = knex({ client: "pg" });
   db.client.acquireConnection = async () => ({
     query(config: { text: string }, callback: (error: Error | null, result?: object) => void) {
@@ -63,6 +64,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await db.destroy();
   vi.resetAllMocks();
 });
@@ -93,16 +95,55 @@ test("database read errors also propagate", async () => {
   expect(queries.at(-1)).toMatch(/^ROLLBACK/u);
 });
 
-test("object storage failures remain file anomalies", async () => {
+test("standalone imports report a storage anomaly without exposing error details", async () => {
   vi.mocked(getObject).mockRejectedValue(new Error("object unavailable"));
   expect(await dumpImpactEspeceFromFichier(dossier, file.id, db)).toEqual([
-    { message: expect.stringContaining("object unavailable") },
+    { message: "le fichier espèces impactées n’a pas pu être lu depuis le stockage" },
   ]);
   expect(queries.some((sql) => sql.startsWith("delete"))).toBe(false);
 });
 
+test("missing file metadata prevents a storage read", async () => {
+  vi.mocked(getFile).mockResolvedValue(undefined);
+  expect((await prepareImpactEspeceFile(file.id, db)).unavailable).toBe("metadata");
+  expect(getObject).not.toHaveBeenCalled();
+});
+
+test.each(["short", "long", "interrupted"])(
+  "a %s storage stream is unavailable",
+  async (failure) => {
+    vi.mocked(getFile).mockResolvedValue({ ...file, size: "2" });
+    const body = Readable.from(
+      (async function* () {
+        yield Buffer.from("a");
+        if (failure === "interrupted") throw new Error("read failed");
+        if (failure === "long") yield Buffer.from("bc");
+      })(),
+    );
+    vi.mocked(getObject).mockResolvedValue({ body, contentLength: 2 });
+    expect((await prepareImpactEspeceFile(file.id, db)).unavailable).toBe("storage");
+    expect(body.destroyed).toBe(true);
+  },
+);
+
+test("only inactivity times out a slow storage read", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const body = new PassThrough();
+  vi.mocked(getObject).mockResolvedValue({ body });
+  const pending = prepareImpactEspeceFile(file.id, db);
+  await vi.advanceTimersByTimeAsync(45_000);
+  body.write("a");
+  await vi.advanceTimersByTimeAsync(45_000);
+  expect(body.destroyed).toBe(false);
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect((await pending).unavailable).toBe("storage");
+  expect(body.destroyed).toBe(true);
+});
+
 test("malformed spreadsheets return anomalies, not a successful empty import", async () => {
-  vi.mocked(getObject).mockResolvedValue({ body: Readable.from("not a spreadsheet") });
+  const bytes = Buffer.from("not a spreadsheet");
+  vi.mocked(getFile).mockResolvedValue({ ...file, size: String(bytes.length) });
+  vi.mocked(getObject).mockResolvedValue({ body: Readable.from(bytes) });
   const anomalies = await dumpImpactEspeceFromFichier(dossier, file.id, db);
   expect(anomalies).toHaveLength(1);
   expect(anomalies[0].ligne).toBeUndefined();
@@ -117,7 +158,6 @@ test("replaying an imported file does not read storage or replace rows", async (
 });
 
 test("prepared species files require no object-storage reads while persisting dossiers", async () => {
-  const { prepareImpactEspeceFile } = await import("./prepareImpactEspeceFile.ts");
   const prepared = await prepareImpactEspeceFile(file.id, db);
   expect(getObject).toHaveBeenCalledOnce();
   vi.mocked(getObject).mockClear();

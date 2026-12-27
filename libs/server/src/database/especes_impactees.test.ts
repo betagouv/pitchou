@@ -80,6 +80,7 @@ const synchronize = (file: FileId | null = newFile) =>
     new Map([[101, file]]),
     new Map([[101, dossier]]),
     db,
+    new Map(file ? [[file, { anomalies }]] : []),
   );
 
 test("quantity change creates one group action in the locked replacement transaction", async () => {
@@ -154,8 +155,7 @@ test.each(["missing", "wrong source", "failed import", "partial import"])(
   "%s keeps coarse review without invented additions or deletions",
   async (reason) => {
     if (reason === "missing") impacts = [];
-    if (reason === "wrong source")
-      impacts = impacts.map((row) => ({ ...row, source_file: newFile }));
+    if (reason === "wrong source") impacts = [...incoming];
     if (reason === "failed import") {
       incoming = [];
       anomalies = [{ message: "unreadable" }];
@@ -181,9 +181,9 @@ test("same-file materialization or replay never creates applicant revisions", as
   expect(changes(queries)).toEqual([]);
 });
 
-test("an unreadable replacement clears stale rows even if the previous file stays shared", async () => {
+test("a malformed replacement clears stale rows even if the previous file stays shared", async () => {
   incoming = impacts;
-  anomalies = [{ message: "storage unavailable" }];
+  anomalies = [{ message: "invalid spreadsheet" }];
   await synchronize();
   expect(impacts).toEqual([]);
   expect(changes(queries)).toEqual([
