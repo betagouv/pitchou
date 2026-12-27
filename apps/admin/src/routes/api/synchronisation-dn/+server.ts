@@ -12,8 +12,8 @@ import type { RequestHandler } from "./$types";
 // progress, streaming its logs to the tech page, and surfacing failures that
 // never reach the database (missing env var, crash before the try/catch). One
 // node process serves the admin app, so module state is enough as a
-// concurrency guard against double-triggering from this page; the
-// every-10-minutes cron can still overlap with a long backfill.
+// concurrency guard against double-triggering from this page. The worker
+// coordinates with scheduled imports and other processes through PostgreSQL.
 type SyncRun = {
   startedAt: Date;
   lastModified: Date;

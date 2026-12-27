@@ -24,8 +24,9 @@ vi.mock("../synchronization-ds/synchronizeDemarcheNumerique.ts", () => ({
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset().mockResolvedValue(undefined);
   mocks.transaction.mockImplementation(async (run) => {
-    await run({});
+    const result = await run({ raw: async () => ({ rows: [{ locked: true }] }) });
     await mocks.commit();
+    return result;
   });
   vi.stubEnv("DATABASE_URL", "postgresql://unused");
   vi.stubEnv("DEMARCHE_SIMPLIFIEE_API_TOKEN", "test");

@@ -303,6 +303,10 @@ Puis lancer `node outils/liste-espèces.js` pour régénérer une liste d'espèc
 
 Scalingo lit le même [fichier de planification](cron.json) sur les deux applications. Seule l’application avec `PITCHOU_APP=instructeur` exécute les tâches. Elle synchronise les dossiers récemment modifiés dans DS toutes les dix minutes.
 
+Une seule synchronisation peut importer les dossiers d’une même démarche à la fois. Si une synchronisation est déjà en cours, la tâche sans `--lastModified` passe son tour sans modifier la date du dernier succès. Une synchronisation lancée depuis la page « Tech » d’Admin ou avec `--lastModified` attend son tour et conserve la date demandée.
+
+Si une synchronisation dure plus de 12 heures, relancer la synchronisation avec `--lastModified` en indiquant l’heure de début de cette opération pour récupérer les modifications intervenues entre-temps.
+
 Pour modifier le cron : https://crontab.guru/
 
 Pour suspendre la synchronisation DS et l’envoi des e-mails de notification, mettre `PAUSE_DN_SYNC_AND_EMAILS=true` sur Instructeur avec `scalingo env-set`, puis remettre la variable à `false` à la reprise. Laisser la pause activée sur Admin pour protéger les versions antérieures en cas de retour en arrière. Le nettoyage des sessions et des événements continue sur Instructeur. Le bouton de synchronisation de la page « Tech » d’Admin reste disponible.
