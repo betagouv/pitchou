@@ -21,12 +21,14 @@ export async function deletePieceJointe(
   });
   const row = await reference.clone().first().forUpdate();
   if (!row) return undefined;
-  const file = await transaction("file").where({ id: piece.fileId }).first();
+  // PostgreSQL accepts alternate UUID spellings, but reference sets and storage keys are exact.
+  const fileId = row[column];
+  const file = await transaction("file").where({ id: fileId }).first();
 
   // Avis and decisions retain their dates, prescriptions and other metadata.
   if (piece.type === "autre") await reference.delete();
   else await reference.update({ [column]: null });
 
-  await deleteFichiersWithoutOtherReferences([piece.fileId], transaction);
+  await deleteFichiersWithoutOtherReferences([fileId], transaction);
   return file?.name ?? "Pièce jointe";
 }
