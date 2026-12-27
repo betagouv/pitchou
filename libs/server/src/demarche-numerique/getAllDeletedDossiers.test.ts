@@ -76,6 +76,29 @@ test.each(fields)(
   },
 );
 
+test.each([
+  { field: "deletedDossiers", pageInfo: {} },
+  { field: "pendingDeletedDossiers", pageInfo: { hasNextPage: null } },
+  { field: "deletedDossiers", pageInfo: { hasNextPage: "false", endCursor: "next" } },
+  { field: "pendingDeletedDossiers", pageInfo: { hasNextPage: true, endCursor: "  " } },
+  { field: "deletedDossiers", pageInfo: { hasNextPage: true, endCursor: 42 } },
+] as const)(
+  "rejects an incomplete $field list with pageInfo $pageInfo",
+  async ({ field, pageInfo }) => {
+    vi.mocked(queryGraphQL).mockImplementation(async (_token, query, variables) => {
+      const requested = fieldOf(query);
+      if (requested !== field) return page(requested, []);
+      if (!variables.deletedAfter) return page(field, [dossier(1)], "second");
+      if (variables.deletedAfter !== "second") throw new Error("Unexpected extra page request");
+      return { demarche: { [field]: { nodes: [dossier(2)], pageInfo } } };
+    });
+    await expect(getAllDeletedDossiers("test-token", 88444)).rejects.toThrow(
+      `Invalid deletion pagination for ${field}`,
+    );
+    expect(queryGraphQL).toHaveBeenCalledTimes(3);
+  },
+);
+
 test.each([null, "repeated-cursor"])(
   "rejects invalid pagination with cursor %s instead of looping",
   async (endCursor) => {
