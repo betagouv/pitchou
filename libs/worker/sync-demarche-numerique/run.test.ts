@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import * as storage from "@pitchou/server/objectStorage.ts";
+import type { FileId } from "@pitchou/types/database/public/File.ts";
+import { trackNewImport } from "../synchronization-ds/importTransaction.ts";
 import { DemarcheNumeriqueRequestError } from "@pitchou/server/demarche-numerique/queryGraphQL.ts";
 import { runSynchronization } from "./run.ts";
 
@@ -64,9 +67,14 @@ test("success and emails wait for commit", async () => {
   expect(mocks.dispatch).toHaveBeenCalledOnce();
 });
 
-test("a commit failure is a failure, not a successful sync", async () => {
+test("a commit error reports failure but keeps files whose commit outcome is uncertain", async () => {
+  const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
+  mocks.synchronize.mockImplementationOnce(async ({ transaction }) => {
+    trackNewImport(transaction, "new-file" as FileId);
+  });
   mocks.commit.mockRejectedValue(new Error("Commit failed"));
   expect(await run()).toBe(1);
+  expect(remove).not.toHaveBeenCalled();
   expect(mocks.record).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ success: false }));
   expect(mocks.dispatch).not.toHaveBeenCalled();
 });

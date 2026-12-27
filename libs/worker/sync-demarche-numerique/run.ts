@@ -18,6 +18,7 @@ import { formatDistanceToNow } from "date-fns/formatDistanceToNow";
 import { fr } from "date-fns/locale/fr";
 import { parseArgs } from "node:util";
 import type { Knex } from "knex";
+import { runImportTransaction } from "../synchronization-ds/importTransaction.ts";
 import { synchronizeDemarcheNumerique } from "../synchronization-ds/synchronizeDemarcheNumerique.ts";
 import { advanceCheckpoint, initializeCheckpoint, scheduledWindowStart } from "./checkpoint.ts";
 
@@ -112,7 +113,7 @@ export async function runSynchronization(commandArgs: string[]): Promise<number>
     const { demarcheNumber } = options;
     const backfill = options.lastModified !== undefined;
     if (!backfill) await initializeCheckpoint(directDatabaseConnection, demarcheNumber);
-    const ran = await directDatabaseConnection.transaction(async (transaction) => {
+    const ran = await runImportTransaction(directDatabaseConnection, async (transaction) => {
       stage = "synchronize";
       if (!(await acquireSyncLock(transaction, demarcheNumber, backfill))) return false;
       const startedAt = new Date();
