@@ -58,9 +58,13 @@ export async function deletePieceJointeFromAdmin(
     await requireNativeDossier(dossierId, trx);
     const deleted = await trx("edge_dossier__fichier_pieces_jointes_petitionnaire")
       .where({ dossier: dossierId, fichier: fichierId })
-      .delete();
-    if (deleted >= 1) await deleteFichiersWithoutOtherReferences([fichierId], trx);
-    return deleted;
+      .delete()
+      .returning("fichier");
+    await deleteFichiersWithoutOtherReferences(
+      deleted.map((row) => row.fichier),
+      trx,
+    );
+    return deleted.length;
   });
 }
 
