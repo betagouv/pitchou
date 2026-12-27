@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, expect, test, vi } from "vitest";
 import { pendingDeletedDossiersQuery } from "@pitchou/server/demarche-numerique/graphQLqueries.ts";
 import queryGraphQL from "@pitchou/server/demarche-numerique/queryGraphQL.ts";
+import { fileKey, listObjectMetadata } from "@pitchou/server/objectStorage.ts";
 import type { DossierDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
 import schema from "../../../../data/demarche-numerique/schema-DS/derogation-especes-protegees.json" with { type: "json" };
 import { synchronizeDemarcheNumerique } from "../../../../libs/worker/synchronization-ds/synchronizeDemarcheNumerique.ts";
@@ -158,4 +159,40 @@ test("conflicting IDs for the same DN number stop the import before downloads", 
   await expect(sync()).rejects.toThrow("Identifiants incompatibles");
   expect(fetch).not.toHaveBeenCalled();
   expect(await db("dossier")).toHaveLength(0);
+});
+
+test("a rejected file insert does not roll back other DN imports", async () => {
+  const invalid = source(102);
+  // Exceed the file.name column length so PostgreSQL rejects this insert.
+  invalid.motivationAttachment.filename = "x".repeat(256);
+  const nodes = [source(101), invalid, source(103)];
+  const pageInfo = { hasNextPage: false, hasPreviousPage: false };
+  vi.mocked(queryGraphQL).mockResolvedValue({
+    demarche: {
+      dossiers: { nodes, pageInfo },
+      deletedDossiers: { nodes: [], pageInfo },
+      pendingDeletedDossiers: { nodes: [], pageInfo },
+    },
+  });
+  const fetch = vi.fn(async () => new Response("%PDF"));
+  vi.stubGlobal("fetch", fetch);
+  const decisions = () =>
+    db("decision_administrative as a")
+      .join("dossier as d", "d.id", "a.dossier")
+      .orderBy("d.demarche_numerique_number")
+      .pluck("d.demarche_numerique_number");
+
+  await sync();
+  expect(await db("dossier")).toHaveLength(3);
+  const keys = (await db("file").pluck("id")).map(fileKey);
+  expect(keys).toHaveLength(2);
+  const objects = await listObjectMetadata("files/");
+  expect(objects.map(({ key }) => key).sort()).toEqual(keys.sort());
+  expect(await decisions()).toEqual(["101", "103"]);
+
+  invalid.motivationAttachment.filename = "corrected.pdf";
+  await sync();
+  expect(await decisions()).toEqual(["101", "102", "103"]);
+  expect(await db("file")).toHaveLength(3);
+  expect(fetch).toHaveBeenCalledTimes(4);
 });

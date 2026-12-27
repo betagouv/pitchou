@@ -173,20 +173,24 @@ async function storeFichier(
   buffer: Buffer,
   transaction?: Knex.Transaction | Knex,
 ) {
-  const { demarche_numerique_checksum, demarche_numerique_created_at, media_type, name } = fichier;
+  const { url, expectedSize, ...metadata } = fichier;
+  const file = { ...metadata, content: buffer };
   try {
-    const insertedFichier = await storeNewFichier(
-      {
-        name,
-        content: buffer,
-        media_type,
-        demarche_numerique_checksum,
-        demarche_numerique_created_at,
-      },
-      transaction,
-    );
-    return insertedFichier.id;
-  } catch {
+    // Knex creates a savepoint inside the sync transaction. A rejected file
+    // must be rolled back before PostgreSQL can accept the next write.
+    const stored = transaction?.isTransaction
+      ? await transaction.transaction((trx) => storeNewFichier(file, trx))
+      : await storeNewFichier(file, transaction);
+    return stored.id;
+  } catch (error) {
+    // Only PostgreSQL data exceptions (SQLSTATE class 22) are local to the file.
+    if (
+      error instanceof Error &&
+      "severity" in error &&
+      "code" in error &&
+      !String(error.code).startsWith("22")
+    )
+      throw error;
     console.error("Échec du stockage d’un fichier.");
   }
 }

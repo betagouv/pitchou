@@ -45,6 +45,26 @@ test("download and storage diagnostics contain only stages and counts", async ()
   expect(logInfo).toHaveBeenCalledExactlyOnceWith("Fichiers téléchargés et stockés", 0, "/", 2);
 });
 
+test("a database serialization failure still stops the entire sync", async () => {
+  const file = {
+    filename: "decision.pdf",
+    url: "https://example.invalid/decision",
+    contentType: "application/pdf",
+    checksum: "abc",
+    byteSizeBigInt: "1",
+    createdAt: "2026-01-01",
+  } as DSFile;
+  const failure = Object.assign(new Error("serialization failure"), {
+    code: "40001",
+    severity: "ERROR",
+  });
+  vi.mocked(findExistingFichiers).mockResolvedValue([]);
+  vi.mocked(downloadFichierDS).mockResolvedValue({ content: new ArrayBuffer(1), mediaType: null });
+  vi.mocked(storeNewFichier).mockRejectedValueOnce(failure);
+
+  await expect(downloadNewFichiers(new Map([[101, [file]]]))).rejects.toBe(failure);
+});
+
 test("downloads overlap while file stores await the previous transaction write", async () => {
   const first = "00000000-0000-4000-8000-000000000001" as FileId;
   const second = "00000000-0000-4000-8000-000000000002" as FileId;
