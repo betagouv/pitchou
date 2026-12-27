@@ -1,22 +1,27 @@
 import type { Knex } from "knex";
 import { updateNotifications } from "../dossierNotificationEmails/history.ts";
 import { lockDossierAccess } from "../dossierRouting.ts";
+import { collectDossierFichierIds, deleteFichiersWithoutOtherReferences } from "./fichier.ts";
 
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { PersonnePhysiqueId } from "@pitchou/types/database/public/PersonnePhysique.ts";
 
 /**
- * Deletes the given dossiers, then their personnes physiques (porteur and acteurs) that no
- * other dossier references. Entreprises are shared, so they are kept.
+ * Deletes the given dossiers, then their unreferenced files and personnes physiques
+ * (porteur and acteurs). Entreprises are shared, so they are kept.
  */
 export async function deleteDossiersWithPersonnesPhysiques(
   dossiers: Knex.QueryBuilder,
   trx: Knex.Transaction,
 ): Promise<DossierId[]> {
   await lockDossierAccess(trx);
-  const rows: { id: DossierId }[] = await dossiers.clone().select("dossier.id");
-  const ids = rows.map(({ id }) => id);
+  const ids: DossierId[] = await dossiers
+    .clone()
+    .orderBy("dossier.id")
+    .forUpdate()
+    .pluck("dossier.id");
   if (ids.length === 0) return [];
+  const fileIds = await collectDossierFichierIds(ids, trx);
   const personnes: { id: PersonnePhysiqueId }[] = await trx
     .select("personne_physique as id")
     .from("dossier_acteur")
@@ -52,5 +57,6 @@ export async function deleteDossiersWithPersonnesPhysiques(
       )
       .delete();
   }
+  await deleteFichiersWithoutOtherReferences(fileIds, trx);
   return ids;
 }
