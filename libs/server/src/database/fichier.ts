@@ -113,6 +113,7 @@ export async function loadStoredFichier(file: Pick<File, "id" | "name" | "media_
 const FILE_REFERENCES = [
   { table: "edge_dossier__fichier_pieces_jointes_petitionnaire", column: "fichier" },
   { table: "dossier", column: "especes_impactees" },
+  { table: "impact_espece", column: "source_file" },
   { table: "decision_administrative", column: "fichier" },
   { table: "avis_expert", column: "saisine_fichier" },
   { table: "avis_expert", column: "avis_fichier" },
@@ -170,7 +171,7 @@ export async function deleteFichiersWithoutOtherReferences(
 
   const stillReferenced = new Set<string>();
   for (const { table, column } of FILE_REFERENCES) {
-    const rows = await databaseConnection(table).select(column).whereIn(column, fileIds);
+    const rows = await databaseConnection(table).distinct(column).whereIn(column, fileIds);
     for (const r of rows) {
       if (r[column] !== null) stillReferenced.add(r[column]);
     }

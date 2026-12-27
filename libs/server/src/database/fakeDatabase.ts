@@ -147,7 +147,7 @@ class FakeDatabaseBuilder {
 
     const table = vi.fn((tableName: string) => {
       lastTable = tableName;
-      return { insert, where, whereIn, select, delete: deleteQuery, update };
+      return { insert, where, whereIn, select, distinct: select, delete: deleteQuery, update };
     });
     // Knex SQL helpers used in predicates (e.g. `databaseConnection.fn.now()`).
     // Attached via a cast so `table`'s call-signature typing stays intact.

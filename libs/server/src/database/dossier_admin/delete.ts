@@ -20,8 +20,10 @@ async function collectFileIds(dossierId: DossierId, trx: Knex.Transaction): Prom
     .select(["saisine_fichier", "avis_fichier"])
     .where({ dossier: dossierId });
   const attachments = await trx("other_attachment").select("fichier").where({ dossier: dossierId });
+  const impacts = await trx("impact_espece").distinct("source_file").where({ dossier: dossierId });
   const ids = [
     dossier?.especes_impactees,
+    ...impacts.map(({ source_file }) => source_file),
     ...pieces.map(({ fichier }) => fichier),
     ...decisions.map(({ fichier }) => fichier),
     ...avis.flatMap(({ saisine_fichier, avis_fichier }) => [saisine_fichier, avis_fichier]),
