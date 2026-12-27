@@ -94,18 +94,24 @@ describe("storeNewFichier", () => {
     expect(deleteObject).not.toHaveBeenCalled();
   });
 
-  it("deletes the S3 object when addFile rejects", async () => {
+  it("preserves the insert error if cleanup also fails", async () => {
     putObject.mockResolvedValue();
     addFile.mockRejectedValue(new Error("file insert failed"));
-    deleteObject.mockResolvedValue();
+    deleteObject.mockRejectedValue(new Error("private storage details"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const db = fakeDatabase().build();
 
     await expect(
       storeNewFichier({ name: "f.pdf", content: Buffer.from(""), media_type: null }, db.knex),
     ).rejects.toThrow(/file insert failed/u);
 
-    expect(deleteObject).toHaveBeenCalledTimes(1);
-    expect(deleteObject.mock.calls[0][0]).toBe(putObject.mock.calls[0][0]);
+    expect(deleteObject).toHaveBeenCalledExactlyOnceWith(
+      putObject.mock.calls[0][0],
+      expect.any(AbortSignal),
+    );
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "Échec de la suppression d’un fichier dans le stockage.",
+    );
   });
 });
 
@@ -138,7 +144,7 @@ describe("deleteFichiersWithoutOtherReferences", () => {
 
     expect(result).toEqual(["file-1" as FileId]);
     expect(deleteFile).toHaveBeenCalledWith("file-1", db.knex);
-    expect(deleteObject).toHaveBeenCalledWith("files/file-1");
+    expect(deleteObject).toHaveBeenCalledWith("files/file-1", expect.any(AbortSignal));
   });
 
   it("preserves files still referenced by another table", async () => {
@@ -154,17 +160,22 @@ describe("deleteFichiersWithoutOtherReferences", () => {
     expect(deleteObject).not.toHaveBeenCalled();
   });
 
-  it("swallows errors from deleteObject (best-effort cleanup)", async () => {
+  it("logs no file or storage details and gives each deletion its own timeout", async () => {
     const db = fakeDatabase().build();
     deleteFile.mockResolvedValue(1);
-    deleteObject.mockRejectedValue(new Error("S3 down"));
-    // Silence the console.error from the source.
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    deleteObject.mockRejectedValueOnce(new Error("private storage details")).mockResolvedValue();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const ids = ["file-1", "file-2"] as FileId[];
 
-    await expect(
-      deleteFichiersWithoutOtherReferences(["file-1" as FileId], db.knex),
-    ).resolves.toEqual(["file-1" as FileId]);
+    await expect(deleteFichiersWithoutOtherReferences(ids, db.knex)).resolves.toEqual(ids);
 
-    expect(errSpy).toHaveBeenCalled();
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "Échec de la suppression d’un fichier dans le stockage.",
+    );
+    expect(timeout.mock.calls).toEqual([[10_000], [10_000]]);
+    expect(deleteObject.mock.calls.map(([key]) => key)).toEqual(["files/file-1", "files/file-2"]);
+    expect(deleteObject.mock.calls[0][1]).toBe(timeout.mock.results[0].value);
+    expect(deleteObject.mock.calls[1][1]).toBe(timeout.mock.results[1].value);
   });
 });
