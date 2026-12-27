@@ -3,6 +3,7 @@ import {
   registerActiviteLabels,
 } from "@pitchou/server/database/activite.ts";
 import { getDossierIdsFromDS_Ids } from "@pitchou/server/database/dossier.ts";
+import getAllDeletedDossiers from "@pitchou/server/demarche-numerique/getAllDeletedDossiers.ts";
 import { getRecentlyUpdatedDossiers } from "@pitchou/server/demarche-numerique/getRecentlyUpdatedDossiers.ts";
 import type { DossierDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
 import type { DossierDS88444 } from "@pitchou/types/demarche-numerique/apiSchema.ts";
@@ -36,11 +37,13 @@ export async function prepareSynchronization({
   pitchouKeyToAnnotationDS,
   transaction,
 }: SynchronizationOptions) {
-  const dossiersDS: DossierDS88444[] = await getRecentlyUpdatedDossiers(
-    apiToken,
-    demarcheNumber,
-    lastModified,
-  );
+  const [recent, deleted]: [DossierDS88444[], { number: number }[]] = await Promise.all([
+    getRecentlyUpdatedDossiers(apiToken, demarcheNumber, lastModified),
+    getAllDeletedDossiers(apiToken, demarcheNumber),
+  ]);
+  // DN can report the same dossier in both lists. Deletion takes priority over import.
+  const deletedNumbers = new Set(deleted.map(({ number }) => number));
+  const dossiersDS = recent.filter(({ number }) => !deletedNumbers.has(number));
   console.info("Nombre de dossiers", dossiersDS.length);
 
   const existingDossiers = await getDossierIdsFromDS_Ids(
@@ -69,6 +72,7 @@ export async function prepareSynchronization({
   const dossiersForSync = [...dossiersToInitializeForSync, ...dossiersToUpdateForSync];
   return {
     dossiersDS,
+    deletedNumbers,
     existingDossiers,
     dossiersForSync,
     dossiersToInitializeForSync,
