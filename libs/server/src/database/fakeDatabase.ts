@@ -79,6 +79,7 @@ class FakeDatabaseBuilder {
       thenable.first = () => Promise.resolve(rows[0]);
       thenable.where = where;
       thenable.andWhere = andWhere;
+      thenable.orderBy = () => thenable;
       thenable.forShare = forShare;
       thenable.forUpdate = forUpdate;
       thenable.skipLocked = skipLocked;

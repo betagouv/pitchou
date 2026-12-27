@@ -4,10 +4,41 @@ import * as objectStorage from "@pitchou/server/objectStorage.ts";
 import { db } from "../setup/db.ts";
 import { getTestS3 } from "../setup/s3.ts";
 import { createFichierS3 } from "../factories/fichier.ts";
+import { createDossier } from "../factories/dossier.ts";
+import { expectDatabaseWaiter } from "../helpers/databaseLocks.ts";
 import { s3HasKey } from "../helpers/fileStorage.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+test.each([true, false])(
+  "cleanup preserves an attachment being linked concurrently (caller transaction: %s)",
+  async (inTransaction) => {
+    const file = await createFichierS3(db, await getTestS3());
+    const dossier = await createDossier(db);
+    const table = "edge_dossier__fichier_pieces_jointes_petitionnaire";
+    const link = { dossier: dossier.id, fichier: file.id };
+    let cleanup: Promise<string[]> | undefined;
+    await db.transaction(async (writer) => {
+      const { rows } = await writer.raw("select pg_backend_pid() as pid");
+      await writer(table).insert(link);
+      cleanup = inTransaction
+        ? db.transaction((trx) => deleteFichiersWithoutOtherReferences([file.id], trx))
+        : deleteFichiersWithoutOtherReferences([file.id], db);
+      await expectDatabaseWaiter(rows[0].pid, '%"file"%');
+    });
+    expect(await cleanup).toEqual([]);
+    expect(await db(table).where(link)).toHaveLength(1);
+    expect(await s3HasKey(file.key)).toBe(true);
+  },
+);
+
+test("cleans up an uploaded object even if the file row already rolled back", async () => {
+  const file = await createFichierS3(db, await getTestS3());
+  await db("file").where({ id: file.id }).delete();
+  await deleteFichiersWithoutOtherReferences([file.id], db);
+  expect(await s3HasKey(file.key)).toBe(false);
 });
 
 test("deletes an orphan object only after the caller commits", async () => {
