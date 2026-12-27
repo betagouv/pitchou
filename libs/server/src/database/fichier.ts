@@ -156,32 +156,30 @@ function transactionCommitted(transaction: Knex.Transaction): Promise<boolean> {
   return committed;
 }
 
-/**
- * Deletes only the file IDs that are no longer referenced by any other table.
- * Preserves files that are still in use (e.g. shared across multiple dossiers).
- *
- * Returns the IDs whose metadata was deleted. With a transaction, S3 cleanup runs
- * best-effort only after it and all its parents commit; the caller still owns commit/rollback.
- */
+async function deleteUnreferencedRows(fileIds: FileId[], trx: Knex.Transaction) {
+  // Foreign key writes hold a key-share lock. Wait for them before checking links,
+  // then prevent new links until deletion commits. Lock batches in a stable order.
+  await trx("file").select("id").whereIn("id", fileIds).orderBy("id").forUpdate();
+
+  // Failed Admin uploads can leave an S3 object after its metadata rolled back.
+  const unreferenced = new Set(fileIds);
+  for (const { table, column } of FILE_REFERENCES) {
+    const rows = await trx(table).distinct(column).whereIn(column, fileIds);
+    for (const row of rows) unreferenced.delete(row[column]);
+  }
+  for (const id of unreferenced) await deleteFile(id, trx);
+  return [...unreferenced];
+}
+
+/** S3 cleanup runs only after the transaction and all its parents commit. */
 export async function deleteFichiersWithoutOtherReferences(
   fileIds: FileId[],
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<FileId[]> {
   if (fileIds.length === 0) return [];
-
-  const stillReferenced = new Set<string>();
-  for (const { table, column } of FILE_REFERENCES) {
-    const rows = await databaseConnection(table).distinct(column).whereIn(column, fileIds);
-    for (const r of rows) {
-      if (r[column] !== null) stillReferenced.add(r[column]);
-    }
-  }
-
-  const toDelete = fileIds.filter((id) => !stillReferenced.has(id));
-
-  for (const fileId of toDelete) {
-    await deleteFile(fileId, databaseConnection);
-  }
+  const toDelete = databaseConnection.isTransaction
+    ? await deleteUnreferencedRows(fileIds, databaseConnection as Knex.Transaction)
+    : await databaseConnection.transaction((trx) => deleteUnreferencedRows(fileIds, trx));
 
   const deleteObjects = async () => {
     for (const fileId of toDelete) {
