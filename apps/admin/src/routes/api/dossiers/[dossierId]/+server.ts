@@ -10,6 +10,7 @@ import {
   updateDossierFromAdminInTransaction,
 } from "@pitchou/server/database/dossier_admin.ts";
 import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
+import { replaceSpeciesFileInTransaction } from "@pitchou/server/database/dossier_admin_files.ts";
 import {
   registerUploadedFichier,
   registerValidatedUpload,
@@ -125,14 +126,11 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
       await updateDossierFromAdminInTransaction(dossierId, update, actor.email, trx);
 
       if (storedSpeciesFileId) {
-        const current = await trx("dossier")
-          .select("especes_impactees")
-          .where({ id: dossierId })
-          .first();
-        previousSpeciesFileId = current?.especes_impactees ?? undefined;
-        await trx("dossier")
-          .where({ id: dossierId })
-          .update({ especes_impactees: storedSpeciesFileId });
+        previousSpeciesFileId = await replaceSpeciesFileInTransaction(
+          dossierId,
+          storedSpeciesFileId,
+          trx,
+        );
       }
       if (storedAttachmentIds.length > 0) {
         await trx("edge_dossier__fichier_pieces_jointes_petitionnaire").insert(

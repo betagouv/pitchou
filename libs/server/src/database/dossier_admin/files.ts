@@ -9,7 +9,7 @@ import {
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { default as File, FileId } from "@pitchou/types/database/public/File.ts";
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
-import { DossierNotCreatedInPitchouError } from "./errors.ts";
+import { DossierNotCreatedInPitchouError, DossierNotFoundError } from "./errors.ts";
 import { getDossierSyncStatus } from "./policy.ts";
 
 /**
@@ -64,6 +64,27 @@ export async function deletePieceJointeFromAdmin(
   });
 }
 
+export async function replaceSpeciesFileInTransaction(
+  dossierId: DossierId,
+  fileId: FileId | null,
+  trx: Knex.Transaction,
+): Promise<FileId | undefined> {
+  const current = await trx("dossier")
+    .select("source", "especes_impactees")
+    .where({ id: dossierId })
+    .forUpdate()
+    .first();
+  if (!current) throw new DossierNotFoundError(dossierId);
+  if (current.source !== "pitchou") throw new DossierNotCreatedInPitchouError(dossierId);
+  const previous = current.especes_impactees;
+  if (previous === fileId) return;
+  await trx("dossier").update({ especes_impactees: fileId }).where({ id: dossierId });
+  if (!previous) return;
+  // Other dossiers may still rely on the same spreadsheet for their impact rows.
+  await trx("impact_espece").where({ dossier: dossierId, source_file: previous }).delete();
+  return previous;
+}
+
 export async function setEspecesImpacteesFromAdmin(
   dossierId: DossierId,
   file: ValidatedUpload,
@@ -73,15 +94,10 @@ export async function setEspecesImpacteesFromAdmin(
   try {
     return await db.transaction(async (trx) => {
       await requireNativeDossier(dossierId, trx);
-      const current = await trx("dossier")
-        .select("especes_impactees")
-        .where({ id: dossierId })
-        .first();
       const stored = await registerValidatedUpload(file, trx);
       storedFileId = stored.id;
-      await trx("dossier").update({ especes_impactees: stored.id }).where({ id: dossierId });
-      if (current?.especes_impactees)
-        await deleteFichiersWithoutOtherReferences([current.especes_impactees], trx);
+      const previous = await replaceSpeciesFileInTransaction(dossierId, stored.id, trx);
+      if (previous) await deleteFichiersWithoutOtherReferences([previous], trx);
       return stored;
     });
   } catch (error) {
@@ -98,14 +114,9 @@ export async function deleteEspecesImpacteesFromAdmin(
   db: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<boolean> {
   return db.transaction(async (trx) => {
-    await requireNativeDossier(dossierId, trx);
-    const current = await trx("dossier")
-      .select("especes_impactees")
-      .where({ id: dossierId })
-      .first();
-    if (!current?.especes_impactees) return false;
-    await trx("dossier").update({ especes_impactees: null }).where({ id: dossierId });
-    await deleteFichiersWithoutOtherReferences([current.especes_impactees], trx);
+    const previous = await replaceSpeciesFileInTransaction(dossierId, null, trx);
+    if (!previous) return false;
+    await deleteFichiersWithoutOtherReferences([previous], trx);
     return true;
   });
 }
