@@ -90,3 +90,72 @@ test("a failed deletion lookup stops the sync before any file downloads", async 
   expect(fetch).not.toHaveBeenCalled();
   expect(await db("dossier")).toHaveLength(0);
 });
+
+test.each([
+  { preferredFirst: true, otherDate: "2026-03-01T10:00:00+01:00" },
+  { preferredFirst: false, otherDate: "2026-03-01T10:00:00+01:00" },
+  { preferredFirst: true, otherDate: "invalid" },
+  { preferredFirst: false, otherDate: "2026-03-01T09:30:00Z" },
+])(
+  "overlapping pages import one dossier version (preferred fetched first: $preferredFirst, other date: $otherDate)",
+  async ({ preferredFirst, otherDate }) => {
+    const old = { ...source(101), dateDerniereModification: otherDate };
+    const latest = {
+      ...old,
+      dateDerniereModification: "2026-03-01T09:30:00Z",
+      motivationAttachment: null,
+      champs: [
+        ...old.champs,
+        {
+          id: fields.get("Nom du projet premettant de l'identifier clairement"),
+          stringValue: "Latest",
+        },
+      ],
+    };
+    const other = { ...source(102), motivationAttachment: null };
+    const empty = { nodes: [], pageInfo: { hasNextPage: false } };
+    vi.mocked(queryGraphQL).mockImplementation(async (_token, _query, { before }) => ({
+      demarche: {
+        dossiers: before
+          ? { nodes: [preferredFirst ? old : latest], pageInfo: { hasPreviousPage: false } }
+          : {
+              nodes: [preferredFirst ? latest : old, other],
+              pageInfo: { hasPreviousPage: true, startCursor: "previous" },
+            },
+        deletedDossiers: empty,
+        pendingDeletedDossiers: empty,
+      },
+    }));
+    const fetch = vi.fn(async () => new Response("%PDF"));
+    vi.stubGlobal("fetch", fetch);
+
+    await sync();
+    const initialActions = await db("action_dossier").orderBy("id").pluck("id");
+    await sync();
+    expect(fetch).not.toHaveBeenCalled();
+    const rows = await db("dossier").orderBy("demarche_numerique_number");
+    expect(rows).toMatchObject([
+      { demarche_numerique_number: "101", name: "Latest" },
+      { demarche_numerique_number: "102" },
+    ]);
+    expect(await db("evenement_phase_dossier").where({ dossier: rows[0].id })).toHaveLength(1);
+    expect(await db("action_dossier").orderBy("id").pluck("id")).toEqual(initialActions);
+  },
+);
+
+test("conflicting IDs for the same DN number stop the import before downloads", async () => {
+  const pageInfo = { hasNextPage: false, hasPreviousPage: false };
+  vi.mocked(queryGraphQL).mockResolvedValue({
+    demarche: {
+      dossiers: { nodes: [source(101), source(101)], pageInfo },
+      deletedDossiers: { nodes: [], pageInfo },
+      pendingDeletedDossiers: { nodes: [], pageInfo },
+    },
+  });
+  const fetch = vi.fn(async () => new Response("%PDF"));
+  vi.stubGlobal("fetch", fetch);
+
+  await expect(sync()).rejects.toThrow("Identifiants incompatibles");
+  expect(fetch).not.toHaveBeenCalled();
+  expect(await db("dossier")).toHaveLength(0);
+});

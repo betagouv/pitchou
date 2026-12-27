@@ -29,6 +29,25 @@ export type SynchronizationOptions = {
   transaction: Knex.Transaction;
 };
 
+function selectDossiers(recent: DossierDS88444[], deletedNumbers: ReadonlySet<number>) {
+  const selected = new Map<number, DossierDS88444>();
+  for (const dossier of recent) {
+    if (deletedNumbers.has(dossier.number)) continue;
+    const previous = selected.get(dossier.number);
+    if (previous) {
+      if (previous.id !== dossier.id) {
+        throw new Error("Identifiants incompatibles pour un même numéro de dossier DN.");
+      }
+      // Pages may overlap. Keep the first occurrence on a tie, and prefer a dated copy.
+      const currentTime = new Date(dossier.dateDerniereModification).getTime();
+      const previousTime = new Date(previous.dateDerniereModification).getTime();
+      if (!Number.isFinite(currentTime) || currentTime <= previousTime) continue;
+    }
+    selected.set(dossier.number, dossier);
+  }
+  return [...selected.values()];
+}
+
 export async function prepareSynchronization({
   apiToken,
   demarcheNumber,
@@ -43,7 +62,7 @@ export async function prepareSynchronization({
   ]);
   // DN can report the same dossier in both lists. Deletion takes priority over import.
   const deletedNumbers = new Set(deleted.map(({ number }) => number));
-  const dossiersDS = recent.filter(({ number }) => !deletedNumbers.has(number));
+  const dossiersDS = selectDossiers(recent, deletedNumbers);
   console.info("Nombre de dossiers", dossiersDS.length);
 
   const existingDossiers = await getDossierIdsFromDS_Ids(
