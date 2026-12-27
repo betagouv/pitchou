@@ -30,6 +30,7 @@ beforeEach(() => {
   vi.stubEnv("DEMARCHE_SIMPLIFIEE_API_TOKEN", "test");
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -55,6 +56,11 @@ async function holdImport(args: string[], fail = false) {
 }
 
 test("a scheduled run skips an active backfill without claiming success or sending emails", async () => {
+  const checkpoint = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  await db("demarche_numerique_synchronization_state").insert({
+    demarche_number: 88444,
+    scheduled_checkpoint: checkpoint,
+  });
   const active = await holdImport(manual);
   try {
     expect(await runSynchronization(scheduled)).toBe(0);
@@ -71,6 +77,9 @@ test("a scheduled run skips an active backfill without claiming success or sendi
   expect(await active.done).toBe(0);
   expect(await runSynchronization(scheduled)).toBe(0);
   expect(mocks.synchronize).toHaveBeenCalledTimes(2);
+  expect(mocks.synchronize).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastModified: checkpoint }),
+  );
   expect(mocks.record).toHaveBeenCalledTimes(2);
   expect(mocks.dispatch).toHaveBeenCalledTimes(2);
 });
@@ -91,4 +100,37 @@ test("a manual backfill waits for a scheduled run and can proceed after rollback
     expect.objectContaining({ lastModified: new Date(manual[3]) }),
   );
   expect(mocks.dispatch).toHaveBeenCalledOnce();
+});
+
+test("a long import resumes from its start, then returns to the usual twelve-hour overlap", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const start = new Date("2026-12-01T10:00:00Z");
+  vi.setSystemTime(start);
+  mocks.synchronize.mockImplementationOnce(async () => {
+    vi.setSystemTime(new Date("2026-12-02T11:00:00Z"));
+  });
+  expect(await runSynchronization(scheduled)).toBe(0);
+  expect(await runSynchronization(scheduled)).toBe(0);
+  expect(mocks.synchronize).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastModified: start }),
+  );
+
+  vi.setSystemTime(new Date("2026-12-02T11:10:00Z"));
+  expect(await runSynchronization(scheduled)).toBe(0);
+  expect(mocks.synchronize).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastModified: new Date("2026-12-01T23:10:00Z") }),
+  );
+});
+
+test("a failed first sync and a manual backfill leave the original scheduled window intact", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+  mocks.synchronize.mockRejectedValueOnce(new Error("DN unavailable"));
+  expect(await runSynchronization(scheduled)).toBe(1);
+  vi.setSystemTime(new Date("2026-12-03T12:00:00Z"));
+  expect(await runSynchronization(manual)).toBe(0);
+  expect(await runSynchronization(scheduled)).toBe(0);
+  expect(mocks.synchronize).toHaveBeenLastCalledWith(
+    expect.objectContaining({ lastModified: new Date("2026-12-01T00:00:00Z") }),
+  );
 });

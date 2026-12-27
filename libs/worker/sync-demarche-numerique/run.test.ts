@@ -15,6 +15,11 @@ vi.mock("@pitchou/server/database.ts", () => ({
   addDemarcheNumerique88444SynchronizationResult: mocks.record,
   closeDatabaseConnection: mocks.close,
 }));
+vi.mock("./checkpoint.ts", () => ({
+  initializeCheckpoint: vi.fn(),
+  scheduledWindowStart: async () => new Date(),
+  advanceCheckpoint: vi.fn(),
+}));
 vi.mock("@pitchou/server/dossierNotificationEmails.ts", () => ({
   dispatchArrivalEmailsAfterCommit: mocks.dispatch,
 }));
