@@ -5,6 +5,7 @@ import { makeFichierHash, storeNewFichier } from "@pitchou/server/database/fichi
 import { findCachedFichiers } from "./downloadNewFichiers/cache.ts";
 import type { FichierRelation } from "./downloadNewFichiers/links.ts";
 
+import { trackNewImport } from "./importTransaction.ts";
 import downloadFichierDS from "./downloadFichierDS.ts";
 
 import type { DossierDS88444, DSFile } from "@pitchou/types/demarche-numerique/apiSchema.ts";
@@ -176,12 +177,13 @@ async function storeFichier(
   const { url, expectedSize, ...metadata } = fichier;
   const file = { ...metadata, content: buffer };
   try {
-    // Knex creates a savepoint inside the sync transaction. A rejected file
-    // must be rolled back before PostgreSQL can accept the next write.
-    const stored = transaction?.isTransaction
-      ? await transaction.transaction((trx) => storeNewFichier(file, trx))
-      : await storeNewFichier(file, transaction);
-    return stored.id;
+    if (!transaction?.isTransaction) return (await storeNewFichier(file, transaction)).id;
+    // Isolate rejected inserts in a savepoint, but track uploads on the outer import.
+    return await transaction.transaction(async (trx) => {
+      const { id } = await storeNewFichier(file, trx);
+      trackNewImport(transaction, id);
+      return id;
+    });
   } catch (error) {
     // Only PostgreSQL data exceptions (SQLSTATE class 22) are local to the file.
     if (
