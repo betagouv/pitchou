@@ -42,7 +42,6 @@ async function persistSynchronization(options: SynchronizationOptions): Promise<
     dossiersToInitialize.length > 0 || dossiersToUpdate.length > 0
       ? await dumpDossiers(dossiersToInitialize, dossiersToUpdate, transaction)
       : undefined;
-  await deleteDossierByDSNumber([...deletedNumbers], transaction);
 
   const {
     dossierIdByDNNumber,
@@ -55,8 +54,9 @@ async function persistSynchronization(options: SynchronizationOptions): Promise<
     transaction,
   });
 
-  // An old decision file may have gained another reference in this batch.
+  // An active dossier may reuse a deleted dossier's file or an old decision in this batch.
   await deleteFichiersWithoutOtherReferences(replacedFiles, transaction);
+  await deleteDossierByDSNumber([...deletedNumbers], transaction);
   await markInitialDossierActions(existingDossiers, dossierIdByDNNumber, transaction);
 
   // Only the dossiers this synchronization found actually modified are marked

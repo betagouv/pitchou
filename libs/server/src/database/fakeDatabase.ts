@@ -143,6 +143,7 @@ class FakeDatabaseBuilder {
 
     const select = vi.fn((_columns: string | string[]) => ({
       where,
+      whereRaw: where,
       whereIn: whereInForSelect,
     }));
 

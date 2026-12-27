@@ -7,6 +7,7 @@ import { directDatabaseConnection } from "../database.ts";
 import { addFile, deleteFile, getFile } from "./file.ts";
 import { deleteObject, fileKey, getObject, putObject } from "../objectStorage.ts";
 
+import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type File from "@pitchou/types/database/public/File.ts";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
 
@@ -128,6 +129,19 @@ const FILE_REFERENCES = [
   { table: "other_attachment", column: "fichier" },
 ];
 
+/** Capture candidates before the dossier deletion cascades to its file links. */
+export async function collectDossierFichierIds(dossierIds: DossierId[], trx: Knex.Transaction) {
+  const ids = new Set<FileId>();
+  for (const { table, column } of FILE_REFERENCES) {
+    const rows = await trx(table)
+      .distinct(column)
+      .whereIn(table === "dossier" ? "id" : "dossier", dossierIds)
+      .whereNotNull(column);
+    for (const row of rows) ids.add(row[column]);
+  }
+  return [...ids];
+}
+
 const transactionCommits = new WeakMap<Knex.Transaction, Promise<boolean>>();
 
 function transactionCommitted(transaction: Knex.Transaction): Promise<boolean> {
@@ -167,12 +181,19 @@ function transactionCommitted(transaction: Knex.Transaction): Promise<boolean> {
 async function deleteUnreferencedRows(fileIds: FileId[], trx: Knex.Transaction) {
   // Foreign key writes hold a key-share lock. Wait for them before checking links,
   // then prevent new links until deletion commits. Lock batches in a stable order.
-  await trx("file").select("id").whereIn("id", fileIds).orderBy("id").forUpdate();
+  // A batch of deleted dossiers can exceed PostgreSQL's parameter limit with one bind per file.
+  await trx("file")
+    .select("id")
+    .whereRaw("id = ANY(?::uuid[])", [fileIds])
+    .orderBy("id")
+    .forUpdate();
 
   // Failed Admin uploads can leave an S3 object after its metadata rolled back.
   const unreferenced = new Set(fileIds);
   for (const { table, column } of FILE_REFERENCES) {
-    const rows = await trx(table).distinct(column).whereIn(column, fileIds);
+    const rows = await trx(table)
+      .distinct(column)
+      .whereRaw("?? = ANY(?::uuid[])", [column, fileIds]);
     for (const row of rows) unreferenced.delete(row[column]);
   }
   for (const id of unreferenced) await deleteFile(id, trx);
