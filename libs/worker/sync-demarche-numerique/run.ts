@@ -18,6 +18,7 @@ import { formatDistanceToNow } from "date-fns/formatDistanceToNow";
 import { sub } from "date-fns/sub";
 import { fr } from "date-fns/locale/fr";
 import { parseArgs } from "node:util";
+import type { Knex } from "knex";
 import { synchronizeDemarcheNumerique } from "../synchronization-ds/synchronizeDemarcheNumerique.ts";
 
 const synchronizationStages = {
@@ -63,7 +64,7 @@ Voici la liste des ids des schémas DS disponibles :
   const lastModified =
     typeof args.lastModified === "string" && isValidDate(new Date(args.lastModified))
       ? new Date(args.lastModified)
-      : sub(new Date(), { hours: 12 });
+      : undefined;
   const schema: SchemaDemarcheSimplifiee = (
     await import(`../../../data/demarche-numerique/schema-DS/${args.IdSchemaDS}.json`, {
       with: { type: "json" },
@@ -86,6 +87,20 @@ Voici la liste des ids des schémas DS disponibles :
   };
 }
 
+// Use a separate lock so DN reads and downloads never block instructor edits.
+async function acquireSyncLock(trx: Knex.Transaction, demarcheNumber: number, backfill: boolean) {
+  const { rows } = await trx.raw(
+    "select pg_try_advisory_xact_lock(hashtext('pitchou.dn.sync'), ?) as locked",
+    [demarcheNumber],
+  );
+  if (rows[0].locked) return true;
+  if (!backfill) return false;
+
+  console.info("En attente de la fin de la synchronisation en cours.");
+  await trx.raw("select pg_advisory_xact_lock(hashtext('pitchou.dn.sync'), ?)", [demarcheNumber]);
+  return true;
+}
+
 export async function runSynchronization(commandArgs: string[]): Promise<number> {
   let stage: Parameters<typeof synchronizationFailure>[0] = "configuration";
   let committed = false;
@@ -93,30 +108,38 @@ export async function runSynchronization(commandArgs: string[]): Promise<number>
   try {
     const options = await loadConfiguration(commandArgs);
     if (!options) return 1;
-    console.info(
-      "Synchronisation des dossiers de la démarche",
-      options.demarcheNumber,
-      "modifiés depuis le",
-      format(options.lastModified, "d MMMM yyyy (HH:mm O)", { locale: fr }),
-      `(${formatDistanceToNow(options.lastModified, { locale: fr })})`,
-    );
-
     stage = "openTransaction";
-    await directDatabaseConnection.transaction(async (transaction) => {
+    const ran = await directDatabaseConnection.transaction(async (transaction) => {
       stage = "synchronize";
-      await synchronizeDemarcheNumerique({ ...options, transaction });
+      const { demarcheNumber } = options;
+      if (!(await acquireSyncLock(transaction, demarcheNumber, options.lastModified !== undefined)))
+        return false;
+      const lastModified = options.lastModified ?? sub(new Date(), { hours: 12 });
+      console.info(
+        "Synchronisation des dossiers de la démarche",
+        demarcheNumber,
+        "modifiés depuis le",
+        format(lastModified, "d MMMM yyyy (HH:mm O)", { locale: fr }),
+        `(${formatDistanceToNow(lastModified, { locale: fr })})`,
+      );
+      await synchronizeDemarcheNumerique({ ...options, lastModified, transaction });
       stage = "commit";
+      return true;
     });
     committed = true;
-    stage = "saveStatus";
-    await addDemarcheNumerique88444SynchronizationResult({
-      success: true,
-      timestamp: new Date(),
-      error: null,
-    });
-    console.log("Synchronisation terminée, transaction validée");
-    stage = "notifications";
-    await dispatchArrivalEmailsAfterCommit();
+    if (ran) {
+      stage = "saveStatus";
+      await addDemarcheNumerique88444SynchronizationResult({
+        success: true,
+        timestamp: new Date(),
+        error: null,
+      });
+      console.log("Synchronisation terminée, transaction validée");
+      stage = "notifications";
+      await dispatchArrivalEmailsAfterCommit();
+    } else {
+      console.info("Synchronisation ignorée, une autre synchronisation est déjà en cours.");
+    }
   } catch (error) {
     exitCode = 1;
     const message =
