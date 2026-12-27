@@ -431,19 +431,18 @@ scheduled tasks:
    instructeur logs must show `Synchronisation des dossiers` and the e-mail result again; restart
    the app if they do not. On staging, this `env-set` restarts `pitchou-staging` and wipes the
    import: resume only once the review is over and the reports are downloaded.
-2. Catch up the Démarche Numérique sync. A scheduled sync reads only the dossiers modified in
-   the last 12 hours, so the changes made during a longer pause would never be read. Run one sync
-   from the time noted before pausing, minus an hour:
+2. Check the scheduled run's « modifiés depuis le » date. The worker covers at least the last
+   12 hours and resumes from the start of the previous committed scheduled run if earlier.
+   If the date misses part of the pause, for example after a database reset or rollback, run
+   one sync from the time noted before pausing, minus an hour.
 
    ```sh
    scalingo --region osc-secnum-fr1 --app "$APP" run --size L "pnpm --filter @pitchou/worker exec tsx sync-demarche-numerique.ts --IdSchemaDS derogation-especes-protegees --lastModified=2026-01-01T07:00:00Z"
    ```
 
-   Its first line must name that date (« modifiés depuis le … »): an invalid date falls back to
-   the last 12 hours without error. The command does not go through the pause switch, and runs
-   next to the scheduled sync of the instructeur app. A pause shorter than 12 hours would make the
-   catch-up unnecessary, but it costs one command and covers an overrun or a rollback: run it
-   every time.
+   Verify that « modifiés depuis le … » names the requested date. An invalid date falls back to
+   the scheduled window. This command bypasses the pause switch. With a valid date, it waits
+   for any active sync and leaves the scheduled checkpoint unchanged.
 
 ## Rolling back
 

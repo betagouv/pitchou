@@ -15,11 +15,11 @@ import type { SchemaDemarcheSimplifiee } from "@pitchou/types/demarche-numerique
 import type { ChampDescriptor } from "@pitchou/types/demarche-numerique/schema.ts";
 import { format } from "date-fns/format";
 import { formatDistanceToNow } from "date-fns/formatDistanceToNow";
-import { sub } from "date-fns/sub";
 import { fr } from "date-fns/locale/fr";
 import { parseArgs } from "node:util";
 import type { Knex } from "knex";
 import { synchronizeDemarcheNumerique } from "../synchronization-ds/synchronizeDemarcheNumerique.ts";
+import { advanceCheckpoint, initializeCheckpoint, scheduledWindowStart } from "./checkpoint.ts";
 
 const synchronizationStages = {
   configuration: "Configuration de la synchronisation",
@@ -109,12 +109,16 @@ export async function runSynchronization(commandArgs: string[]): Promise<number>
     const options = await loadConfiguration(commandArgs);
     if (!options) return 1;
     stage = "openTransaction";
+    const { demarcheNumber } = options;
+    const backfill = options.lastModified !== undefined;
+    if (!backfill) await initializeCheckpoint(directDatabaseConnection, demarcheNumber);
     const ran = await directDatabaseConnection.transaction(async (transaction) => {
       stage = "synchronize";
-      const { demarcheNumber } = options;
-      if (!(await acquireSyncLock(transaction, demarcheNumber, options.lastModified !== undefined)))
-        return false;
-      const lastModified = options.lastModified ?? sub(new Date(), { hours: 12 });
+      if (!(await acquireSyncLock(transaction, demarcheNumber, backfill))) return false;
+      const startedAt = new Date();
+      const lastModified =
+        options.lastModified ??
+        (await scheduledWindowStart(transaction, demarcheNumber, startedAt));
       console.info(
         "Synchronisation des dossiers de la démarche",
         demarcheNumber,
@@ -123,6 +127,7 @@ export async function runSynchronization(commandArgs: string[]): Promise<number>
         `(${formatDistanceToNow(lastModified, { locale: fr })})`,
       );
       await synchronizeDemarcheNumerique({ ...options, lastModified, transaction });
+      if (!backfill) await advanceCheckpoint(transaction, demarcheNumber, startedAt);
       stage = "commit";
       return true;
     });

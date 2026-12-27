@@ -305,13 +305,13 @@ Scalingo lit le même [fichier de planification](cron.json) sur les deux applica
 
 Une seule synchronisation peut importer les dossiers d’une même démarche à la fois. Si une synchronisation est déjà en cours, la tâche sans `--lastModified` passe son tour sans modifier la date du dernier succès. Une synchronisation lancée depuis la page « Tech » d’Admin ou avec `--lastModified` attend son tour et conserve la date demandée.
 
-Si une synchronisation dure plus de 12 heures, relancer la synchronisation avec `--lastModified` en indiquant l’heure de début de cette opération pour récupérer les modifications intervenues entre-temps.
+La tâche planifiée relit les 12 dernières heures au minimum. Si la dernière synchronisation planifiée validée a commencé plus tôt, elle reprend à cette heure de début. Elle récupère ainsi les modifications survenues pendant une longue synchronisation, une pause ou un échec. Les synchronisations avec une date explicite ne déplacent pas ce point de reprise.
 
 Pour modifier le cron : https://crontab.guru/
 
 Pour suspendre la synchronisation DS et l’envoi des e-mails de notification, mettre `PAUSE_DN_SYNC_AND_EMAILS=true` sur Instructeur avec `scalingo env-set`, puis remettre la variable à `false` à la reprise. Laisser la pause activée sur Admin pour protéger les versions antérieures en cas de retour en arrière. Le nettoyage des sessions et des événements continue sur Instructeur. Le bouton de synchronisation de la page « Tech » d’Admin reste disponible.
 
-La pause concerne uniquement les prochains démarrages. Avant l’opération, vérifier avec `scalingo --app <app> ps` qu’aucune tâche planifiée n’est encore en cours. Après une pause de plus de 12 heures, lancer une synchronisation avec `--lastModified <début de la pause>` (commande de la section suivante), car une synchronisation planifiée ne lit que les 12 dernières heures.
+La pause concerne uniquement les prochains démarrages. Avant l’opération, vérifier avec `scalingo --app <app> ps` qu’aucune tâche planifiée n’est encore en cours. À la reprise, vérifier dans les logs la date « modifiés depuis le ». Le point de reprise initial couvre les 12 heures précédant la migration. Pour une période antérieure ou après une réinitialisation de la base, utiliser `--lastModified` (commande de la section suivante).
 
 ##### Synchronisation complète ponctuelle
 
