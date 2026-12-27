@@ -38,6 +38,14 @@ export function findExistingFichiers(
     );
 }
 
+async function discardStoredObject(key: string): Promise<void> {
+  try {
+    await deleteObject(key, AbortSignal.timeout(10_000));
+  } catch {
+    console.error("Échec de la suppression d’un fichier dans le stockage.");
+  }
+}
+
 /**
  * Uploads a file to S3 and inserts its metadata into the `file` table.
  *
@@ -76,7 +84,7 @@ export async function storeNewFichier(
     if (!stored.id) throw new Error("Identifiant du fichier stocké absent");
     return { ...stored, id: stored.id };
   } catch (err) {
-    await deleteObject(key).catch(() => {});
+    await discardStoredObject(key);
     throw err;
   }
 }
@@ -182,11 +190,7 @@ export async function deleteFichiersWithoutOtherReferences(
     : await databaseConnection.transaction((trx) => deleteUnreferencedRows(fileIds, trx));
 
   const deleteObjects = async () => {
-    for (const fileId of toDelete) {
-      await deleteObject(fileKey(fileId)).catch((err) => {
-        console.error(`Échec suppression objet S3 pour file_id ${fileId}`, err);
-      });
-    }
+    for (const fileId of toDelete) await discardStoredObject(fileKey(fileId));
   };
   if (toDelete.length > 0 && databaseConnection.isTransaction) {
     void transactionCommitted(databaseConnection as Knex.Transaction).then((committed) => {
