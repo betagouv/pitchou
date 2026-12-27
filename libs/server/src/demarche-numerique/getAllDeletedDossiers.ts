@@ -24,12 +24,19 @@ async function getDeletedDossiersList(
     });
     const { nodes, pageInfo } = result.demarche[field];
     dossiers.push(...nodes);
-    if (!pageInfo.hasNextPage) return dossiers;
-
-    if (!pageInfo.endCursor || cursors.has(pageInfo.endCursor))
+    // A partial deletion list could let a deleted dossier through to import.
+    const { hasNextPage, endCursor } = pageInfo ?? {};
+    if (hasNextPage === false) return dossiers;
+    if (
+      hasNextPage !== true ||
+      typeof endCursor !== "string" ||
+      !endCursor.trim() ||
+      cursors.has(endCursor)
+    ) {
       throw new Error(`Invalid deletion pagination for ${field}`);
-    after = pageInfo.endCursor;
-    cursors.add(pageInfo.endCursor);
+    }
+    after = endCursor;
+    cursors.add(endCursor);
   }
 }
 
