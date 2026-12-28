@@ -102,6 +102,19 @@ async function acquireSyncLock(trx: Knex.Transaction, demarcheNumber: number, ba
   return true;
 }
 
+async function recordCommittedImport(incomplete: boolean) {
+  const error = incomplete
+    ? "Synchronisation incomplète · certains fichiers n’ont pas pu être importés."
+    : null;
+  await addDemarcheNumerique88444SynchronizationResult({
+    success: !incomplete,
+    timestamp: new Date(),
+    error,
+  });
+  if (error) console.error(error);
+  else console.log("Synchronisation terminée, transaction validée");
+}
+
 export async function runSynchronization(commandArgs: string[]): Promise<number> {
   let stage: Parameters<typeof synchronizationFailure>[0] = "configuration";
   let committed = false;
@@ -113,7 +126,7 @@ export async function runSynchronization(commandArgs: string[]): Promise<number>
     const { demarcheNumber } = options;
     const backfill = options.lastModified !== undefined;
     if (!backfill) await initializeCheckpoint(directDatabaseConnection, demarcheNumber);
-    const ran = await runImportTransaction(directDatabaseConnection, async (transaction) => {
+    const outcome = await runImportTransaction(directDatabaseConnection, async (transaction) => {
       stage = "synchronize";
       if (!(await acquireSyncLock(transaction, demarcheNumber, backfill))) return false;
       const startedAt = new Date();
@@ -133,14 +146,11 @@ export async function runSynchronization(commandArgs: string[]): Promise<number>
       return true;
     });
     committed = true;
+    const { result: ran, incomplete } = outcome;
     if (ran) {
       stage = "saveStatus";
-      await addDemarcheNumerique88444SynchronizationResult({
-        success: true,
-        timestamp: new Date(),
-        error: null,
-      });
-      console.log("Synchronisation terminée, transaction validée");
+      await recordCommittedImport(incomplete);
+      if (incomplete) exitCode = 1;
       stage = "notifications";
       await dispatchArrivalEmailsAfterCommit();
     } else {

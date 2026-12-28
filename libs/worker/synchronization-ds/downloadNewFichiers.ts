@@ -5,7 +5,7 @@ import { makeFichierHash, storeNewFichier } from "@pitchou/server/database/fichi
 import { findCachedFichiers } from "./downloadNewFichiers/cache.ts";
 import type { FichierRelation } from "./downloadNewFichiers/links.ts";
 
-import { trackNewImport } from "./importTransaction.ts";
+import { markIncompleteImport, trackNewImport } from "./importTransaction.ts";
 import downloadFichierDS from "./downloadFichierDS.ts";
 
 import type { DossierDS88444, DSFile } from "@pitchou/types/demarche-numerique/apiSchema.ts";
@@ -130,6 +130,7 @@ export default async function downloadNewFichiers(
 
   if (downloadCandidates.length > 0) {
     console.info("Fichiers téléchargés et stockés", storedCount, "/", downloadCandidates.length);
+    if (transaction && storedCount < downloadCandidates.length) markIncompleteImport(transaction);
   }
   const fichiersByDossier = new Map<DossierDS88444["number"], FileId[]>();
   for (const [dossierNumber, candidates] of candidateFichiersDB) {
