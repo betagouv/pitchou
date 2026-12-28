@@ -74,7 +74,8 @@ test("species search recovers from an interrupted index build and keeps repeated
     ).rejects.toMatchObject({ code: "23505" });
     expect((await index()).indisvalid).toBe(false);
 
-    await fixture.migrateToLatest();
+    // Later migrations refuse these repeated impacts, so only this one runs.
+    await up(db);
     expect(await index()).toMatchObject({
       indisvalid: true,
       definition: expect.stringContaining("ON public.impact_espece USING btree (cd_ref, dossier)"),
