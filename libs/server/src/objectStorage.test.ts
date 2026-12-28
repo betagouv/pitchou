@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { IncomingMessage } from "node:http";
+import { Socket } from "node:net";
 
 // Capture command instantiations and the client `.send` calls.
 const sendMock = vi.fn();
 const putCtor = vi.fn();
+const addMiddleware = vi.fn();
 
 vi.mock("@aws-sdk/client-s3", () => {
   class PutObjectCommand {
@@ -26,7 +29,11 @@ vi.mock("@aws-sdk/client-s3", () => {
   }
   class S3Client {
     send = sendMock;
-    constructor(_options: unknown) {}
+    middlewareStack = { add: addMiddleware };
+    options: unknown;
+    constructor(options: unknown) {
+      this.options = options;
+    }
   }
   return {
     PutObjectCommand,
@@ -45,6 +52,7 @@ beforeEach(() => {
   process.env.S3_BUCKET = TEST_BUCKET;
   sendMock.mockReset();
   putCtor.mockReset();
+  addMiddleware.mockReset();
   vi.resetModules();
 });
 
@@ -53,6 +61,41 @@ afterEach(() => {
 });
 
 describe("putObject", () => {
+  it("limits connection and idle time only on server writes, with no total upload deadline", async () => {
+    const { getObjectStorageClient, putObject } = await import("./objectStorage.ts");
+    const shared = getObjectStorageClient();
+    await putObject("files/a", Buffer.from("data"));
+    await putObject("files/b", Buffer.from("data"));
+    const [first, second] = sendMock.mock.contexts;
+    expect(first).toBe(second);
+    expect(first).not.toBe(shared);
+    expect(shared).toHaveProperty("options", { forcePathStyle: true });
+    expect(first).toHaveProperty("options", {
+      forcePathStyle: true,
+      requestHandler: { connectionTimeout: 20_000, socketTimeout: 60_000 },
+    });
+  });
+
+  it("interrupts a stalled S3 response body after PUT headers arrive", async () => {
+    const { putObject } = await import("./objectStorage.ts");
+    await putObject("files/a", Buffer.from("data"));
+    const [middleware, options] = addMiddleware.mock.calls[0];
+    expect(options).toMatchObject({ step: "deserialize", priority: "low" });
+    const socket = new Socket();
+    const body = new IncomingMessage(socket);
+    const destroy = vi.spyOn(body, "destroy").mockReturnThis();
+    try {
+      const result = { response: { body } };
+      expect(await middleware(async () => result)({})).toBe(result);
+      expect(socket.timeout).toBe(60_000);
+      expect(destroy).not.toHaveBeenCalled();
+      body.emit("timeout");
+      expect(destroy).toHaveBeenCalledOnce();
+    } finally {
+      socket.destroy();
+    }
+  });
+
   it('defaults the content-type to "application/octet-stream" when missing', async () => {
     sendMock.mockResolvedValue({});
     const { putObject } = await import("./objectStorage.ts");
