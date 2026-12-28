@@ -1,3 +1,4 @@
+import { addAbortSignal } from "node:stream";
 import { arrayBuffer } from "node:stream/consumers";
 import type { Knex } from "knex";
 
@@ -21,7 +22,34 @@ export type PreparedImpactFile = Partial<
   Awaited<ReturnType<typeof parseFichierEspecesImpactees>>
 > & {
   anomalies: AnomalieFichierEspeces[];
+  unavailable?: "metadata" | "storage";
 };
+
+// Allow large files to keep streaming while bytes are arriving.
+async function* readSpreadsheet(fileId: FileId, expectedSize: number) {
+  const idle = new AbortController();
+  const timer = setTimeout(() => idle.abort(), 60_000);
+  try {
+    const { body, contentLength } = await getObject(fileKey(fileId), idle.signal);
+    try {
+      if (contentLength !== undefined && contentLength !== expectedSize)
+        throw new Error("Unexpected spreadsheet size");
+      let received = 0;
+      for await (const chunk of addAbortSignal(idle.signal, body)) {
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (bytes.length > 0) timer.refresh();
+        received += bytes.length;
+        if (received > expectedSize) throw new Error("Unexpected spreadsheet size");
+        yield bytes;
+      }
+      if (received !== expectedSize) throw new Error("Incomplete spreadsheet");
+    } finally {
+      body.destroy();
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Read and parse before dossier writes acquire the shared access lock.
 export async function prepareImpactEspeceFile(
@@ -30,7 +58,10 @@ export async function prepareImpactEspeceFile(
 ): Promise<PreparedImpactFile> {
   const fichier = await getFile(fileId, databaseConnection);
   if (!fichier) {
-    return { anomalies: [{ message: "le fichier espèces impactées est introuvable" }] };
+    return {
+      unavailable: "metadata",
+      anomalies: [{ message: "le fichier espèces impactées est introuvable" }],
+    };
   }
   if (!fichier.media_type || !MEDIA_TYPES_TABLEUR.has(fichier.media_type)) {
     return {
@@ -46,10 +77,20 @@ export async function prepareImpactEspeceFile(
   const especeByCD_REF = await loadEspeceByCD_REF(databaseConnection);
   const referentiel = await getReferentielTypeImpactMethodeMoyenDePoursuite(databaseConnection);
 
-  let parsed: Awaited<ReturnType<typeof parseFichierEspecesImpactees>>;
+  let content: ArrayBuffer;
   try {
-    const contenu = await arrayBuffer((await getObject(fileKey(fileId))).body);
-    parsed = await parseFichierEspecesImpactees(contenu, especeByCD_REF, referentiel);
+    content = await arrayBuffer(readSpreadsheet(fileId, Number(fichier.size)));
+  } catch {
+    return {
+      unavailable: "storage",
+      anomalies: [
+        { message: "le fichier espèces impactées n’a pas pu être lu depuis le stockage" },
+      ],
+    };
+  }
+
+  try {
+    return await parseFichierEspecesImpactees(content, especeByCD_REF, referentiel);
   } catch (error) {
     return {
       anomalies: [
@@ -61,6 +102,4 @@ export async function prepareImpactEspeceFile(
       ],
     };
   }
-
-  return parsed;
 }

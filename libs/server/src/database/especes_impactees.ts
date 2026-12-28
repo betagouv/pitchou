@@ -21,8 +21,8 @@ import type { ActionDossierInitializer } from "@pitchou/types/database/public/Ac
 
 /**
  * Attaches the freshly downloaded espèces impactées files to their dossier and
- * records one review revision per changed impact type. Unreadable files and missing
- * previous structured data retain a coarse file revision instead.
+ * records one review revision per changed impact type. Invalid spreadsheets and missing
+ * previous structured data retain a coarse file revision. Storage failures defer replacements.
  */
 export async function synchronizeFichiersEspecesImpacteesFromDS88444(
   especesImpacteesByDossierNumber: Map<DossierDS88444["number"], FileId | null>,
@@ -64,7 +64,7 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
     const fileId = especesImpacteesByDossierNumber.get(number);
     if (fileId === undefined || dossierIdByDNNumber.get(number) !== current.id) continue;
 
-    const rejected = await synchronizeDossierImpacts(
+    const unused = await synchronizeDossierImpacts(
       current,
       fileId,
       changedDossiers,
@@ -72,9 +72,7 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
       repairs.has(current.id),
       preparedFiles,
     );
-    if (rejected) cleanup.add(rejected);
-    else if (current.especes_impactees && current.especes_impactees !== fileId)
-      cleanup.add(current.especes_impactees);
+    if (unused) cleanup.add(unused);
   }
 
   // A caller adding other file references must finish those writes before orphan cleanup.
@@ -87,7 +85,22 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
   return changedDossiers;
 }
 
-// Return the rejected file ID so orphan cleanup can run after all links are written.
+function shouldDeferImport(
+  prepared: PreparedImpactFile,
+  previous: FileId | null,
+  hasImpacts: boolean,
+  repair: boolean,
+) {
+  if (prepared.unavailable === "metadata") return true;
+  // Keep the first file as the submission baseline. Reading it successfully
+  // later must not look like a new applicant edit.
+  if (prepared.unavailable === "storage") return previous !== null || hasImpacts;
+  // A repair must preserve usable rows even when the new file was read in full
+  // but the spreadsheet itself is invalid or only partially parsed.
+  return repair && hasImpacts && (!prepared.impactEspece || prepared.anomalies.length > 0);
+}
+
+// Check the rejected or superseded file for orphans only after all links are written.
 async function synchronizeDossierImpacts(
   current: { id: DossierId; especes_impactees: FileId | null },
   fileId: FileId | null,
@@ -99,15 +112,15 @@ async function synchronizeDossierImpacts(
   const before: ImpactEspece[] = await databaseConnection("impact_espece").where({
     dossier: current.id,
   });
-  let prepared = fileId && preparedFiles ? (preparedFiles.get(fileId) ?? null) : undefined;
-  if (repair && fileId && before.length > 0) {
-    if (prepared === undefined)
-      prepared = await prepareImpactEspeceFile(fileId, databaseConnection);
-    // A failed or partial repair must not discard the last usable import.
-    if (prepared && (!prepared.impactEspece || prepared.anomalies.length > 0)) {
-      console.warn("Réparation du fichier d’espèces reportée après une erreur de lecture.");
-      return fileId;
-    }
+  let prepared = fileId ? (preparedFiles?.get(fileId) ?? null) : null;
+  if (fileId && !preparedFiles && !before.some((row) => row.source_file === fileId))
+    prepared = await prepareImpactEspeceFile(fileId, databaseConnection);
+  if (
+    prepared &&
+    shouldDeferImport(prepared, current.especes_impactees, before.length > 0, repair)
+  ) {
+    console.warn("Import du fichier d’espèces reporté après une erreur de lecture.");
+    return prepared.unavailable === "metadata" ? undefined : fileId;
   }
   await databaseConnection("dossier")
     .where({ id: current.id })
@@ -126,7 +139,8 @@ async function synchronizeDossierImpacts(
   await obsolete.delete();
 
   // Materializing an existing file is not an applicant edit, even if no rows existed yet.
-  if (repair || fileId === current.especes_impactees) return;
+  if (fileId === current.especes_impactees) return;
+  if (repair) return current.especes_impactees;
   const after: ImpactEspece[] = await databaseConnection("impact_espece").where({
     dossier: current.id,
   });
@@ -163,4 +177,5 @@ async function synchronizeDossierImpacts(
   }));
   await logActionsDossier(actions, databaseConnection);
   if (actions.length > 0) changedDossiers.add(current.id);
+  return current.especes_impactees;
 }
