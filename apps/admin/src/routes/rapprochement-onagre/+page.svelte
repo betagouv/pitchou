@@ -20,6 +20,9 @@
   let filtres = $derived(data.projets.filter((p) => matchesDepartement(p, departement)));
   const count = (id: string) => filtres.filter((p) => inOnglet(p.statut, id)).length;
   let projets = $derived(filtres.filter((p) => inOnglet(p.statut, onglet)));
+  let departementOptions = $derived(
+    departementFilterOptions(data.projets.filter((p) => inOnglet(p.statut, onglet))),
+  );
 </script>
 
 <div class="flex flex-col gap-6">
@@ -58,7 +61,7 @@
       <SearchableSelect
         id="filtre-departement"
         labelledBy="filtre-departement-label"
-        options={departementFilterOptions}
+        options={departementOptions}
         value={departement}
         onChange={(value) => (departement = value)}
       />

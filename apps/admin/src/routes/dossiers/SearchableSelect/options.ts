@@ -1,4 +1,9 @@
-export type SearchableOption = { value: string; label: string };
+export type SearchableOption = {
+  value: string;
+  label: string;
+  /** Shown after the label, but not searched: "13" must not match "83 - Var (13)". */
+  count?: number;
+};
 
 function normalizeSearch(value: string): string {
   return value

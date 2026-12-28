@@ -6,15 +6,23 @@ import {
 } from "./departementFilter.ts";
 
 describe("departementFilterOptions", () => {
-  test("starts with the 'all' and 'not set' choices, then every departement", () => {
-    expect(departementFilterOptions.slice(0, 2)).toEqual([
-      { value: "", label: "Tous les départements" },
-      { value: SANS_DEPARTEMENT, label: "Département non renseigné" },
+  const options = departementFilterOptions([
+    { departements: ["13", "83"] },
+    { departements: ["13"] },
+    { departements: [] },
+  ]);
+
+  test("starts with the 'all' and 'not set' choices and their counts", () => {
+    expect(options.slice(0, 2)).toEqual([
+      { value: "", label: "Tous les départements", count: 3 },
+      { value: SANS_DEPARTEMENT, label: "Département non renseigné", count: 1 },
     ]);
-    expect(departementFilterOptions).toContainEqual({
-      value: "13",
-      label: "13 - Bouches-du-Rhône",
-    });
+  });
+
+  test("counts a project in each of its departements and keeps the empty ones", () => {
+    expect(options).toContainEqual({ value: "13", label: "13 - Bouches-du-Rhône", count: 2 });
+    expect(options).toContainEqual({ value: "83", label: "83 - Var", count: 1 });
+    expect(options).toContainEqual({ value: "34", label: "34 - Hérault", count: 0 });
   });
 });
 
