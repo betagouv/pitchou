@@ -95,7 +95,7 @@ test("terms can span multiple species, repeated impacts and dossier fields up to
   });
   await fixture
     .db("impact_espece")
-    .insert(["54321", "54321"].map((cd_ref) => ({ dossier, cd_ref, classification: "oiseau" })));
+    .insert([1, 2].map((nids) => ({ dossier, cd_ref: "54321", classification: "oiseau", nids })));
   expect(await search([...terms, "héron"].join(" "))).toEqual([dossier]);
   expect(await search([...terms, "Bordeaux"].join(" "))).toEqual([dossier]);
   expect(await search([...terms, "absent"].join(" "))).toEqual([]);

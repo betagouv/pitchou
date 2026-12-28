@@ -123,6 +123,8 @@ When the species is verified but the impact type is ambiguous, unknown or absent
 
 Each species entry has a stable `sourceKey` derived from its source description and activity, and explicit nullable `values`. A description with no activity link uses `activites:unspecified`; do not invent a source activity ID. Resolving the type for an existing source activity updates the same impact identity. Adding source activity links to a previously unlinked description requires reconciling the old unspecified identity, like other removed impact identities. The importer validates references again against the local database. Onagre provides no species file, so imported impacts have a null `source_file` and the dossier has no species attachment: Pitchou offers no original file to download. An earlier version generated an XLSX for each dossier; replay detaches that workbook from the dossier and its impacts and keeps the file record. A species attachment changed locally since the earlier import raises a conflict to reconcile instead. Without a species attachment, an imported dossier is not listed for the GeoMCE declaration, which reads species from that file.
 
+Several Onagre activities can give the same Pitchou impact. The import writes the impacts of a dossier whose values are all identical as one `impact_espece` row, since a unique index refuses duplicates without a source file. Its `onagre_activity` lists the label of each activity once, separated by « ; ». The other source impacts have the status `merged` and the `targetId` of that row, or `deleted` when that row was deleted in Pitchou. Replaying a dossier whose duplicates were deleted keeps the remaining row and adds the missing labels to it. Merging assumes that the Onagre data no longer changes: an impact merged on its first import has no identity of its own, so its removal from the source is not detected.
+
 Only `--apply` uploads Onagre attachment bytes, exclusively to local storage on port 9000 in `pitchou-dev`, after all database checks and before commit. A failed commit can leave an unused local object. Missing objects can be restored by rerunning.
 
 Species imports reject edited impacts, unowned impacts next to imported ones and removed impact identities until explicitly reconciled. This is stricter than ordinary fields, whose unchanged proposals preserve local edits. A species file uploaded in Pitchou replaces every impact of the dossier: once no imported impact remains, the local list wins and replay reports the proposed impacts as `deleted`.
@@ -198,6 +200,7 @@ A replay stops on a project when Pitchou and the source both changed the same da
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `Conflict for <sourceKey>: <fields>`                                   | [A field changed on both sides](#a-field-changed-on-both-sides)                       |
 | `Species impacts were edited locally`, `Unowned species impacts exist` | [Species impacts changed in Pitchou](#species-impacts-changed-in-pitchou)             |
+| `Several rows exist for identical species impacts`                     | [Species impacts changed in Pitchou](#species-impacts-changed-in-pitchou)             |
 | `Species impact removal requires explicit reconciliation`              | [A species impact removed from the source](#a-species-impact-removed-from-the-source) |
 | `Porteur edited locally; reconcile before importing`                   | [A porteur changed on both sides](#a-porteur-changed-on-both-sides)                   |
 | `Imported contact was reassigned; reconcile before importing`          | [A reassigned contact](#a-reassigned-contact)                                         |
@@ -264,6 +267,8 @@ DELETE FROM public.impact_espece WHERE id::text IN (
   WHERE dossier_key = :'demande' AND table_name = 'impact_espece');
 COMMIT;
 ```
+
+When several rows remain for identical source impacts, at least one was edited in Pitchou or is still linked to a generated workbook. Choose the row to keep and delete the others from `impact_espece`, but keep their identities. If the kept row was edited, then realign its entry: the next replay overwrites the edit with the source values.
 
 #### A species impact removed from the source
 
