@@ -60,19 +60,17 @@ describe("registerUploadedFichier", () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     const result = await registerUploadedFichier(upload, db.knex);
 
-    expect(timeout.mock.calls).toEqual([[10_000], [10_000]]);
-    expect(headObject).toHaveBeenCalledWith(pending, timeout.mock.results[0].value);
-    expect(copyObject).toHaveBeenCalledExactlyOnceWith(pending, `files/${id}`);
+    expect(timeout.mock.calls).toEqual([[10_000], [180_000], [10_000]]);
+    const [head, copy, cleanup] = timeout.mock.results;
+    expect(headObject).toHaveBeenCalledWith(pending, head.value);
+    expect(copyObject).toHaveBeenCalledExactlyOnceWith(pending, `files/${id}`, copy.value);
     expect(addFile).toHaveBeenCalledWith(
       { id, name: "arrete.pdf", media_type: "application/pdf", size: "12" },
       db.knex,
     );
-    expect(deleteObject).toHaveBeenCalledWith(pending, timeout.mock.results[1].value);
+    expect(deleteObject).toHaveBeenCalledWith(pending, cleanup.value);
     expect(result).toEqual({ id, name: "arrete.pdf" });
-    // The insert must be done before the pending object goes away.
-    expect(addFile.mock.invocationCallOrder[0]).toBeLessThan(
-      deleteObject.mock.invocationCallOrder[0],
-    );
+    expect(addFile).toHaveBeenCalledBefore(deleteObject);
   });
 
   it("stores a null media type when storage only has its default content type", async () => {

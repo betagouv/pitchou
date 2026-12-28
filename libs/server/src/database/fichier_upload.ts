@@ -25,6 +25,7 @@ const DEFAULT_CONTENT_TYPES = new Set(["application/octet-stream", "binary/octet
 
 // Only metadata checks and cleanup use this deadline. Large files can take longer to copy.
 const STORAGE_CONTROL_TIMEOUT_MS = 10_000;
+const STORAGE_COPY_TIMEOUT_MS = 3 * 60 * 1000;
 
 export type PendingUpload = { contentLength: number; contentType: string | null };
 
@@ -117,8 +118,8 @@ export async function registerValidatedUpload(
  * copies it under `files/`, inserts the `file` row, then drops the pending object.
  *
  * Size and media type come from storage, not from the client; `mediaType`
- * overrides the latter when the route knows better. Like storeNewFichier, a
- * failed insert deletes the copied object (best-effort) before re-throwing.
+ * overrides the latter when the route knows better. On copy or insert failure,
+ * try to remove only the destination so the original upload can be retried.
  */
 export async function registerUploadedFichier(
   upload: UploadedFichier,
@@ -130,10 +131,11 @@ export async function registerUploadedFichier(
   // Never let a client-selected upload ID overwrite the bytes of an existing file.
   const id = randomUUID() as File["id"];
   const key = fileKey(id);
-  await copyObject(pendingKey(uploadId), key);
 
   let file: Partial<File>;
   try {
+    // The browser upload has finished. Give each in-bucket copy its own deadline.
+    await copyObject(pendingKey(uploadId), key, AbortSignal.timeout(STORAGE_COPY_TIMEOUT_MS));
     file = await addFile(
       {
         id,
@@ -144,7 +146,10 @@ export async function registerUploadedFichier(
       databaseConnection,
     );
   } catch (err) {
-    await deleteObject(key, AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS)).catch(() => {});
+    // Storage may have completed the copy even if we never received its response.
+    await deleteObject(key, AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS)).catch(() => {
+      console.error("Échec du nettoyage de la copie d’un fichier.");
+    });
     throw err;
   }
 
