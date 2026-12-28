@@ -32,12 +32,24 @@ async function _downloadFichierDS(
     throw new Error("La taille indiquée par Démarches Numériques est invalide.");
   }
   const response = await ky.get(url, {
+    headers: { "Accept-Encoding": "identity" },
     timeout: RESPONSE_TIMEOUT_MS,
     maxResponseSize: expectedSize,
   });
   if (response.status !== 200 || !response.body) {
     await response.body?.cancel();
     throw new Error("Le téléchargement n’a pas renvoyé un fichier complet.");
+  }
+  // Fetch decodes compressed responses, but their Content-Length counts wire bytes.
+  const encoding = response.headers.get("Content-Encoding")?.toLowerCase();
+  const length = response.headers.get("Content-Length");
+  if (
+    (!encoding || encoding === "identity") &&
+    length !== null &&
+    Number(length) !== expectedSize
+  ) {
+    await response.body.cancel();
+    throw new Error("La taille du téléchargement diffère de celle du fichier.");
   }
   const content = await readFileBody(response.body);
   if (content.byteLength !== expectedSize) {
