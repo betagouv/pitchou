@@ -6,7 +6,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function startDownload() {
+function startDownload(headers?: HeadersInit) {
   vi.useFakeTimers();
   const cancel = vi.fn();
   let stream!: ReadableStreamDefaultController<Uint8Array>;
@@ -16,10 +16,48 @@ function startDownload() {
     },
     cancel,
   });
-  vi.stubGlobal("fetch", async () => new Response(body));
+  vi.stubGlobal("fetch", async () => new Response(body, { headers }));
   const download = downloadFichierDS("https://example.invalid/file", 2);
   return { stream, cancel, download };
 }
+
+test.each(["1", "3"])(
+  "cancels a mismatched Content-Length of %s before waiting for bytes",
+  async (length) => {
+    const { cancel, download } = startDownload({ "Content-Length": length });
+    const result = download.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(0);
+    const cancelledAtHeaders = cancel.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(cancelledAtHeaders).toBe(1);
+    expect(await result).toMatchObject({
+      message: "La taille du téléchargement diffère de celle du fichier.",
+    });
+  },
+);
+
+test("requests identity encoding and accepts a matching length", async () => {
+  const fetch = vi.fn(
+    async (_request: Request) =>
+      new Response("OK", { headers: { "Content-Length": "2", "Content-Encoding": "identity" } }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const { content } = await downloadFichierDS("https://example.invalid/file", 2);
+  expect(fetch.mock.calls[0][0].headers.get("Accept-Encoding")).toBe("identity");
+  expect(new TextDecoder().decode(content)).toBe("OK");
+});
+
+test("checks decoded bytes when the server still compresses the response", async () => {
+  // Fetch exposes the decoded body but keeps the compressed response length.
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response("OK", { headers: { "Content-Length": "22", "Content-Encoding": "gzip" } }),
+  );
+  const { content } = await downloadFichierDS("https://example.invalid/file", 2);
+  expect(new TextDecoder().decode(content)).toBe("OK");
+  await expect(downloadFichierDS("https://example.invalid/file", 3)).rejects.toThrow(/taille/u);
+});
 
 test.each([false, true])(
   "cancels a stalled response after headers (first byte received: %s)",

@@ -16,10 +16,11 @@ test.each([
   { status: 403, bytes: 0, withExtra: true },
   { status: 200, bytes: 15, withExtra: true },
   { status: 200, bytes: 17, withExtra: false },
+  { status: 200, bytes: 16, withExtra: false, declaredLength: "15" },
   { status: 206, bytes: 16, withExtra: false },
 ])(
   "keeps the previous attachment on HTTP $status with $bytes bytes (extra file: $withExtra)",
-  async ({ status, bytes, withExtra }) => {
+  async ({ status, bytes, withExtra, declaredLength }) => {
     const a = (await createDossier(db)).id as DossierId;
     const b = (await createDossier(db)).id as DossierId;
     const previous = await createFichierS3(db, await getTestS3());
@@ -67,7 +68,10 @@ test.each([
     });
     vi.stubGlobal("fetch", async (request: Request) => {
       if (!retry && request.url === replacement.url)
-        return new Response(new ArrayBuffer(bytes), { status });
+        return new Response(new ArrayBuffer(bytes), {
+          status,
+          headers: declaredLength ? { "Content-Length": declaredLength } : undefined,
+        });
       return new Response(new ArrayBuffer(16));
     });
     const changed = await sync();
