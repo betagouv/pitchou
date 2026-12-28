@@ -196,7 +196,7 @@ describe("the conflict recipes of IMPORT-REFERENCE.md", { skip: databaseTestsSki
       const { dossierId } = (await replay(value))[0];
       const { cd_ref, classification } = impact(sourceKey).values;
       await c.query(
-        "INSERT INTO impact_espece (dossier, cd_ref, classification) VALUES ($1,$2,$3)",
+        "INSERT INTO impact_espece (dossier, cd_ref, classification, nids) VALUES ($1,$2,$3,1)",
         [dossierId, cd_ref, classification],
       );
       await refused(/Unowned species impacts exist/u, value);

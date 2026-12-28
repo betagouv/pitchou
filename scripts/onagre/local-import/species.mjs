@@ -58,6 +58,16 @@ export async function validateSpeciesReferences(client, impacts) {
   const pursuits = (await client.query("SELECT * FROM impact_moyen_de_poursuite")).rows;
   for (const { values } of impacts) checkImpact(values, { species, types, methods, pursuits });
 }
+/** Groups the impacts Pitchou cannot tell apart: a dossier holds each of them once. */
+export function groupIdenticalImpacts(impacts) {
+  const groups = new Map();
+  for (const impact of impacts) {
+    const key = JSON.stringify(fields.map((field) => impact.values[field]));
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(impact);
+  }
+  return [...groups.values()];
+}
 export async function writeSpecies(client, sample, dossierId) {
   const impacts = sample.proposal.speciesImpacts;
   const activityLabels = new Map(
@@ -100,21 +110,61 @@ export async function writeSpecies(client, sample, dossierId) {
   if (unowned.length > 0)
     throw new Error("Unowned species impacts exist; reconcile before importing");
   const results = [];
-  for (const row of impacts) {
-    const activity = activityLabels.get(row.sourceKey.split(":").at(-1)) ?? null;
-    const result = await writeRecord(
-      client,
-      sample.identity.key,
-      row.sourceKey,
-      "impact_espece",
-      { ...row.values, source_file: null, onagre_activity: activity },
-      { dossier: dossierId },
+  for (const group of groupIdenticalImpacts(impacts))
+    results.push(
+      ...(await writeGroup(
+        client,
+        sample.identity.key,
+        dossierId,
+        group,
+        existing,
+        activityLabels,
+      )),
     );
-    if (result.preserved.length > 0)
-      throw new Error("Species impacts were edited locally; reconcile before importing");
-    results.push(result);
-  }
   return results;
+}
+/** Writes identical impacts as one row that lists all their activities. */
+async function writeGroup(client, dossierKey, dossierId, group, existing, activityLabels) {
+  // Keep the row an earlier import wrote. When none is left, a known identity still prevents
+  // recreating an impact deleted in Pitchou.
+  const known = existing.filter((entry) =>
+    group.some((impact) => impact.sourceKey === entry.source_key),
+  );
+  const live = known.filter((entry) => entry.live);
+  // Rows edited in Pitchou, or still linked to a generated workbook, are not true duplicates.
+  if (live.length > 1)
+    throw new Error(
+      `Several rows exist for identical species impacts; reconcile before importing: ${live.map((entry) => entry.source_key).join(", ")}`,
+    );
+  const kept = live[0] ?? known[0];
+  const sourceKey = kept?.source_key ?? group[0].sourceKey;
+  const activities = new Set(
+    group.map((impact) => activityLabels.get(impact.sourceKey.split(":").at(-1))).filter(Boolean),
+  );
+  const result = await writeRecord(
+    client,
+    dossierKey,
+    sourceKey,
+    "impact_espece",
+    {
+      ...group[0].values,
+      source_file: null,
+      onagre_activity: [...activities].join(" ; ") || null,
+    },
+    { dossier: dossierId },
+  );
+  if (result.preserved.length > 0)
+    throw new Error("Species impacts were edited locally; reconcile before importing");
+  const merged = group
+    .filter((impact) => impact.sourceKey !== sourceKey)
+    .map((impact) => ({
+      sourceKey: impact.sourceKey,
+      table: "impact_espece",
+      targetId: result.targetId,
+      status: result.status === "deleted" ? "deleted" : "merged",
+      preserved: [],
+    }));
+  return [result, ...merged];
 }
 function checkImpact(v, { species, types, methods, pursuits }) {
   const { classification } = v;
