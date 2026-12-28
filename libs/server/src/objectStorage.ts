@@ -9,9 +9,11 @@ import {
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { IncomingMessage } from "node:http";
 import type { Readable } from "node:stream";
 
 let cachedClient: S3Client | undefined;
+let cachedWriteClient: S3Client | undefined;
 let cachedPresignClient: S3Client | undefined;
 let cachedBucket: string | undefined;
 
@@ -70,12 +72,35 @@ export function createUploadUrl(key: string, contentLength: number): Promise<str
   );
 }
 
+function createWriteClient(): S3Client {
+  // Large files can keep uploading as long as the connection makes progress.
+  const idleTimeout = 60_000;
+  const client = new S3Client({
+    forcePathStyle: true,
+    requestHandler: { connectionTimeout: 20_000, socketTimeout: idleTimeout },
+  });
+  // The SDK can clear its timer at the headers, before it reads an S3 error body.
+  client.middlewareStack.add(
+    (next) => async (args) => {
+      const result = await next(args);
+      const { body } = result.response as { body?: unknown };
+      if (body instanceof IncomingMessage) {
+        body.setTimeout(idleTimeout, () => body.destroy(new Error("S3 write response timed out")));
+      }
+      return result;
+    },
+    { step: "deserialize", priority: "low" },
+  );
+  return client;
+}
+
 export async function putObject(
   key: string,
   body: Uint8Array | Buffer,
   contentType?: string | null,
 ): Promise<void> {
-  await getObjectStorageClient().send(
+  cachedWriteClient ??= createWriteClient();
+  await cachedWriteClient.send(
     new PutObjectCommand({
       Bucket: getBucket(),
       Key: key,
