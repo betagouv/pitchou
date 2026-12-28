@@ -50,8 +50,8 @@ async function discardStoredObject(key: string): Promise<void> {
 /**
  * Uploads a file to S3 and inserts its metadata into the `file` table.
  *
- * The UUID is generated client-side to allow upload-first then DB insert.
- * If the DB insert fails, the S3 object is deleted (best-effort) before re-throwing.
+ * The server generates a fresh key for each attempt. A failed PUT may have
+ * reached storage, so try to remove that key on a write or insert failure.
  */
 export async function storeNewFichier(
   fichier: {
@@ -68,9 +68,8 @@ export async function storeNewFichier(
   const fileId = randomUUID() as FileId;
   const key = fileKey(fileId);
 
-  await putObject(key, content, media_type);
-
   try {
+    await putObject(key, content, media_type);
     const stored = await addFile(
       {
         id: fileId,

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
-import { registerUploadedFichier } from "@pitchou/server/database/fichier_upload.ts";
+import * as uploads from "@pitchou/server/database/fichier_upload.ts";
 import * as objectStorage from "@pitchou/server/objectStorage.ts";
 import { db } from "../setup/db.ts";
 import { getTestS3 } from "../setup/s3.ts";
@@ -13,6 +13,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test("a lost PUT response cleans up the new object and allows a retry", async () => {
+  const mediaType = "application/vnd.oasis.opendocument.spreadsheet";
+  const bytes = Buffer.from("validated bytes");
+  const upload = await putPendingUpload(bytes, "species.ods", mediaType);
+  const pending = objectStorage.pendingKey(upload.id);
+  const input = { upload, bytes, mediaType };
+  const register = () => db.transaction((trx) => uploads.registerValidatedUpload(input, trx));
+  const originalPut = objectStorage.putObject;
+  const failure = new DOMException("Write timed out", "TimeoutError");
+  const put = vi.spyOn(objectStorage, "putObject").mockImplementationOnce(async (...args) => {
+    await originalPut(...args);
+    throw failure;
+  });
+
+  await expect(register()).rejects.toBe(failure);
+  const destination = put.mock.calls[0][0];
+  expect(await s3HasKey(destination)).toBe(false);
+  expect(await readS3Body(pending)).toBe("validated bytes");
+  expect(await db("file")).toHaveLength(0);
+
+  const stored = await register();
+  expect(objectStorage.fileKey(stored.id)).not.toBe(destination);
+  expect(await readS3Body(objectStorage.fileKey(stored.id))).toBe("validated bytes");
+  expect(await s3HasKey(pending)).toBe(false);
+});
+
 test("a lost copy response cleans up the destination and leaves the pending upload for retry", async () => {
   const upload = await putPendingUpload("test bytes", "avis.pdf");
   const pending = objectStorage.pendingKey(upload.id);
@@ -23,13 +49,14 @@ test("a lost copy response cleans up the destination and leaves the pending uplo
     throw failure;
   });
 
-  await expect(db.transaction((trx) => registerUploadedFichier(upload, trx))).rejects.toBe(failure);
+  const register = () => db.transaction((trx) => uploads.registerUploadedFichier(upload, trx));
+  await expect(register()).rejects.toBe(failure);
   const destination = copy.mock.calls[0][1];
   expect(await s3HasKey(destination)).toBe(false);
   expect(await readS3Body(pending)).toBe("test bytes");
   expect(await db("file")).toHaveLength(0);
 
-  const stored = await db.transaction((trx) => registerUploadedFichier(upload, trx));
+  const stored = await register();
   expect(`files/${stored.id}`).not.toBe(destination);
   expect(await readS3Body(`files/${stored.id}`)).toBe("test bytes");
   expect(await s3HasKey(pending)).toBe(false);
@@ -44,7 +71,7 @@ test("a cleanup failure preserves the copy error and keeps storage details out o
     .spyOn(objectStorage, "deleteObject")
     .mockRejectedValueOnce(new Error("private storage details"));
 
-  await expect(registerUploadedFichier(upload, db)).rejects.toBe(failure);
+  await expect(uploads.registerUploadedFichier(upload, db)).rejects.toBe(failure);
   expect(cleanup).toHaveBeenCalledExactlyOnceWith(copy.mock.calls[0][1], expect.any(AbortSignal));
   expect(cleanup.mock.calls[0][1]).not.toBe(copy.mock.calls[0][2]);
   expect(log).toHaveBeenCalledExactlyOnceWith("Échec du nettoyage de la copie d’un fichier.");
