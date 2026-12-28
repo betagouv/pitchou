@@ -18,4 +18,12 @@ describe("filterSearchableOptions", () => {
     expect(filterSearchableOptions(options, "transport infra")).toEqual([options[2]]);
     expect(filterSearchableOptions(options, "")).toEqual(options);
   });
+
+  it("does not search the counts", () => {
+    const counted = [
+      { value: "13", label: "13 - Bouches-du-Rhône", count: 2 },
+      { value: "83", label: "83 - Var", count: 13 },
+    ];
+    expect(filterSearchableOptions(counted, "13")).toEqual([counted[0]]);
+  });
 });

@@ -35,13 +35,13 @@ test("the Onagre reconciliation list shows and filters projects by departement",
   const departement = page.getByRole("combobox", { name: /Département/u });
   await departement.click();
   await page.getByRole("searchbox").last().fill("Var");
-  await page.getByRole("option", { name: "83 - Var", exact: true }).click();
+  await page.getByRole("option", { name: "83 - Var (1)", exact: true }).click();
   await expect(varRow).toBeVisible();
   await expect(sansRow).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Tous/u })).toContainText("1");
 
   await departement.click();
-  await page.getByRole("option", { name: "Département non renseigné", exact: true }).click();
+  await page.getByRole("option", { name: "Département non renseigné (1)", exact: true }).click();
   await expect(sansRow).toBeVisible();
   await expect(varRow).toHaveCount(0);
 });

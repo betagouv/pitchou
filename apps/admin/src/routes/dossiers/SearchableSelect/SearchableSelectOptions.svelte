@@ -39,6 +39,9 @@
       onkeydown={(event) => event.key === "Enter" && onSelect(option)}
     >
       {option.label}
+      {#if option.count !== undefined}
+        <span class="text-[color:var(--text-mention-grey)]">({option.count})</span>
+      {/if}
     </li>
   {:else}
     <li
