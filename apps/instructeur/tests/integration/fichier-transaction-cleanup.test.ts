@@ -1,15 +1,55 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
+import { registerUploadedFichier } from "@pitchou/server/database/fichier_upload.ts";
 import * as objectStorage from "@pitchou/server/objectStorage.ts";
 import { db } from "../setup/db.ts";
 import { getTestS3 } from "../setup/s3.ts";
 import { createFichierS3 } from "../factories/fichier.ts";
 import { createDossier } from "../factories/dossier.ts";
 import { expectDatabaseWaiter } from "../helpers/databaseLocks.ts";
-import { s3HasKey } from "../helpers/fileStorage.ts";
+import { putPendingUpload, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+test("a lost copy response cleans up the destination and leaves the pending upload for retry", async () => {
+  const upload = await putPendingUpload("test bytes", "avis.pdf");
+  const pending = objectStorage.pendingKey(upload.id);
+  const originalCopy = objectStorage.copyObject;
+  const failure = new DOMException("Copy timed out", "AbortError");
+  const copy = vi.spyOn(objectStorage, "copyObject").mockImplementationOnce(async (...args) => {
+    await originalCopy(...args);
+    throw failure;
+  });
+
+  await expect(db.transaction((trx) => registerUploadedFichier(upload, trx))).rejects.toBe(failure);
+  const destination = copy.mock.calls[0][1];
+  expect(await s3HasKey(destination)).toBe(false);
+  expect(await readS3Body(pending)).toBe("test bytes");
+  expect(await db("file")).toHaveLength(0);
+
+  const stored = await db.transaction((trx) => registerUploadedFichier(upload, trx));
+  expect(`files/${stored.id}`).not.toBe(destination);
+  expect(await readS3Body(`files/${stored.id}`)).toBe("test bytes");
+  expect(await s3HasKey(pending)).toBe(false);
+});
+
+test("a cleanup failure preserves the copy error and keeps storage details out of logs", async () => {
+  const upload = await putPendingUpload("test bytes", "avis.pdf");
+  const failure = new DOMException("Copy timed out", "AbortError");
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const copy = vi.spyOn(objectStorage, "copyObject").mockRejectedValueOnce(failure);
+  const cleanup = vi
+    .spyOn(objectStorage, "deleteObject")
+    .mockRejectedValueOnce(new Error("private storage details"));
+
+  await expect(registerUploadedFichier(upload, db)).rejects.toBe(failure);
+  expect(cleanup).toHaveBeenCalledExactlyOnceWith(copy.mock.calls[0][1], expect.any(AbortSignal));
+  expect(cleanup.mock.calls[0][1]).not.toBe(copy.mock.calls[0][2]);
+  expect(log).toHaveBeenCalledExactlyOnceWith("Échec du nettoyage de la copie d’un fichier.");
+  expect(await s3HasKey(objectStorage.pendingKey(upload.id))).toBe(true);
+  expect(await db("file")).toHaveLength(0);
 });
 
 test.each([true, false])(
