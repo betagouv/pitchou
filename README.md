@@ -305,7 +305,9 @@ Scalingo lit le même [fichier de planification](cron.json) sur les deux applica
 
 Une seule synchronisation peut importer les dossiers d’une même démarche à la fois. Si une synchronisation est déjà en cours, la tâche sans `--lastModified` passe son tour sans modifier la date du dernier succès. Une synchronisation lancée depuis la page « Tech » d’Admin ou avec `--lastModified` attend son tour et conserve la date demandée.
 
-La tâche planifiée relit les 12 dernières heures au minimum. Si la dernière synchronisation planifiée validée a commencé plus tôt, elle reprend à cette heure de début. Elle récupère ainsi les modifications survenues pendant une longue synchronisation, une pause ou un échec. Les synchronisations avec une date explicite ne déplacent pas ce point de reprise.
+La tâche planifiée relit les 12 dernières heures au minimum. Si la dernière synchronisation planifiée validée a commencé plus tôt, elle reprend à cette heure de début. Elle récupère ainsi les modifications survenues pendant une longue synchronisation, une pause ou une transaction annulée. Les synchronisations avec une date explicite ne déplacent pas ce point de reprise.
+
+Si le journal indique « Synchronisation incomplète », la commande renvoie le code 1 et la date du dernier succès reste inchangée. Les données importées sont conservées et la tâche planifiée avance son point de reprise. Si les dossiers concernés sont sortis de la période relue ou si vous ne connaissez pas leurs numéros, relancez la synchronisation depuis la page « Tech » d’Admin en choisissant une date antérieure à celle indiquée après « modifiés depuis le » dans le journal de cette exécution.
 
 Pour modifier le cron : https://crontab.guru/
 

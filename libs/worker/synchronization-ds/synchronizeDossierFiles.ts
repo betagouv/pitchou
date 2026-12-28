@@ -13,6 +13,7 @@ import type { ChampDescriptor } from "@pitchou/types/demarche-numerique/schema.t
 import type { Knex } from "knex";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
 import { isChampDSPieceJustificative } from "@pitchou/common/typeguards.ts";
+import { markIncompleteImport } from "./importTransaction.ts";
 import {
   getFichiersEspecesImpactees88444,
   getPiecesJointesPetitionnaire88444,
@@ -87,7 +88,9 @@ export async function prepareDossierFiles(
       .map(([, fileId]) => fileId),
   );
   for (const fileId of pendingFiles) {
-    preparedFiles.set(fileId, await prepareImpactEspeceFile(fileId, transaction));
+    const prepared = await prepareImpactEspeceFile(fileId, transaction);
+    if (prepared.unavailable) markIncompleteImport(transaction);
+    preparedFiles.set(fileId, prepared);
   }
   return { especesImpactees, piecesJointesPetitionnaire, preparedFiles };
 }
