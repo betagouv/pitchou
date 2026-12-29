@@ -51,17 +51,28 @@ test.each([320, 430])("clipboard rejection keeps long emails readable at %i px",
   expect(container.scrollWidth).toBeLessThanOrEqual(container.clientWidth);
 });
 
-test("the email links to the user page for accounts allowed to manage users", async () => {
+test("a button opens the user page for accounts allowed to manage users", async () => {
   signInWith(["admin:access", "users:manage"]);
   render(UtilisateurCards, { utilisateurs: [utilisateur] });
   await expect
-    .element(page.getByRole("link", { name: email, exact: true }))
+    .element(page.getByRole("link", { name: `Afficher la fiche de ${email}`, exact: true }))
     .toHaveAttribute("href", "/utilisateurs/42");
 });
 
-test("the email stays plain text for accounts not allowed to manage users", async () => {
+test("the user page button is hidden for accounts not allowed to manage users", async () => {
   signInWith(["admin:access"]);
   render(UtilisateurCards, { utilisateurs: [utilisateur] });
   await expect.element(page.getByText(email, { exact: true })).toBeVisible();
   expect(page.getByRole("link").elements()).toHaveLength(0);
+});
+
+test.each([
+  { firstNames: "Camille", lastName: "Martin", name: "Camille Martin" },
+  { firstNames: null, lastName: null, name: "l'utilisateur sans adresse e-mail" },
+])("the user page button names accounts without an email: $name", async ({ name, ...identite }) => {
+  signInWith(["admin:access", "users:manage"]);
+  render(UtilisateurCards, { utilisateurs: [{ ...utilisateur, ...identite, email: null }] });
+  const button = page.getByRole("link", { name: `Afficher la fiche de ${name}`, exact: true });
+  await expect.element(button).toHaveAttribute("href", "/utilisateurs/42");
+  await expect.element(button).toHaveAttribute("title", `Afficher la fiche de ${name}`);
 });

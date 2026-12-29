@@ -1,5 +1,5 @@
 <script lang="ts">
-  let { email, href }: { email: string; href?: string } = $props();
+  let { email }: { email: string } = $props();
 
   let status = $state<"idle" | "copied" | "error">("idle");
 
@@ -23,11 +23,7 @@
 
 <div class="min-w-0">
   <div class="flex min-w-0 items-center gap-1">
-    {#if href}
-      <a {href} class="min-w-0 font-semibold [overflow-wrap:anywhere]">{email}</a>
-    {:else}
-      <span class="min-w-0 font-semibold [overflow-wrap:anywhere]">{email}</span>
-    {/if}
+    <span class="min-w-0 font-semibold [overflow-wrap:anywhere]">{email}</span>
     <button
       type="button"
       class="fr-btn fr-btn--tertiary-no-outline fr-btn--sm shrink-0"

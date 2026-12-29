@@ -11,6 +11,11 @@
   let { utilisateurs }: Props = $props();
   const canManageUsers = $derived(can("users:manage"));
 
+  function userPageLabel({ email, firstNames, lastName }: UtilisateurAARRI): string {
+    const name = [firstNames, lastName].filter(Boolean).join(" ");
+    return `Afficher la fiche de ${email || name || "l'utilisateur sans adresse e-mail"}`;
+  }
+
   function formatDate(iso: string | null): string {
     if (!iso) return "—";
     return new Date(iso).toLocaleDateString("fr-FR", {
@@ -33,11 +38,16 @@
           <span class="w-24 shrink-0">
             <BadgeNiveauAARRI niveau={utilisateur.niveau} />
           </span>
+          {#if canManageUsers}
+            <a
+              href={`/utilisateurs/${utilisateur.personneId}`}
+              class="fr-btn fr-btn--sm fr-icon-user-fill shrink-0"
+              aria-label={userPageLabel(utilisateur)}
+              title={userPageLabel(utilisateur)}
+            ></a>
+          {/if}
           {#if utilisateur.email}
-            <EmailAddress
-              email={utilisateur.email}
-              href={canManageUsers ? `/utilisateurs/${utilisateur.personneId}` : undefined}
-            />
+            <EmailAddress email={utilisateur.email} />
           {:else}
             <span>—</span>
           {/if}
