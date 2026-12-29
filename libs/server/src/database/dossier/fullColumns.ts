@@ -82,6 +82,7 @@ export const dossierProjectColumns = [
 export const dossierFullColumns = [
   ...dossierProjectColumns,
   "onagre_projet_identifier",
+  "service_coordinateur_dau",
   "file_especes_impactees.id as especes_impactees_id",
   "file_especes_impactees.name as especes_impactees_name",
   "file_especes_impactees.media_type as especes_impactees_media_type",

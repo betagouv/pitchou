@@ -84,6 +84,7 @@ export const applicantFieldLabels: Partial<Record<keyof Dossier, string>> = {
   request_context: "Situation du porteur de projet",
   accompaniment_need: "Besoin d'accompagnement",
   linked_to_ae_regime: "Rattachement au régime AE",
+  service_coordinateur_dau: "Service coordinateur DAU",
   ae_procedures: "Procédures de l'autorisation environnementale",
   ae_other_procedure: "Autre procédure de l'autorisation environnementale",
   dossier_oiseau_simple_destroyed_nids_count: "Nombre de nids détruits",
