@@ -3,6 +3,7 @@
   import { updateDossier } from "#lib/dossier/dossier.ts";
   import PhaseTimeline from "./DossierInstruction/PhaseTimeline.svelte";
   import DossierInstructionFields from "./DossierInstruction/DossierInstructionFields.svelte";
+  import OnagreProjetIdentifier from "./DossierInstruction/OnagreProjetIdentifier.svelte";
   import DossierProjet from "./DossierInstruction/DossierProjet.svelte";
   import Commentaires from "./DossierInstruction/Commentaires.svelte";
   import { dateToInputValue, ddepCompositeValue } from "./DossierInstruction/fieldValues.ts";
@@ -204,6 +205,7 @@
   dismiss={dismissAlert}
   disabled={readOnly.current}
 >
+  <OnagreProjetIdentifier {dossier} />
   <DossierProjet dossierId={dossier.id} />
 </DossierInstructionFields>
 
