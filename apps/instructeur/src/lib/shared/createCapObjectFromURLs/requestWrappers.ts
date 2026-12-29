@@ -1,4 +1,5 @@
 import { json, RequestError, text } from "#lib/shared/http.ts";
+import type { PitchouInstructeurCapabilities } from "@pitchou/types/capabilities.ts";
 
 export { RequestError };
 
@@ -37,14 +38,27 @@ export function wrapDeleteById(url: string | undefined, placeholder: string): an
     text(url.replace(placeholder, encodeURIComponent(String(id))), { method: "DELETE" });
 }
 
-export function wrapTextPOST(url: string | undefined): any {
+export function wrapDecisionSave(
+  url: string | undefined,
+): PitchouInstructeurCapabilities["modifierDecisionAdministrativeDansDossier"] | undefined {
   if (!url) return undefined;
-  return (args: any) =>
-    text(url, {
+  return async (decision) => {
+    const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(args),
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(decision),
     });
+    if (response.ok) return;
+
+    // Only show validation messages, never a proxy error page or server diagnostics.
+    if (response.status === 400 || response.status === 413) {
+      const body = await response.json().catch(() => null);
+      if (typeof body?.message === "string" && body.message.trim()) {
+        throw new RequestError(response.status, body.message);
+      }
+    }
+    throw new RequestError(response.status, `${response.status} ${response.statusText}`.trim());
+  };
 }
 
 /** The message of a SvelteKit `error()` body, or the raw text. */

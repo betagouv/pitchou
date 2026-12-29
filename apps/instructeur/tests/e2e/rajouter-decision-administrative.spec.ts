@@ -33,7 +33,23 @@ test("rajouter une décision administrative l'ajoute à la liste du dossier", as
     buffer: Buffer.from("%PDF-1.4 e2e decision"),
   });
 
-  await page.getByRole("button", { name: "Sauvegarder" }).click();
+  const endpoint = "**/decision-administrative";
+  async function saveAndGetUploadId() {
+    const request = page.waitForRequest(endpoint);
+    await page.getByRole("button", { name: "Sauvegarder" }).click();
+    return (await request).postDataJSON().fichier_upload.id;
+  }
+
+  const message = "Le fichier arrete.pdf n'est plus disponible. Veuillez le renvoyer.";
+  await page.route(endpoint, (route) => route.fulfill({ status: 400, json: { message } }), {
+    times: 1,
+  });
+  const firstUploadId = await saveAndGetUploadId();
+  await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+  await expect(page.getByLabel("Numéro")).toHaveValue("AP-E2E-001");
+
+  // Retry with the selected PDF against the real test server.
+  expect(await saveAndGetUploadId()).not.toBe(firstUploadId);
 
   // The décision appears in the list (outside the form), identified by its numéro.
   await expect(page.getByRole("heading", { name: /AP-E2E-001/u })).toBeVisible();
