@@ -204,8 +204,9 @@ async function prepareDossier(client, sample, projectName) {
       ...sample.proposal.dossier,
       name: onagreDemandeName(projectName, sample.proposal.dossier.onagre_demande_identifier),
       depot_date: derivedDepotDate(sample),
-      onagre_projet_identifier: rawText(projetRow(sample)?.codeprojet),
+      onagre_projet_identifier: rawText(projetRow(sample).codeprojet),
     };
+  if (!fields.onagre_projet_identifier) throw new Error(`Missing Onagre projet code: ${key}`);
   if (fields.main_activite != null) {
     const activities = (
       await client.query(

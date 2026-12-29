@@ -45,7 +45,9 @@ try {
     issues: [],
     source: {
       rows: {
-        projet: [{ projetid: sourceId, datereceptionprojet: null }],
+        projet: [
+          { projetid: sourceId, datereceptionprojet: null, codeprojet: "2099-01-01x-00001" },
+        ],
         piecesjointes: [{ piecesjointesid: pieceId, nompj: "piece.pdf" }],
       },
     },

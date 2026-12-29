@@ -22,6 +22,7 @@ function withSource(sample, typepersonne, projet) {
       projet: [
         {
           projetid: copy.identity.sourceId,
+          codeprojet: "2099-01-01x-00001",
           petitionnairesid: "1",
           prenompersonne: "Lou",
           nompersonne: "Robin",

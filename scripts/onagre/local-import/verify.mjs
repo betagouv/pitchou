@@ -50,7 +50,13 @@ try {
     },
     issues: [],
     // The depot date rule reads the source projet row.
-    source: { rows: { projet: [{ projetid: sourceId, datereceptionprojet: null }] } },
+    source: {
+      rows: {
+        projet: [
+          { projetid: sourceId, datereceptionprojet: null, codeprojet: "2099-01-01x-00001" },
+        ],
+      },
+    },
   };
   const run = async (value = sample) =>
     (await importSamples(client, [projectForSample(value)], reviewer.email))[0];
