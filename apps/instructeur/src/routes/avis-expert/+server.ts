@@ -1,7 +1,7 @@
 import { hasChangedValues } from "@pitchou/server/database/changedValues.ts";
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { directDatabaseConnection } from "@pitchou/server/database.ts";
+import { withUploadTransaction } from "@pitchou/server/database/fichier_upload.ts";
 import { assertDistinctUploads } from "@pitchou/server/upload.ts";
 import { requireUserId, requireDossierWriteAccess } from "#lib/server/auth.ts";
 import { readJsonObject, rejectUnknownProperties } from "#lib/server/requestValidation.ts";
@@ -80,7 +80,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   };
   const avisExpert = id ? { ...baseAvisExpert, id: id as AvisExpertId } : baseAvisExpert;
 
-  await directDatabaseConnection.transaction(async (transaction) => {
+  await withUploadTransaction(async (transaction) => {
     await requireDossierWriteAccess(dossierId, userId, transaction);
     if (id && (await getDossierIdFromAvisExpert(id as AvisExpertId, transaction)) !== dossierId) {
       error(403, "L'avis d'expert n'appartient pas au dossier");

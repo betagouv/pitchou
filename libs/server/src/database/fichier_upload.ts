@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import { randomUUID } from "node:crypto";
 import { addAbortSignal } from "node:stream";
+import pLimit from "p-limit";
 
 import { directDatabaseConnection } from "../database.ts";
 import { storeNewFichier } from "./fichier.ts";
@@ -31,6 +32,41 @@ const DEFAULT_CONTENT_TYPES = new Set(["application/octet-stream", "binary/octet
 // Check metadata separately so a slow lookup cannot use up the transfer deadline.
 const STORAGE_CONTROL_TIMEOUT_MS = 10_000;
 const STORAGE_TRANSFER_TIMEOUT_MS = 3 * 60 * 1000;
+
+const uploadCopies = new WeakMap<Knex, string[]>();
+
+async function discardCopy(key: string, signal: AbortSignal) {
+  await deleteObject(key, signal).catch(() => {
+    console.error("Échec du nettoyage de la copie d’un fichier.");
+  });
+}
+
+/** Track only fresh copies made by this save, including files registered before a later error. */
+export async function withUploadTransaction<T>(
+  save: (trx: Knex.Transaction) => Promise<T>,
+): Promise<T> {
+  const copies: string[] = [];
+  try {
+    return await directDatabaseConnection.transaction(async (trx) => {
+      uploadCopies.set(trx, copies);
+      try {
+        const result = await save(trx);
+        // Knex may send COMMIT once we return. A lost response must never delete saved files.
+        copies.length = 0;
+        return result;
+      } finally {
+        uploadCopies.delete(trx);
+      }
+    });
+  } catch (error) {
+    // After rollback, let other copies proceed if one deletion stalls. Bound the whole batch.
+    const signal = AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS);
+    await pLimit(2).map(copies, (key) => {
+      if (!signal.aborted) return discardCopy(key, signal);
+    });
+    throw error;
+  }
+}
 
 export type PendingUpload = { contentLength: number; contentType: string | null };
 
@@ -152,12 +188,11 @@ export async function registerUploadedFichier(
     );
   } catch (err) {
     // Storage may have completed the copy even if we never received its response.
-    await deleteObject(key, AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS)).catch(() => {
-      console.error("Échec du nettoyage de la copie d’un fichier.");
-    });
+    await discardCopy(key, AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS));
     throw err;
   }
 
+  uploadCopies.get(databaseConnection)?.push(key);
   await discardPendingUpload(uploadId);
   return file;
 }
