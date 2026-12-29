@@ -7,6 +7,7 @@
   import DossierActionsMenu from "#lib/components/DossierFollowerAssignment/DossierActionsMenu.svelte";
   import DossierNotificationBadges from "#lib/components/DossierNotificationBadges.svelte";
   import { store } from "#lib/state/store.svelte.ts";
+  import DossierCardTitle from "./DossierCardTitle.svelte";
   import DossierFollowButton from "./DossierFollowButton.svelte";
   import DossierPorteurSummary from "./DossierPorteurSummary.svelte";
   import PhaseProgress from "./PhaseProgress.svelte";
@@ -68,14 +69,17 @@
         <a
           data-sveltekit-preload-data="false"
           href={`/dossier/${dossier.id}${readOnly || dossier.access === "lecture" ? "?lecture=1" : ""}`}
-          class="project-title fr-link flex items-end text-[color:var(--text-title-grey)] after:absolute after:inset-0 after:content-[''] {unread
+          class="project-title fr-link block text-[color:var(--text-title-grey)] after:absolute after:inset-0 after:content-[''] {unread
             ? 'font-bold'
             : 'font-normal'}"
           title={dossier.name}
+          aria-label={dossier.name || title.name}
         >
-          <!-- A long name is clamped to two lines, so its demande number stays visible. -->
-          <span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{title.name}</span>
-          {#if title.number}<span class="shrink-0 whitespace-pre"> {title.number}</span>{/if}
+          {#if title.number}
+            <DossierCardTitle name={title.name} number={title.number} bold={unread} />
+          {:else}
+            <span class="line-clamp-2 [overflow-wrap:anywhere]">{title.name}</span>
+          {/if}
         </a>
       </h4>
       {#if dossier.enjeu}
