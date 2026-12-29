@@ -91,25 +91,13 @@ export async function replaceSpeciesFileInTransaction(
 export async function setEspecesImpacteesFromAdmin(
   dossierId: DossierId,
   file: ValidatedUpload,
-  db: Knex.Transaction | Knex = directDatabaseConnection,
+  trx: Knex.Transaction,
 ): Promise<Partial<File>> {
-  let storedFileId: FileId | undefined;
-  try {
-    return await db.transaction(async (trx) => {
-      await requireNativeDossier(dossierId, trx);
-      const stored = await registerValidatedUpload(file, trx);
-      storedFileId = stored.id;
-      const previous = await replaceSpeciesFileInTransaction(dossierId, stored.id, trx);
-      if (previous) await deleteFichiersWithoutOtherReferences([previous], trx);
-      return stored;
-    });
-  } catch (error) {
-    if (storedFileId)
-      await deleteFichiersWithoutOtherReferences([storedFileId], directDatabaseConnection).catch(
-        () => {},
-      );
-    throw error;
-  }
+  await requireNativeDossier(dossierId, trx);
+  const stored = await registerValidatedUpload(file, trx);
+  const previous = await replaceSpeciesFileInTransaction(dossierId, stored.id, trx);
+  if (previous) await deleteFichiersWithoutOtherReferences([previous], trx);
+  return stored;
 }
 
 export async function deleteEspecesImpacteesFromAdmin(
