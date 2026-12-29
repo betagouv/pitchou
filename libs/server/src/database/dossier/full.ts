@@ -4,11 +4,7 @@ import { directDatabaseConnection } from "../../database.ts";
 import { withResolvedActivite } from "../activite.ts";
 import { getControles } from "../controle.ts";
 import { dossiersAccessibleToUser, getEvenementsPhaseDossier } from "./access.ts";
-import {
-  dossierFullColumns,
-  joinDossierIdentities,
-  onagreProjetIdentifierSubquery,
-} from "./fullColumns.ts";
+import { dossierFullColumns, joinDossierIdentities } from "./fullColumns.ts";
 import { latestCommentaireSubquery } from "../commentaire.ts";
 import { formatDossierFull, type LoadedDossier } from "./fullFormat.ts";
 import { getDossierActeurs } from "./acteurs.ts";
@@ -84,8 +80,7 @@ async function loadDossier(
   const dossier = await joinDossierIdentities(
     transaction("dossier")
       .select(dossierFullColumns)
-      .select(transaction.raw(latestCommentaireSubquery))
-      .select(transaction.raw(onagreProjetIdentifierSubquery)),
+      .select(transaction.raw(latestCommentaireSubquery)),
   )
     .where({ "dossier.id": dossierId })
     .first();

@@ -81,18 +81,12 @@ export const dossierProjectColumns = [
 
 export const dossierFullColumns = [
   ...dossierProjectColumns,
+  "onagre_projet_identifier",
   "file_especes_impactees.id as especes_impactees_id",
   "file_especes_impactees.name as especes_impactees_name",
   "file_especes_impactees.media_type as especes_impactees_media_type",
   "free_comment",
 ];
-
-export const onagreProjetIdentifierSubquery = `(
-  select projet.onagre_projet_identifier
-  from edge_dossier__projet
-  join projet on projet.id = edge_dossier__projet.projet
-  where edge_dossier__projet.dossier = dossier.id
-) as onagre_projet_identifier`;
 
 export function joinDossierIdentities<T extends Knex.QueryBuilder>(query: T): T {
   joinPorteurDeProjet(query).leftJoin("file as file_especes_impactees", {

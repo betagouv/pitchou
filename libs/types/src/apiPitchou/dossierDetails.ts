@@ -124,8 +124,6 @@ export type DossierFull = Omit<
     avisExpert: FrontEndAvisExpert[];
     /** Name of the Onagre actor who created the demande; never sent to restricted viewers. */
     onagreDemandeCreator?: string | null;
-    /** Identifier of the dossier's projet in ONAGRE. */
-    onagre_projet_identifier?: string | null;
     piecesJointesPetitionnaires: (Pick<
       File,
       "demarche_numerique_created_at" | "media_type" | "name"
