@@ -13,6 +13,7 @@ import { prepareReviewedLocation } from "./locations.mjs";
 import { writeAttachments } from "./attachments.mjs";
 import { derivedDepotDate } from "./depot.mjs";
 import { projetRow, rawText } from "./actors/source.mjs";
+import { serviceCoordinateurDau } from "./serviceGroups.mjs";
 import { creatorRecords, moveImportedComment, relatedRecordTarget } from "./notes.mjs";
 
 export async function importSamples(client, projects, reviewerEmail, options = {}) {
@@ -205,6 +206,7 @@ async function prepareDossier(client, sample, projectName) {
       name: onagreDemandeName(projectName, sample.proposal.dossier.onagre_demande_identifier),
       depot_date: derivedDepotDate(sample),
       onagre_projet_identifier: rawText(projetRow(sample).codeprojet),
+      service_coordinateur_dau: serviceCoordinateurDau(sample),
     };
   if (!fields.onagre_projet_identifier) throw new Error(`Missing Onagre projet code: ${key}`);
   if (fields.main_activite != null) {

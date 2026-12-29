@@ -1,5 +1,5 @@
 import { recalculateAssignments } from "../../../libs/server/src/dossierRouting.ts";
-import { projetRow } from "./actors/source.mjs";
+import { projetRow, rawText } from "./actors/source.mjs";
 
 // Owner-validated fallback (updated 2026-12-03): Onagre service of the demande creator, or of
 // the project coordinator for initial demandes, to a Pitchou instructor group name.
@@ -83,6 +83,23 @@ export function sourceService(sample) {
   if (!servicesid) return { reason: "missing_service" };
   const service = rows.services?.find((row) => row.servicesid === servicesid);
   return { servicesid, nomservice: service?.nomservice ?? null };
+}
+
+/** Name of the Onagre service coordinating the DAU of a demande, or null when it has none. */
+export function serviceCoordinateurDau(sample) {
+  // An initial demande carries its projet's ID, which may equal the ID of an unrelated demande.
+  if (sample.identity.sourceTable !== "demandes") return null;
+  const rows = sample.source?.rows ?? {};
+  const servicesid = rows.demandes?.find(
+    (row) => row.demandesid === sample.identity.sourceId,
+  )?.servicecoordinateurdauid;
+  if (!servicesid) return null;
+  const name = rawText(rows.services?.find((row) => row.servicesid === servicesid)?.nomservice);
+  if (!name)
+    throw new Error(
+      `Onagre DAU service ${servicesid} has no name in the source rows: ${sample.identity.key}`,
+    );
+  return name;
 }
 
 /** Pitchou group name for a demande, or the reason it stays without a group. */
