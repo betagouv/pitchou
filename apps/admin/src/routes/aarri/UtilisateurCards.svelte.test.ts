@@ -3,7 +3,28 @@ import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanup, render } from "@testing-library/svelte";
+import { page as appPage } from "$app/state";
+import type { UtilisateurAARRI } from "@pitchou/types/API_Pitchou.ts";
+import type { Permission } from "@pitchou/types/permissions.ts";
 import UtilisateurCards from "./UtilisateurCards.svelte";
+
+vi.mock("$app/state", () => ({ page: { data: {} } }));
+
+function signInWith(permissions: Permission[]) {
+  appPage.data = { user: { email: "admin@example.fr", permissions } };
+}
+
+const email = "alexandre.dupont@developpement-durable.gouv.fr";
+const utilisateur: UtilisateurAARRI = {
+  personneId: 42,
+  email,
+  firstNames: null,
+  lastName: null,
+  niveau: "retenu",
+  groupesInstructeurs: ["DREAL Nouvelle-Aquitaine"],
+  actionCount: 42,
+  lastActivityDate: null,
+};
 
 afterEach(async () => {
   cleanup();
@@ -13,21 +34,10 @@ afterEach(async () => {
 
 test.each([320, 430])("clipboard rejection keeps long emails readable at %i px", async (width) => {
   await page.viewport(width, 844);
+  signInWith(["admin:access", "users:manage"]);
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("Clipboard denied"));
-  const email = "alexandre.dupont@developpement-durable.gouv.fr";
   const { container } = render(UtilisateurCards, {
-    utilisateurs: [
-      {
-        personneId: 1,
-        email,
-        firstNames: null,
-        lastName: null,
-        niveau: "retenu",
-        groupesInstructeurs: ["DREAL Nouvelle-Aquitaine"],
-        actionCount: 42,
-        lastActivityDate: null,
-      },
-    ],
+    utilisateurs: [utilisateur],
   });
   container.className = "admin-ui p-2";
   const address = page.getByText(email, { exact: true });
@@ -39,4 +49,19 @@ test.each([320, 430])("clipboard rejection keeps long emails readable at %i px",
   expect(bounds.width).toBeCloseTo(initialWidth, 0);
   expect(error.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(bounds.bottom);
   expect(container.scrollWidth).toBeLessThanOrEqual(container.clientWidth);
+});
+
+test("the email links to the user page for accounts allowed to manage users", async () => {
+  signInWith(["admin:access", "users:manage"]);
+  render(UtilisateurCards, { utilisateurs: [utilisateur] });
+  await expect
+    .element(page.getByRole("link", { name: email, exact: true }))
+    .toHaveAttribute("href", "/utilisateurs/42");
+});
+
+test("the email stays plain text for accounts not allowed to manage users", async () => {
+  signInWith(["admin:access"]);
+  render(UtilisateurCards, { utilisateurs: [utilisateur] });
+  await expect.element(page.getByText(email, { exact: true })).toBeVisible();
+  expect(page.getByRole("link").elements()).toHaveLength(0);
 });

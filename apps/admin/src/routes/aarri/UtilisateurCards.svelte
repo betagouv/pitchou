@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { UtilisateurAARRI } from "@pitchou/types/API_Pitchou.ts";
+  import { can } from "#lib/access.svelte.ts";
   import BadgeNiveauAARRI from "./BadgeNiveauAARRI.svelte";
   import EmailAddress from "./EmailAddress.svelte";
 
@@ -8,6 +9,7 @@
   };
 
   let { utilisateurs }: Props = $props();
+  const canManageUsers = $derived(can("users:manage"));
 
   function formatDate(iso: string | null): string {
     if (!iso) return "—";
@@ -32,7 +34,10 @@
             <BadgeNiveauAARRI niveau={utilisateur.niveau} />
           </span>
           {#if utilisateur.email}
-            <EmailAddress email={utilisateur.email} />
+            <EmailAddress
+              email={utilisateur.email}
+              href={canManageUsers ? `/utilisateurs/${utilisateur.personneId}` : undefined}
+            />
           {:else}
             <span>—</span>
           {/if}
