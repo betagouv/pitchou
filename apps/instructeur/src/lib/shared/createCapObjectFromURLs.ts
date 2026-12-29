@@ -13,12 +13,12 @@ import { formatDossierFull } from "./createCapObjectFromURLs/formatDossierFull.t
 import { wrapExportDossiers } from "./createCapObjectFromURLs/exportDossiers.ts";
 import {
   RequestError,
+  wrapDecisionSave,
   wrapDeleteById,
   wrapDossierListUrl,
   wrapGETUrl,
   wrapJsonPOST,
   wrapPOSTUrl,
-  wrapTextPOST,
 } from "./createCapObjectFromURLs/requestWrappers.ts";
 
 const commonHeaders = {
@@ -161,7 +161,7 @@ export default function (
     modifierDossier: wrapModifierDossier(capURLs.modifierDossier),
     envoyerEmailCnpn: wrapEnvoyerEmailCnpn(capURLs.envoyerEmailCnpn),
     remplirAnnotations: wrapPOSTUrl(capURLs.remplirAnnotations),
-    modifierDecisionAdministrativeDansDossier: wrapTextPOST(
+    modifierDecisionAdministrativeDansDossier: wrapDecisionSave(
       capURLs.modifierDecisionAdministrativeDansDossier,
     ),
     deleteDecisionAdministrative: wrapDeleteById(
