@@ -44,10 +44,12 @@ async function discardCopy(key: string, signal: AbortSignal) {
 /** Track only fresh copies made by this save, including files registered before a later error. */
 export async function withUploadTransaction<T>(
   save: (trx: Knex.Transaction) => Promise<T>,
+  runTransaction: (write: (trx: Knex.Transaction) => Promise<T>) => Promise<T> = (write) =>
+    directDatabaseConnection.transaction(write),
 ): Promise<T> {
   const copies: string[] = [];
   try {
-    return await directDatabaseConnection.transaction(async (trx) => {
+    return await runTransaction(async (trx) => {
       uploadCopies.set(trx, copies);
       try {
         const result = await save(trx);

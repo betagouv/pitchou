@@ -61,11 +61,8 @@ test("pièces jointes admin : ajout/suppression sur dossier natif, refus sur dos
     ADMIN_EMAIL,
     db,
   );
-  const stored = await addPieceJointeFromAdmin(
-    id,
-    await putPendingUpload("contenu pdf", "note.pdf"),
-    db,
-  );
+  const upload = await putPendingUpload("contenu pdf", "note.pdf");
+  const stored = await db.transaction((trx) => addPieceJointeFromAdmin(id, upload, trx));
   expect(
     (await getDossierDetailForAdmin(id, db)).piecesJointes.map((piece) => piece.name),
   ).toContain("note.pdf");
@@ -73,11 +70,8 @@ test("pièces jointes admin : ajout/suppression sur dossier natif, refus sur dos
   expect((await getDossierDetailForAdmin(id, db)).piecesJointes).toEqual([]);
   expect(await db("file").where({ id: stored.id }).first()).toBeUndefined();
   const dnDossier = await createDossierRow(db, { demarche_numerique_number: "910102" });
+  const refused = await putPendingUpload("x", "refuse.pdf");
   await expect(
-    addPieceJointeFromAdmin(
-      dnDossier.id as DossierId,
-      await putPendingUpload("x", "refuse.pdf"),
-      db,
-    ),
+    db.transaction((trx) => addPieceJointeFromAdmin(dnDossier.id as DossierId, refused, trx)),
   ).rejects.toBeInstanceOf(DossierNotCreatedInPitchouError);
 });
