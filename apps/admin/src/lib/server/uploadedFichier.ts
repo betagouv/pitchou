@@ -2,6 +2,7 @@
 // belongs to each app's SvelteKit, so the mapping lives next to the routes.
 import { error } from "@sveltejs/kit";
 import {
+  assertDistinctUploads,
   parseUploadedFichier as parseReference,
   parseUploadedFichiers as parseReferences,
   UploadedFichierError,
@@ -31,6 +32,14 @@ export function parseUploadedFichier(
 export function parseUploadedFichiers(value: unknown, property: string): UploadedFichier[] {
   try {
     return parseReferences(value, property);
+  } catch (err) {
+    throwUploadedFichierHttpError(err);
+  }
+}
+
+export function requireDistinctUploads(uploads: (UploadedFichier | undefined)[]): void {
+  try {
+    assertDistinctUploads(uploads);
   } catch (err) {
     throwUploadedFichierHttpError(err);
   }

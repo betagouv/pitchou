@@ -28,6 +28,7 @@ import { validateSpeciesUpload } from "#lib/server/speciesUpload.ts";
 import {
   parseUploadedFichier,
   parseUploadedFichiers,
+  requireDistinctUploads,
   throwUploadedFichierHttpError,
 } from "#lib/server/uploadedFichier.ts";
 
@@ -98,6 +99,7 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
   // Reject missing upload rights before inspecting storage or validating the
   // dossier payload. This early check never replaces the locked check below.
   requireUploadPermissions(locals.user!, uploads);
+  requireDistinctUploads([speciesFile, ...attachments]);
   const update = parseDossierUpdate(rawUpdate, await loadActiviteContext());
 
   const species = speciesFile ? await validateSpeciesUpload(speciesFile) : null;

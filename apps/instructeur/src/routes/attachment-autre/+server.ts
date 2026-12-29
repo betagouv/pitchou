@@ -7,6 +7,7 @@ import {
   throwUploadedFichierHttpError,
 } from "#lib/server/uploadedFichier.ts";
 import { addOtherAttachment } from "@pitchou/server/database/other_attachment.ts";
+import { assertDistinctUploads } from "@pitchou/server/upload.ts";
 import { logDossierActions } from "@pitchou/server/database/action_dossier.ts";
 import { directDatabaseConnection } from "@pitchou/server/database.ts";
 
@@ -43,6 +44,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     await requireDossierWriteAccess(dossier as Dossier["id"], userId, transaction);
     let ids: string[];
     try {
+      assertDistinctUploads(files);
       ids = await addOtherAttachment(
         {
           dossier: dossier as Dossier["id"],

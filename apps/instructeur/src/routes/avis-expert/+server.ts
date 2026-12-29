@@ -2,6 +2,7 @@ import { hasChangedValues } from "@pitchou/server/database/changedValues.ts";
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { directDatabaseConnection } from "@pitchou/server/database.ts";
+import { assertDistinctUploads } from "@pitchou/server/upload.ts";
 import { requireUserId, requireDossierWriteAccess } from "#lib/server/auth.ts";
 import { readJsonObject, rejectUnknownProperties } from "#lib/server/requestValidation.ts";
 import {
@@ -89,6 +90,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       : undefined;
     if (fichierAvis || fichierSaisine) {
       try {
+        assertDistinctUploads([fichierSaisine, fichierAvis]);
         await addOrUpdateAvisExpertWithFichiers(
           avisExpert,
           fichierSaisine,
