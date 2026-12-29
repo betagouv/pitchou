@@ -32,6 +32,28 @@ test("supprime fichier + file + objet S3 quand plus aucune référence n'existe"
   expect(await s3HasKey(fichier.key)).toBe(false);
 });
 
+test("cleans up only the committed deletion after a nested SQL error", async () => {
+  const s3 = await getTestS3();
+  const deleted = await createFichierS3(db, s3);
+  const restored = await createFichierS3(db, s3);
+
+  await db.transaction(async (trx) => {
+    await deleteFichiersWithoutOtherReferences([deleted.id], trx);
+    await expect(
+      trx.transaction(async (nested) => {
+        await deleteFichiersWithoutOtherReferences([restored.id], nested);
+        await nested.raw("SELECT 1 / 0");
+      }),
+    ).rejects.toThrow(/division by zero/u);
+    expect(await s3HasKey(deleted.key)).toBe(true);
+  });
+
+  expect(await db("file").where({ id: deleted.id })).toHaveLength(0);
+  expect(await db("file").where({ id: restored.id })).toHaveLength(1);
+  await expect.poll(() => s3HasKey(deleted.key)).toBe(false);
+  expect(await s3HasKey(restored.key)).toBe(true);
+});
+
 test("préserve un fichier encore référencé par dossier.especes_impactees", async () => {
   const s3 = await getTestS3();
   const fichier = await createFichierS3(db, s3, { name: "especes.pdf" });
