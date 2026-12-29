@@ -221,6 +221,9 @@ export default interface Dossier {
   ddep_depot_date: Date | null;
 
   search_text: string;
+
+  /** Projet identifier in ONAGRE, shared by the dossiers of the same Onagre projet. Null when the dossier does not come from Onagre. */
+  onagre_projet_identifier: string | null;
 }
 
 /** Represents the initializer for the table public.dossier */
@@ -444,6 +447,9 @@ export interface DossierInitializer {
 
   /** Date on which the DDEP was submitted, independent of the initial deposit or first contact. */
   ddep_depot_date?: Date | null;
+
+  /** Projet identifier in ONAGRE, shared by the dossiers of the same Onagre projet. Null when the dossier does not come from Onagre. */
+  onagre_projet_identifier?: string | null;
 }
 
 /** Represents the mutator for the table public.dossier */
@@ -654,4 +660,7 @@ export interface DossierMutator {
 
   /** Date on which the DDEP was submitted, independent of the initial deposit or first contact. */
   ddep_depot_date?: Date | null;
+
+  /** Projet identifier in ONAGRE, shared by the dossiers of the same Onagre projet. Null when the dossier does not come from Onagre. */
+  onagre_projet_identifier?: string | null;
 }
