@@ -31,7 +31,7 @@ try {
       },
       records: [],
     },
-    source: { rows: { projet: [{ projetid: sourceId }] } },
+    source: { rows: { projet: [{ projetid: sourceId, codeprojet: "2099-01-01x-00001" }] } },
   });
   const sibling = structuredClone(project.demandes[0]);
   sibling.identity.sourceId = String(BigInt(sourceId) + 1n);
@@ -193,7 +193,13 @@ try {
           key: initialKey,
         },
         label: "Demande initiale — projet Onagre sans demande",
-        source: { rows: { projet: [{ projetid: initialId }], demandes: [] }, relatedDemandes: [] },
+        source: {
+          rows: {
+            projet: [{ projetid: initialId, codeprojet: "2099-01-01x-00001" }],
+            demandes: [],
+          },
+          relatedDemandes: [],
+        },
         proposal: {
           dossier: {
             source: "onagre",

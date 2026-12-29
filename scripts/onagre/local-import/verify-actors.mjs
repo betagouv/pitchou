@@ -63,7 +63,10 @@ try {
     const rows = value.source?.rows;
     const projetid = value.identity.projetId ?? value.identity.sourceId;
     if (!rows || rows.projet?.some((row) => row.projetid === projetid)) return value;
-    const projet = [...(rows.projet ?? []), { projetid, datereceptionprojet: null }];
+    const projet = [
+      ...(rows.projet ?? []),
+      { projetid, datereceptionprojet: null, codeprojet: "2099-01-01x-00001" },
+    ];
     return { ...value, source: { ...value.source, rows: { ...rows, projet } } };
   };
   const run = async (value = sample) =>

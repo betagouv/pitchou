@@ -73,7 +73,13 @@ function demande(id, projetId, proposal = {}) {
       ...proposal,
     },
     issues: [],
-    source: { rows: { projet: [{ projetid: projetId, datereceptionprojet: null }] } },
+    source: {
+      rows: {
+        projet: [
+          { projetid: projetId, datereceptionprojet: null, codeprojet: "2099-01-01x-00001" },
+        ],
+      },
+    },
   };
 }
 const keyOf = (value) => value.demandes[0].identity.key;
