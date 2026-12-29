@@ -151,6 +151,9 @@ function transactionCommitted(transaction: Knex.Transaction): Promise<boolean> {
   let queryFailed = false;
   const onQuery = ({ sql }: { sql: string }) => {
     lastQuery = sql;
+    // Knex forwards nested errors to the parent. Rolling back the child restores
+    // the parent transaction. If the rollback itself fails, onError runs again.
+    if (/^ROLLBACK TO SAVEPOINT trx\d+$/u.test(sql)) queryFailed = false;
   };
   const onError = () => {
     queryFailed = true;
@@ -158,7 +161,7 @@ function transactionCommitted(transaction: Knex.Transaction): Promise<boolean> {
   transaction.on("query", onQuery);
   transaction.on("query-error", onError);
   // Knex also resolves executionPromise on an explicit rollback without an error.
-  // A query failure can make PostgreSQL turn COMMIT into ROLLBACK; retain the object then.
+  // An unrecovered query error can make PostgreSQL turn COMMIT into ROLLBACK.
   const completed = transaction.executionPromise
     .then(
       () => !queryFailed && /^(COMMIT;|RELEASE SAVEPOINT \w+;)$/u.test(lastQuery),
