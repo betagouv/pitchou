@@ -87,6 +87,13 @@ export const dossierFullColumns = [
   "free_comment",
 ];
 
+export const onagreProjetIdentifierSubquery = `(
+  select projet.onagre_projet_identifier
+  from edge_dossier__projet
+  join projet on projet.id = edge_dossier__projet.projet
+  where edge_dossier__projet.dossier = dossier.id
+) as onagre_projet_identifier`;
+
 export function joinDossierIdentities<T extends Knex.QueryBuilder>(query: T): T {
   joinPorteurDeProjet(query).leftJoin("file as file_especes_impactees", {
     "file_especes_impactees.id": "dossier.especes_impactees",
