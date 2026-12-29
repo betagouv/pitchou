@@ -16,7 +16,7 @@ import {
   listObjectMetadata,
   pendingKey,
 } from "./objectStorage.ts";
-import { getMaxUploadSizeBytes, UploadedFichierError } from "./upload.ts";
+import { getMaxUploadSizeBytes, onMissingUpload, UploadedFichierError } from "./upload.ts";
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
 
 // Changelog media lives under its own prefix, apart from the dossier `files/`.
@@ -114,7 +114,7 @@ export async function registerChangelogMediaUpload(
   const stagedKey = `${STAGING_PREFIX}${randomUUID()}`;
   let registered = false;
   try {
-    await copyObject(sourceKey, stagedKey, signal);
+    await copyObject(sourceKey, stagedKey, signal).catch(onMissingUpload(upload.name));
     const extension = await validateStagedMedia(stagedKey, upload.name, signal);
     const fileName = `${randomUUID()}.${extension}`;
     await copyObject(stagedKey, mediaKey(entryId, fileName), signal);

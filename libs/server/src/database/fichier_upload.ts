@@ -13,7 +13,12 @@ import {
   headObject,
   pendingKey,
 } from "../objectStorage.ts";
-import { getMaxUploadSizeBytes, isUploadId, UploadedFichierError } from "../upload.ts";
+import {
+  getMaxUploadSizeBytes,
+  onMissingUpload,
+  isUploadId,
+  UploadedFichierError,
+} from "../upload.ts";
 
 import type File from "@pitchou/types/database/public/File.ts";
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
@@ -75,7 +80,9 @@ export async function loadPendingUploadContent(
     }
   }
   checkSize(pending.contentLength);
-  const { body, contentLength } = await getObject(pendingKey(upload.id), signal);
+  const { body, contentLength } = await getObject(pendingKey(upload.id), signal).catch(
+    onMissingUpload(upload.name),
+  );
   try {
     // The pending object can change between the metadata check and the download.
     if (contentLength !== undefined) checkSize(contentLength);
@@ -135,7 +142,9 @@ export async function registerUploadedFichier(
   let file: Partial<File>;
   try {
     // The browser upload has finished. Give each in-bucket copy its own deadline.
-    await copyObject(pendingKey(uploadId), key, AbortSignal.timeout(STORAGE_COPY_TIMEOUT_MS));
+    await copyObject(pendingKey(uploadId), key, AbortSignal.timeout(STORAGE_COPY_TIMEOUT_MS)).catch(
+      onMissingUpload(name),
+    );
     file = await addFile(
       {
         id,
