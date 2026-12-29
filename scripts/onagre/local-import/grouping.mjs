@@ -1,5 +1,6 @@
 import { writeRecord } from "./writer.mjs";
 import { mergeFields } from "./merge.mjs";
+import { projetRow, rawText } from "./actors/source.mjs";
 
 export async function writeProject(client, project) {
   const result = await writeRecord(
@@ -7,7 +8,10 @@ export async function writeProject(client, project) {
     project.identity.key,
     project.identity.key,
     "projet",
-    project.proposal,
+    {
+      ...project.proposal,
+      onagre_projet_identifier: rawText(projetRow(project.demandes[0])?.codeprojet),
+    },
     {},
   );
   return result;
