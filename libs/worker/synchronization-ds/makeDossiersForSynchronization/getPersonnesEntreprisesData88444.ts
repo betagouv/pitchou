@@ -1,8 +1,5 @@
 import { normalizeEmail } from "@pitchou/common/stringManipulation.ts";
-import type {
-  IdentiteDossierData,
-  PersonnesEntreprisesDataInitializer,
-} from "@pitchou/types/demarche-numerique/DossierForSynchronization.ts";
+import type { PersonnesEntreprisesDataInitializer } from "@pitchou/types/demarche-numerique/DossierForSynchronization.ts";
 import type { PorteurDeProjetInitializer } from "@pitchou/types/porteurDeProjet.ts";
 import type { DossierDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
 import type {
@@ -45,8 +42,6 @@ export function getPersonnesEntreprisesData88444(
   )?.stringValue;
   const hasMandataire = Boolean(nomMandataire || prenomMandataire);
   const demandeurIdentityEmail = demandeur.email || (hasMandataire ? undefined : usager.email);
-  // Still written to identite_dossier, which will soon be removed in favor of acteurs.
-  const identites = initialIdentites(dossierDS, demandeurIdentityEmail);
 
   let porteurDeProjet: PorteurDeProjetInitializer;
   let demandeurPersonnePhysique;
@@ -59,12 +54,6 @@ export function getPersonnesEntreprisesData88444(
       last_name: demandeur.nom,
       email: email ? normalizeEmail(email) : undefined,
     };
-    // Keep the reviewed contact values on this dossier, not on a shared person.
-    Object.assign(identites[0], {
-      email: demandeurPersonnePhysique.email ?? null,
-      phone: phoneContact || null,
-      role: role || null,
-    });
     // dossier.demandeur is the porteur de projet, with or without a mandataire.
     const porteurEmail = emailContact || demandeur.email;
     porteurDeProjet = {
@@ -88,13 +77,11 @@ export function getPersonnesEntreprisesData88444(
     if (/^\d{14}$/u.test(siret ?? "")) {
       porteurDeProjet = { type: "entreprise", siret: siret as EntrepriseSiret };
     }
-    appendRepresentative(identites, champById, pitchouKeyToChampDS, emailContact, phoneContact);
   }
 
   return {
     demandeur_personne_morale: demandeurPersonneMorale,
     demandeur_personne_physique: demandeurPersonnePhysique,
-    identites,
     porteur_de_projet: porteurDeProjet,
     acteurs: getDossierActeurs88444(
       dossierDS,
@@ -135,57 +122,4 @@ function formatEntreprise(etablissement: DemarchesSimplifeesEtablissement | null
     };
   }
   return demandeurPersonneMorale;
-}
-
-function appendRepresentative(
-  identites: IdentiteDossierData[],
-  champById: Map<string | undefined, any>,
-  pitchouKeyToChampDS: Map<keyof DossierDemarcheNumerique88444, ChampDescriptor["id"]>,
-  emailContact: string | undefined,
-  phoneContact: string | undefined,
-) {
-  const lastName = champById.get(pitchouKeyToChampDS.get("Nom du représentant"))?.stringValue;
-  const firstNames = champById.get(pitchouKeyToChampDS.get("Prénom du représentant"))?.stringValue;
-  const role = champById.get(pitchouKeyToChampDS.get("Qualité du représentant"))?.stringValue;
-  if (lastName || firstNames || role || emailContact || phoneContact) {
-    identites.push({
-      type: "representant",
-      last_name: lastName || null,
-      first_names: firstNames || null,
-      email: emailContact ? normalizeEmail(emailContact) : null,
-      phone: phoneContact || null,
-      role: role || null,
-    });
-  }
-}
-
-function initialIdentites(
-  dossierDS: DossierDS88444,
-  demandeurIdentityEmail: string | undefined,
-): IdentiteDossierData[] {
-  const { demandeur, nomMandataire = "", prenomMandataire = "", usager } = dossierDS;
-  const hasMandataire = Boolean(nomMandataire || prenomMandataire);
-  const identites: IdentiteDossierData[] = [
-    {
-      type: "demandeur",
-      last_name: demandeur.nom || null,
-      first_names: demandeur.prenom || null,
-      email: demandeurIdentityEmail ? normalizeEmail(demandeurIdentityEmail) : null,
-      phone: null,
-      role: null,
-    },
-  ];
-
-  if (hasMandataire) {
-    identites.push({
-      type: "mandataire",
-      last_name: nomMandataire || null,
-      first_names: prenomMandataire || null,
-      email: usager.email ? normalizeEmail(usager.email) : null,
-      phone: null,
-      role: null,
-    });
-  }
-
-  return identites;
 }

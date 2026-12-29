@@ -101,44 +101,6 @@ export async function seedDossierRows(
         },
       );
 
-      // Still written while identite_dossier is replaced by dossier_acteur; to be removed soon.
-      const identites = [];
-      if (demandeurFixture) {
-        identites.push({
-          dossier: dossier.id,
-          type: "demandeur",
-          last_name: demandeurFixture.last_name,
-          first_names: demandeurFixture.first_names,
-          email: demandeurFixture.email,
-        });
-      }
-      if (mandataireFixture) {
-        identites.push({
-          dossier: dossier.id,
-          type: "mandataire",
-          last_name: mandataireFixture.last_name,
-          first_names: mandataireFixture.first_names,
-          email: mandataireFixture.email,
-        });
-      }
-      if (representantFixture) {
-        identites.push({
-          dossier: dossier.id,
-          type: "representant",
-          last_name: representantFixture.last_name,
-          first_names: representantFixture.first_names,
-          email: representantFixture.email,
-          phone: representantFixture.phone ?? null,
-          role: representantFixture.role ?? null,
-        });
-      }
-      for (const identite of identites) {
-        await transaction("identite_dossier")
-          .insert(identite)
-          .onConflict(["dossier", "type"])
-          .merge();
-      }
-
       // Ownership comes from the same department triggers used by real dossiers.
       const agents = await transaction("user_groupe as membership")
         .join(
