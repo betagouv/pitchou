@@ -80,7 +80,7 @@ describe("storeNewFichier", () => {
     expect(putObject.mock.invocationCallOrder[0]).toBeLessThan(addFile.mock.invocationCallOrder[0]);
   });
 
-  it("propagates S3 errors and skips DB inserts", async () => {
+  it("cleans up an unconfirmed S3 write and skips DB inserts", async () => {
     putObject.mockRejectedValue(new Error("S3 down"));
     addFile.mockResolvedValue({});
     const db = fakeDatabase().build();
@@ -91,19 +91,26 @@ describe("storeNewFichier", () => {
 
     expect(addFile).not.toHaveBeenCalled();
     expect(db.insert).not.toHaveBeenCalled();
-    expect(deleteObject).not.toHaveBeenCalled();
+    expect(deleteObject).toHaveBeenCalledExactlyOnceWith(
+      putObject.mock.calls[0][0],
+      expect.any(AbortSignal),
+    );
   });
 
-  it("preserves the insert error if cleanup also fails", async () => {
-    putObject.mockResolvedValue();
-    addFile.mockRejectedValue(new Error("file insert failed"));
+  it.each(["write", "insert"])("preserves the %s error if cleanup also fails", async (stage) => {
+    const failure = new Error(`file ${stage} failed`);
+    if (stage === "write") putObject.mockRejectedValue(failure);
+    else {
+      putObject.mockResolvedValue();
+      addFile.mockRejectedValue(failure);
+    }
     deleteObject.mockRejectedValue(new Error("private storage details"));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const db = fakeDatabase().build();
 
     await expect(
       storeNewFichier({ name: "f.pdf", content: Buffer.from(""), media_type: null }, db.knex),
-    ).rejects.toThrow(/file insert failed/u);
+    ).rejects.toBe(failure);
 
     expect(deleteObject).toHaveBeenCalledExactlyOnceWith(
       putObject.mock.calls[0][0],
