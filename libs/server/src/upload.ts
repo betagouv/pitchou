@@ -44,6 +44,19 @@ export class UploadedFichierError extends Error {
   }
 }
 
+// A pending object can expire or be consumed after the metadata check.
+export function onMissingUpload(name: string) {
+  return (err: unknown): never => {
+    if (err instanceof Error && err.name === "NoSuchKey") {
+      throw new UploadedFichierError(
+        400,
+        `Le fichier ${name} n'est plus disponible. Veuillez le renvoyer.`,
+      );
+    }
+    throw err;
+  };
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 export function isUploadId(value: unknown): value is FileId {
