@@ -28,9 +28,9 @@ export { UploadedFichierError } from "../upload.ts";
 /** Content types storage assigns on its own when the browser sent none. */
 const DEFAULT_CONTENT_TYPES = new Set(["application/octet-stream", "binary/octet-stream"]);
 
-// Only metadata checks and cleanup use this deadline. Large files can take longer to copy.
+// Check metadata separately so a slow lookup cannot use up the transfer deadline.
 const STORAGE_CONTROL_TIMEOUT_MS = 10_000;
-const STORAGE_COPY_TIMEOUT_MS = 3 * 60 * 1000;
+const STORAGE_TRANSFER_TIMEOUT_MS = 3 * 60 * 1000;
 
 export type PendingUpload = { contentLength: number; contentType: string | null };
 
@@ -39,14 +39,12 @@ export type PendingUpload = { contentLength: number; contentType: string | null 
  * storage reports them. Fails when the browser never sent it or it is above
  * the size limit (the object is then discarded).
  */
-export async function headPendingUpload(
-  upload: UploadedFichier,
-  signal = AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS),
-): Promise<PendingUpload> {
+export async function headPendingUpload(upload: UploadedFichier): Promise<PendingUpload> {
   const { id, name } = upload;
   if (!isUploadId(id)) {
     throw new UploadedFichierError(400, `Identifiant de fichier invalide : ${id}`);
   }
+  const signal = AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS);
   const head = await headObject(pendingKey(id), signal);
   if (!head) {
     throw new UploadedFichierError(
@@ -70,9 +68,7 @@ export async function loadPendingUploadContent(
   upload: UploadedFichier,
   maxBytes = Infinity,
 ): Promise<Buffer> {
-  // Only the server-side validation read is timed. The browser has already uploaded the file.
-  const signal = AbortSignal.timeout(3 * 60 * 1000);
-  const pending = await headPendingUpload(upload, signal);
+  const pending = await headPendingUpload(upload);
   const limit = Math.min(maxBytes, getMaxUploadSizeBytes());
   function checkSize(size: number) {
     if (size > limit) {
@@ -80,6 +76,7 @@ export async function loadPendingUploadContent(
     }
   }
   checkSize(pending.contentLength);
+  const signal = AbortSignal.timeout(STORAGE_TRANSFER_TIMEOUT_MS);
   const { body, contentLength } = await getObject(pendingKey(upload.id), signal).catch(
     onMissingUpload(upload.name),
   );
@@ -142,9 +139,8 @@ export async function registerUploadedFichier(
   let file: Partial<File>;
   try {
     // The browser upload has finished. Give each in-bucket copy its own deadline.
-    await copyObject(pendingKey(uploadId), key, AbortSignal.timeout(STORAGE_COPY_TIMEOUT_MS)).catch(
-      onMissingUpload(name),
-    );
+    const signal = AbortSignal.timeout(STORAGE_TRANSFER_TIMEOUT_MS);
+    await copyObject(pendingKey(uploadId), key, signal).catch(onMissingUpload(name));
     file = await addFile(
       {
         id,

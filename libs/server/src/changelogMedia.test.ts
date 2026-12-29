@@ -114,7 +114,7 @@ test.each([
   const name = `sample.${extension}`;
   const bytes = await readFile(new URL(`./changelogMedia/fixtures/${name}`, import.meta.url));
   const objects = mockStorage(contentType, bytes);
-
+  const timeout = vi.spyOn(AbortSignal, "timeout");
   const url = await registerChangelogMediaUpload(7, { id: UPLOAD_ID, name });
 
   const fileName = url.slice("/changelog-media/7/".length);
@@ -122,8 +122,9 @@ test.each([
   expect(fileName.endsWith(`.${extension}`)).toBe(true);
   const stagedKey = vi.mocked(copyObject).mock.calls[0][1];
   expect(stagedKey).toMatch(/^pending\/changelog-validation\//u);
-  const signal = vi.mocked(headPendingUpload).mock.calls[0][1];
-  expect(signal).toBeInstanceOf(AbortSignal);
+  expect(headPendingUpload).toHaveBeenCalledExactlyOnceWith({ id: UPLOAD_ID, name });
+  expect(timeout.mock.calls).toEqual([[180_000], [10_000]]);
+  const signal = timeout.mock.results[0].value;
   expect(copyObject).toHaveBeenNthCalledWith(1, PENDING_KEY, stagedKey, signal);
   expect(getObject).toHaveBeenCalledExactlyOnceWith(stagedKey, signal);
   expect(copyObject).toHaveBeenNthCalledWith(2, stagedKey, `changelog/7/${fileName}`, signal);

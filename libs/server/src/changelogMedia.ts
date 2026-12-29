@@ -107,9 +107,9 @@ export async function registerChangelogMediaUpload(
   upload: UploadedFichier,
 ): Promise<string> {
   // The browser upload has finished. Registration holds the shared admin write lock.
-  const signal = AbortSignal.timeout(3 * 60 * 1000);
-  const { contentType } = await headPendingUpload(upload, signal);
+  const { contentType } = await headPendingUpload(upload);
   mediaExtension(contentType);
+  const signal = AbortSignal.timeout(3 * 60 * 1000);
   const sourceKey = pendingKey(upload.id);
   const stagedKey = `${STAGING_PREFIX}${randomUUID()}`;
   let registered = false;

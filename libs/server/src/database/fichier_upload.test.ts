@@ -144,16 +144,17 @@ describe("registerUploadedFichier", () => {
 });
 
 describe("loadPendingUploadContent", () => {
-  it("returns the bytes of the pending object", async () => {
+  it("reads the pending bytes with a separate deadline after checking metadata", async () => {
     headObject.mockResolvedValue({ contentLength: 6 });
     vi.mocked(objectStorage.getObject).mockResolvedValue({
       body: Readable.from([Buffer.from("abc"), new Uint8Array([100, 101, 102])]),
     });
 
+    const timeout = vi.spyOn(AbortSignal, "timeout");
     expect((await loadPendingUploadContent(upload, 6)).toString()).toBe("abcdef");
-    const signal = headObject.mock.calls[0][1];
-    expect(signal).toBeInstanceOf(AbortSignal);
-    expect(objectStorage.getObject).toHaveBeenCalledWith(pending, signal);
+    expect(timeout.mock.calls).toEqual([[10_000], [180_000]]);
+    expect(headObject).toHaveBeenCalledWith(pending, timeout.mock.results[0].value);
+    expect(objectStorage.getObject).toHaveBeenCalledWith(pending, timeout.mock.results[1].value);
   });
 
   it("fails before reading when the object was never sent", async () => {
