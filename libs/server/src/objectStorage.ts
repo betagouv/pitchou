@@ -57,7 +57,8 @@ export function fileKey(id: string): string {
 }
 
 export function pendingKey(id: string): string {
-  return `${PENDING_PREFIX}${id}`;
+  // Upload UUIDs are case-insensitive, but signed URLs always use lowercase S3 keys.
+  return `${PENDING_PREFIX}${id.toLowerCase()}`;
 }
 
 /**

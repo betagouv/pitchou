@@ -63,6 +63,22 @@ export function isUploadId(value: unknown): value is FileId {
   return typeof value === "string" && UUID_PATTERN.test(value);
 }
 
+/** Registration consumes each pending object, even if a later file fails and SQL rolls back. */
+export function assertDistinctUploads(uploads: (UploadedFichier | undefined)[]): void {
+  const keys = new Set<string>();
+  for (const upload of uploads) {
+    if (!upload) continue;
+    const key = pendingKey(upload.id);
+    if (keys.has(key)) {
+      throw new UploadedFichierError(
+        400,
+        "Un même envoi de fichier ne peut pas être utilisé plusieurs fois.",
+      );
+    }
+    keys.add(key);
+  }
+}
+
 /**
  * Validates a `{ id, name }` reference to a file the browser sent to object
  * storage. `undefined` and `null` mean "no file"; anything else must be a

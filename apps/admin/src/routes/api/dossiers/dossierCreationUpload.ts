@@ -18,7 +18,11 @@ import {
   type ActiviteContext,
 } from "#lib/server/dossierValidation/activiteContext.ts";
 import { validateSpeciesUpload } from "#lib/server/speciesUpload.ts";
-import { parseUploadedFichier, parseUploadedFichiers } from "#lib/server/uploadedFichier.ts";
+import {
+  parseUploadedFichier,
+  parseUploadedFichiers,
+  requireDistinctUploads,
+} from "#lib/server/uploadedFichier.ts";
 
 export const uploadNames = [
   "purposeAttachments",
@@ -128,6 +132,7 @@ export async function parseDossierCreationUpload(request: Request): Promise<{
   const creation = parseDossierCreation(raw, activiteContext);
   validateAttachments(creation, uploads, activiteContext);
   const attachments = uploadNames.flatMap((name) => uploads[name]);
+  requireDistinctUploads([speciesFile, ...attachments]);
   const speciesRequired = requiresSpeciesFile(
     activiteCodeForLabel(
       creation.columns?.main_activite as string | null,
