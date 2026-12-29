@@ -36,17 +36,16 @@ async function requireNativeDossier(
 export async function addPieceJointeFromAdmin(
   dossierId: DossierId,
   file: AdminFileUpload,
-  db: Knex.Transaction | Knex = directDatabaseConnection,
+  trx: Knex.Transaction,
 ): Promise<Partial<File>> {
-  return db.transaction(async (trx) => {
-    await requireNativeDossier(dossierId, trx);
-    const stored = await registerAdminUpload(file, trx);
-    await trx("edge_dossier__fichier_pieces_jointes_petitionnaire").insert({
-      dossier: dossierId,
-      fichier: stored.id,
-    });
-    return stored;
+  // Use the transaction tracking the copy so cleanup runs after the Admin lock is released.
+  await requireNativeDossier(dossierId, trx);
+  const stored = await registerAdminUpload(file, trx);
+  await trx("edge_dossier__fichier_pieces_jointes_petitionnaire").insert({
+    dossier: dossierId,
+    fichier: stored.id,
   });
+  return stored;
 }
 
 export async function deletePieceJointeFromAdmin(

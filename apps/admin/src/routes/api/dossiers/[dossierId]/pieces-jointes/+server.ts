@@ -3,6 +3,7 @@ import { json } from "@sveltejs/kit";
 
 import type { RequestHandler } from "./$types";
 import { addPieceJointeFromAdmin } from "@pitchou/server/database/dossier_admin_files.ts";
+import { withUploadTransaction } from "@pitchou/server/database/fichier_upload.ts";
 import { UploadedFichierError } from "@pitchou/server/upload.ts";
 import { parseDossierId, throwHttpErrorForAdminDossier } from "#lib/server/dossierValidation.ts";
 import { readSingleUpload, throwUploadedFichierHttpError } from "#lib/server/uploadedFichier.ts";
@@ -14,8 +15,9 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const upload = await readSingleUpload(request);
 
   try {
-    const stored = await withAdminWriteAccess(locals, "admin:dossiers:files", (trx) =>
-      addPieceJointeFromAdmin(dossierId, upload, trx),
+    const stored = await withUploadTransaction(
+      (trx) => addPieceJointeFromAdmin(dossierId, upload, trx),
+      (write) => withAdminWriteAccess(locals, "admin:dossiers:files", write),
     );
     return json(stored, { status: 201 });
   } catch (err) {
