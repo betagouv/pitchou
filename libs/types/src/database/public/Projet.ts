@@ -12,6 +12,9 @@ export default interface Projet {
   id: ProjetId;
 
   name: string;
+
+  /** Projet identifier in ONAGRE. Null when the projet does not come from Onagre. */
+  onagre_projet_identifier: string | null;
 }
 
 /**
@@ -23,6 +26,9 @@ export interface ProjetInitializer {
   id?: ProjetId;
 
   name: string;
+
+  /** Projet identifier in ONAGRE. Null when the projet does not come from Onagre. */
+  onagre_projet_identifier?: string | null;
 }
 
 /**
@@ -33,4 +39,7 @@ export interface ProjetMutator {
   id?: ProjetId;
 
   name?: string;
+
+  /** Projet identifier in ONAGRE. Null when the projet does not come from Onagre. */
+  onagre_projet_identifier?: string | null;
 }
