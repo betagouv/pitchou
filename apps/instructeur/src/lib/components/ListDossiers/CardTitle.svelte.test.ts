@@ -8,45 +8,101 @@ import { makeDossier } from "./testHelpers.ts";
 
 afterEach(cleanup);
 
-function renderCard(name: string) {
-  render(CardDossier, {
+const LONG_NAME = "Exposition photo de cadavres d'oiseaux trouvés morts au bord des routes "
+  .repeat(4)
+  .trim();
+
+function cardProps(name: string, notificationViewed = true) {
+  return {
     dossier: makeDossier({
       name: `${name} 004`,
       source: "onagre",
       onagre_demande_identifier: "2026-00017-011-004",
     }),
-    notificationViewed: true,
+    notificationViewed,
     dossierFollowedByCurrentInstructeur: false,
     currentInstructeurFollowsDossier: vi.fn(),
     currentInstructeurLeavesDossier: vi.fn(),
-  });
-  const link = screen.getByRole("link");
-  const [shownName, rank] = link.querySelectorAll<HTMLElement>("span");
-  const lineHeight = Number(getComputedStyle(shownName).lineHeight.replace("px", ""));
-  return { link, shownName, rank, lines: Math.round(shownName.offsetHeight / lineHeight) };
+  };
 }
 
-test("a long project name is clamped to two lines and keeps its demande number visible", () => {
-  const name = "Exposition photo de cadavres d'oiseaux trouvés morts au bord des routes "
-    .repeat(4)
-    .trim();
-  const { link, shownName, rank, lines } = renderCard(name);
-  expect(lines).toBe(2);
-  expect(shownName.scrollHeight).toBeGreaterThan(shownName.clientHeight);
-  expect(shownName.textContent).toBe(name);
-  expect(rank.textContent?.trim()).toBe("004");
-  const [box, rankBox] = [link.getBoundingClientRect(), rank.getBoundingClientRect()];
-  expect(rankBox.width).toBeGreaterThan(0);
-  expect(rankBox.right).toBeLessThanOrEqual(box.right + 0.5);
-  expect(rankBox.bottom).toBeCloseTo(shownName.getBoundingClientRect().bottom, 0);
-  expect(screen.getByRole("link", { name: `${name} 004` })).toBe(link);
+function renderCard(name: string, width = 1200) {
+  const container = document.createElement("div");
+  document.body.append(container);
+  container.style.width = `${width}px`;
+  const view = render(CardDossier, { target: container, props: cardProps(name) });
+  return { ...view, container, link: screen.getByRole("link") };
+}
+
+const shownText = (link: HTMLElement) => link.textContent.trim();
+
+function lineCount(link: HTMLElement) {
+  const text = link.querySelector("span")!;
+  return Math.round(
+    text.offsetHeight / Number(getComputedStyle(text).lineHeight.replace("px", "")),
+  );
+}
+
+/** Horizontal space between the last character of the name and the number, when on one line. */
+function gapBeforeNumber(link: HTMLElement) {
+  const text = link.querySelector("span")!.firstChild as Text;
+  const rect = (start: number, end: number) => {
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, end);
+    return range.getBoundingClientRect();
+  };
+  const end = text.length;
+  const [last, number] = [rect(end - 5, end - 4), rect(end - 3, end)];
+  expect(number.top).toBeCloseTo(last.top, 0);
+  return number.left - last.right;
+}
+
+test("a long project name is cut on two lines, right before its demande number", () => {
+  const { link } = renderCard(LONG_NAME, 400);
+  expect(shownText(link)).toMatch(/\S \(\.\.\.\)\u00A0004$/u);
+  expect(lineCount(link)).toBe(2);
+  expect(gapBeforeNumber(link)).toBeLessThan(8);
+  expect(LONG_NAME.startsWith(shownText(link).replace(/ \(\.\.\.\)\u00A0004$/u, ""))).toBe(true);
+  expect(screen.getByRole("link", { name: `${LONG_NAME} 004` })).toBe(link);
+  expect(link.title).toBe(`${LONG_NAME} 004`);
 });
 
-test("a name that fits on one line is shown whole, followed by its number", () => {
-  const { link, lines } = renderCard("Babiaud");
-  expect(lines).toBe(1);
-  expect(link.textContent).toBe("Babiaud 004");
-  expect(screen.getByRole("link", { name: "Babiaud 004" })).toBe(link);
+test("a name that fits is shown whole, followed by its number", () => {
+  const { link } = renderCard("50 - travaux sur haies");
+  expect(shownText(link)).toBe("50 - travaux sur haies 004");
+  expect(gapBeforeNumber(link)).toBeLessThan(8);
+  expect(screen.getByRole("link", { name: "50 - travaux sur haies 004" })).toBe(link);
+});
+
+test("the title is cut again when the card is resized", async () => {
+  const name = "Effarouchement_grues cendrées en Camargue_2026-2027 et ses alentours";
+  const { link, container } = renderCard(name, 1600);
+  await vi.waitFor(() => expect(shownText(link)).toBe(`${name} 004`));
+  container.style.width = "260px";
+  await vi.waitFor(() => expect(shownText(link)).toContain("(...)\u00A0004"));
+  expect(lineCount(link)).toBe(2);
+  container.style.width = "1600px";
+  await vi.waitFor(() => expect(shownText(link)).toBe(`${name} 004`));
+});
+
+test("the title still fits on two lines once the card becomes unread, in bold", async () => {
+  // Several widths are tried because only some leave too little room for the bold text.
+  for (let width = 300; width < 360; width += 4) {
+    const { link, rerender, container, unmount } = renderCard(LONG_NAME, width);
+    expect(shownText(link)).toContain("(...)");
+    await rerender(cardProps(LONG_NAME, false));
+    expect(getComputedStyle(link.querySelector("span")!).fontWeight).toBe("700");
+    expect(container.clientWidth).toBe(width);
+    expect(lineCount(link)).toBe(2);
+    unmount();
+  }
+});
+
+test("a renamed dossier shows its new name", async () => {
+  const { link, rerender } = renderCard("Babiaud");
+  await rerender(cardProps("Camargue"));
+  expect(shownText(link)).toBe("Camargue 004");
 });
 
 test("a failed follow is reported below the title, which keeps its place and width", async () => {
