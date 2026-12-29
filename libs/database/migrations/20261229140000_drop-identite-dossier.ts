@@ -5,7 +5,10 @@ export async function up(knex: Knex) {
   await knex.schema.dropTable("identite_dossier");
 }
 
-/** Recreates the table empty: the dropped identities are not restored. */
+/**
+ * Recreates the table empty: the dropped identities are not restored.
+ * Do not roll back past 20261021120000: its down deletes acteurs that can no longer be refilled.
+ */
 export async function down(knex: Knex) {
   await knex.schema.createTable("identite_dossier", (table) => {
     table.increments("id").primary();
