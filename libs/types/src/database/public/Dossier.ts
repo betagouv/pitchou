@@ -224,6 +224,9 @@ export default interface Dossier {
 
   /** Projet identifier in ONAGRE, shared by the dossiers of the same Onagre projet. Null when the dossier does not come from Onagre. */
   onagre_projet_identifier: string | null;
+
+  /** State service coordinating the Demande d'Autorisation Unique (DAU) to which the derogation request is attached. */
+  service_coordinateur_dau: string | null;
 }
 
 /** Represents the initializer for the table public.dossier */
@@ -450,6 +453,9 @@ export interface DossierInitializer {
 
   /** Projet identifier in ONAGRE, shared by the dossiers of the same Onagre projet. Null when the dossier does not come from Onagre. */
   onagre_projet_identifier?: string | null;
+
+  /** State service coordinating the Demande d'Autorisation Unique (DAU) to which the derogation request is attached. */
+  service_coordinateur_dau?: string | null;
 }
 
 /** Represents the mutator for the table public.dossier */
@@ -663,4 +669,7 @@ export interface DossierMutator {
 
   /** Projet identifier in ONAGRE, shared by the dossiers of the same Onagre projet. Null when the dossier does not come from Onagre. */
   onagre_projet_identifier?: string | null;
+
+  /** State service coordinating the Demande d'Autorisation Unique (DAU) to which the derogation request is attached. */
+  service_coordinateur_dau?: string | null;
 }
