@@ -7,7 +7,7 @@ import {
   parseUploadedFichier,
   throwUploadedFichierHttpError,
 } from "#lib/server/uploadedFichier.ts";
-import { createTransaction } from "@pitchou/server/database.ts";
+import { withUploadTransaction } from "@pitchou/server/database/fichier_upload.ts";
 import { dossiersAccessibleToUser } from "@pitchou/server/database/dossier.ts";
 import {
   updateDecisionAdministrative,
@@ -64,8 +64,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const userId = requireUserId(locals);
   const decisionData = parseDecision(await readJsonObject(request));
 
-  const transaction = await createTransaction();
-  try {
+  const savedId = await withUploadTransaction(async (transaction) => {
     await lockDossierAccess(transaction);
     const dossiersAccessibles = await dossiersAccessibleToUser(
       decisionData.dossier,
@@ -74,7 +73,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     );
     // Only an owning group can instruct the dossier.
     if (dossiersAccessibles.get(decisionData.dossier) !== "complet") {
-      await transaction.rollback();
       error(400, `Accès au dossier ${decisionData.dossier} refusé`);
     }
 
@@ -128,12 +126,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       transaction,
     );
 
-    await transaction.commit();
-    return json(id);
-  } catch (err) {
-    if (!transaction.isCompleted()) {
-      await transaction.rollback();
-    }
-    throw err;
-  }
+    return id;
+  });
+  return json(savedId);
 };

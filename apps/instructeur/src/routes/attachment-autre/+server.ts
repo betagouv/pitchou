@@ -9,7 +9,7 @@ import {
 import { addOtherAttachment } from "@pitchou/server/database/other_attachment.ts";
 import { assertDistinctUploads } from "@pitchou/server/upload.ts";
 import { logDossierActions } from "@pitchou/server/database/action_dossier.ts";
-import { directDatabaseConnection } from "@pitchou/server/database.ts";
+import { withUploadTransaction } from "@pitchou/server/database/fichier_upload.ts";
 
 import type { RequestHandler } from "./$types";
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
@@ -40,7 +40,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     error(400, `Aucun fichier fourni`);
   }
 
-  const ids = await directDatabaseConnection.transaction(async (transaction) => {
+  const ids = await withUploadTransaction(async (transaction) => {
     await requireDossierWriteAccess(dossier as Dossier["id"], userId, transaction);
     let ids: string[];
     try {

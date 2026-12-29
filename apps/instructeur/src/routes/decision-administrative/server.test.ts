@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
       forUpdate: vi.fn().mockReturnThis(),
       first: vi.fn().mockResolvedValue(undefined),
     })),
-    { raw: vi.fn(), commit: vi.fn(), rollback: vi.fn(), isCompleted: vi.fn() },
+    { raw: vi.fn() },
   ),
   access: vi.fn(),
   dossierFromDecision: vi.fn(),
@@ -18,7 +18,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@pitchou/server/database.ts", () => ({
-  createTransaction: async () => mocks.transaction,
+  directDatabaseConnection: {
+    transaction: (save: (trx: typeof mocks.transaction) => Promise<unknown>) =>
+      save(mocks.transaction),
+  },
 }));
 vi.mock("@pitchou/server/database/dossier.ts", () => ({ dossiersAccessibleToUser: mocks.access }));
 vi.mock("@pitchou/server/database/decision_administrative.ts", () => ({
@@ -62,9 +65,6 @@ beforeEach(() => {
   mocks.dossierFromDecision.mockResolvedValue(42);
   mocks.decisions.mockResolvedValue([{ id: "decision", fichier: "existing-file" }]);
   mocks.update.mockResolvedValue("decision");
-  mocks.transaction.isCompleted.mockImplementation(
-    () => mocks.transaction.rollback.mock.calls.length > 0,
-  );
 });
 
 test.each([99, undefined])(
@@ -75,8 +75,6 @@ test.each([99, undefined])(
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.add).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
-    expect(mocks.transaction.commit).not.toHaveBeenCalled();
-    expect(mocks.transaction.rollback).toHaveBeenCalledOnce();
   },
 );
 
@@ -86,7 +84,6 @@ test.each(["lecture", undefined])("rejects writes without ownership: %s", async 
   expect(mocks.dossierFromDecision).not.toHaveBeenCalled();
   expect(mocks.update).not.toHaveBeenCalled();
   expect(mocks.audit).not.toHaveBeenCalled();
-  expect(mocks.transaction.rollback).toHaveBeenCalledOnce();
 });
 
 test("updates and audits a decision belonging to the authorized dossier", async () => {
@@ -102,8 +99,6 @@ test("updates and audits a decision belonging to the authorized dossier", async 
     mocks.transaction,
   );
   expect(mocks.audit).toHaveBeenCalledOnce();
-  expect(mocks.transaction.commit).toHaveBeenCalledOnce();
-  expect(mocks.transaction.rollback).not.toHaveBeenCalled();
 });
 
 test.each(["number", "type", "signature_date", "obligations_end_date"])(
