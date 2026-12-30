@@ -73,6 +73,10 @@
     color: var(--text-mention-grey);
     margin: 0.5rem 0 0;
   }
+  .first-login {
+    margin: 1rem 0 0;
+    font-size: 0.9375rem;
+  }
   .account-status {
     position: relative;
     display: flex;

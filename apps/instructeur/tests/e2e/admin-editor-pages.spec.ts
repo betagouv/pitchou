@@ -14,6 +14,11 @@ for (const width of [1600, 320]) {
     const [user] = await db("auth_user")
       .insert({ email: "camille@example.org", first_names: "Camille", last_name: "Martin" })
       .returning("*");
+    await db("evenement_metrique").insert({
+      personne: user.id,
+      evenement: "seConnecter",
+      date: "2026-02-04T12:00:00.000Z",
+    });
     const group = await createGroupeInstructeurs(db, { name: "DREAL Bretagne" });
     await changeAssignments(
       db,
@@ -73,6 +78,7 @@ for (const width of [1600, 320]) {
     await page.goBack();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Camille Martin");
     await page.getByRole("tab", { name: "Compte et profils", exact: true }).click();
+    await expect(page.getByText("04/02/2026", { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`user-account-page-${width}.png`) });
     await page.getByRole("tab", { name: "Permissions personnalisées", exact: true }).click();
     await expect(

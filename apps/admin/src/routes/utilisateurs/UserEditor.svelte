@@ -14,10 +14,12 @@
 
   let {
     current,
+    firstLoginDate,
     groups,
     onClose,
   }: {
     current: User | undefined;
+    firstLoginDate: Date | null;
     groups: PageData["groups"];
     onClose: () => void | Promise<void>;
   } = $props();
@@ -100,7 +102,14 @@
         data-user-tab="account"
         hidden={tab !== "account"}
       >
-        <UserAccountFields {current} {formId} bind:email bind:active bind:bundles />
+        <UserAccountFields
+          {current}
+          {firstLoginDate}
+          {formId}
+          bind:email
+          bind:active
+          bind:bundles
+        />
       </div>
       <div
         class="tab-panel"
