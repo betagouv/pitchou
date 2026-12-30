@@ -2,17 +2,21 @@
   import { profiles, userName, type User } from "../model.ts";
   let {
     current,
+    firstLoginDate,
     formId,
     email = $bindable(""),
     active = $bindable(true),
     bundles = $bindable<string[]>([]),
   }: {
     current: User | undefined;
+    firstLoginDate: Date | null;
     formId: string;
     email: string;
     active: boolean;
     bundles: string[];
   } = $props();
+  // Fixed time zone so the server and the browser render the same day.
+  const dateFormatter = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" });
 </script>
 
 <section class="editor-section" aria-labelledby={formId + "-account"}>
@@ -45,6 +49,22 @@
           : "Utilisez l'adresse du futur compte ProConnect. Les accès seront prêts dès sa première connexion."}
       </p>
     </div>
+    {#if current}
+      <div class="first-login">
+        <span class="field-label">Première connexion enregistrée</span>
+        {#if firstLoginDate}
+          <time datetime={firstLoginDate.toISOString()}>{dateFormatter.format(firstLoginDate)}</time
+          >
+        {:else}
+          <span>Aucune connexion enregistrée</span>
+        {/if}
+        <p class="help">
+          Pour des raisons de RGPD, nous conservons seulement les évènements enregistrés des 50
+          dernières semaines. La première connexion affichée est donc l'évènement "seConnecter" le
+          plus ancien parmi les 50 dernières semaines.
+        </p>
+      </div>
+    {/if}
     <label class="account-status">
       <span
         ><span class="field-label">Compte actif</span><span
