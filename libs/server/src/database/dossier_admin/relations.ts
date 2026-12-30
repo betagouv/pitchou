@@ -101,7 +101,6 @@ export async function updateDossierAdminRelations(
     .where({ id: dossierId })
     .first();
   if (!current) throw new TypeError(`Unknown dossier: ${dossierId}`);
-  await replaceDossierRelations(dossierId, relations, trx);
   if (relations.demandeur_type === "personne_morale_sans_siret") {
     await trx("dossier").where({ id: dossierId }).update({
       demandeur_personne_physique: null,
@@ -148,22 +147,4 @@ export async function updateDossierAdminRelations(
   await deleteUnreferencedDossierPersonnes([current.demandeur_personne_physique], trx);
   // After the entreprise insert above, so that its details are kept.
   await savePorteurDeProjetAndActeurs(dossierId, relations, trx);
-}
-
-async function replaceDossierRelations(
-  dossierId: DossierId,
-  relations: AdminDossierRelations,
-  trx: Knex.Transaction,
-): Promise<void> {
-  // Still written while identite_dossier is replaced by dossier_acteur; to be removed soon.
-  await trx("identite_dossier").where({ dossier: dossierId }).delete();
-  if (relations.identites.length > 0) {
-    await trx("identite_dossier").insert(
-      relations.identites.map((identite) => ({
-        ...identite,
-        dossier: dossierId,
-        email: identite.email ? normalizeEmail(identite.email) : null,
-      })),
-    );
-  }
 }

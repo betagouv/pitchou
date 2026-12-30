@@ -2,13 +2,11 @@ import {
   dumpDossierMessages,
   getDossierIdsFromDS_Ids as getDossierIdsFromDNIds,
 } from "@pitchou/server/database/dossier.ts";
-import { syncIdentitesDossier } from "@pitchou/server/database/identite_dossier.ts";
 import { savePorteursDeProjetAndActeurs } from "@pitchou/server/database/dossier_acteur.ts";
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 import type {
   DossierEntreprisesPersonneInitializersForInsert,
   DossierEntreprisesPersonneInitializersForUpdate,
-  IdentiteDossierData,
 } from "@pitchou/types/demarche-numerique/DossierForSynchronization.ts";
 import type { PorteurDeProjetInitializer } from "@pitchou/types/porteurDeProjet.ts";
 import type { DossierActeurData } from "@pitchou/types/dossierActeur.ts";
@@ -36,13 +34,11 @@ export async function synchronizeDossierRelations(
     dossierIdByDNNumber.set(Number(demarche_numerique_number), id);
   }
 
-  const identitesByDossierId = new Map<Dossier["id"], IdentiteDossierData[]>();
   const porteurByDossierId = new Map<Dossier["id"], PorteurDeProjetInitializer>();
   const acteursByDossierId = new Map<Dossier["id"], DossierActeurData[]>();
   for (const { dossier } of dossiersForSync) {
     const dossierId = dossierIdByDNNumber.get(Number(dossier.demarche_numerique_number));
     if (dossierId) {
-      identitesByDossierId.set(dossierId, dossier.identites);
       porteurByDossierId.set(dossierId, dossier.porteur_de_projet);
       acteursByDossierId.set(dossierId, dossier.acteurs);
     }
@@ -61,9 +57,7 @@ export async function synchronizeDossierRelations(
     acteursByDossierId,
     transaction,
   );
-  const synchronizations: unknown[] = [
-    await syncIdentitesDossier(identitesByDossierId, transaction),
-  ];
+  const synchronizations: unknown[] = [];
   if (messagesByDossierId.size > 0) {
     synchronizations.push(await dumpDossierMessages(messagesByDossierId, transaction));
   }
