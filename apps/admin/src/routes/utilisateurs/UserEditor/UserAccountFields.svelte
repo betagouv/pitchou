@@ -60,7 +60,7 @@
         {/if}
         <p class="help">
           Pour des raisons de RGPD, nous conservons seulement les évènements enregistrés des 50
-          dernières semaines. La dernière connexion affichée est donc l'évènement "seConnecter" le
+          dernières semaines. La première connexion affichée est donc l'évènement "seConnecter" le
           plus ancien parmi les 50 dernières semaines.
         </p>
       </div>
