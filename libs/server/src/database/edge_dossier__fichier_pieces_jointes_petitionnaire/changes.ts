@@ -28,7 +28,7 @@ export async function findAttachmentChanges(
       "f.demarche_numerique_checksum as checksum",
     )
     .innerJoin("file as f", "f.id", "a.fichier")
-    .whereIn("a.dossier", [...expected.keys()]);
+    .whereRaw("a.dossier = ANY(?::integer[])", [[...expected.keys()]]);
   const removed: LinkedAttachment[] = [];
   const candidates: LinkedAttachment[] = [];
   const receivedIds = new Map([...received].map(([id, ids]) => [id, new Set(ids)]));
@@ -66,10 +66,7 @@ async function findRepairs(
       "demarche_numerique_checksum as checksum",
       "size",
     )
-    .whereIn(
-      "id",
-      [...dossiers].flatMap((id) => [...received.get(id)!]),
-    );
+    .whereRaw("id = ANY(?::uuid[])", [[...dossiers].flatMap((id) => [...received.get(id)!])]);
   const byId = new Map(files.map((file) => [file.fichier, file]));
   for (const edge of candidates) {
     const matches = [...received.get(edge.dossier)!].filter((id) => {

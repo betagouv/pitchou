@@ -1,6 +1,7 @@
 import { collectExpectedFiles } from "./edge_dossier__fichier_pieces_jointes_petitionnaire/candidates.ts";
 import { findAttachmentChanges } from "./edge_dossier__fichier_pieces_jointes_petitionnaire/changes.ts";
 import {
+  deleteFileEdges,
   insertFileEdges,
   logRemovedFiles,
 } from "./edge_dossier__fichier_pieces_jointes_petitionnaire/edges.ts";
@@ -49,14 +50,7 @@ export async function synchronizeFichiersPiecesJointesPetitionnaireFromDS88444(
   );
   const edgesToDelete = [...removed, ...replaced];
 
-  if (edgesToDelete.length > 0) {
-    await databaseConnection("edge_dossier__fichier_pieces_jointes_petitionnaire")
-      .delete()
-      .whereIn(
-        ["dossier", "fichier"],
-        edgesToDelete.map((edge) => [edge.dossier, edge.fichier]),
-      );
-  }
+  await deleteFileEdges(edgesToDelete, databaseConnection);
 
   const edgesFichierDossierPiecesJointePetitionnaires = [
     ...fichiersPiecesJointesPetitionnaireByDossierId,
