@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { deleteDossierByDSNumber } from "@pitchou/server/database/dossier.ts";
+import { deleteDossiersWithPersonnesPhysiques } from "@pitchou/server/database/personne_physique.ts";
 import queryGraphQL from "@pitchou/server/demarche-numerique/queryGraphQL.ts";
 import type { DossierDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
 import schema from "../../../../data/demarche-numerique/schema-DS/derogation-especes-protegees.json" with { type: "json" };
@@ -14,6 +15,45 @@ import { getTestS3 } from "../setup/s3.ts";
 vi.mock("@pitchou/server/demarche-numerique/queryGraphQL.ts", () => ({ default: vi.fn() }));
 
 const attachments = "edge_dossier__fichier_pieces_jointes_petitionnaire";
+
+test("a full DN deletion history only removes matching DN dossiers", async () => {
+  const native = await createDossier(db, { source: "pitchou", demarche_numerique_number: "1" });
+  const active = await createDossier(db, { demarche_numerique_number: "65536" });
+  const deleted = await createDossier(db, { demarche_numerique_number: "65535" });
+  // The source filter adds one more parameter to the list of deleted numbers.
+  const history = Array.from({ length: 65_535 }, (_, i) => i + 1);
+  expect(await deleteDossierByDSNumber(history, db)).toEqual([deleted.id]);
+  expect(await deleteDossierByDSNumber(history, db)).toEqual([]);
+  expect(await db("dossier").orderBy("id").pluck("id")).toEqual([native.id, active.id]);
+});
+
+test("large cleanup lists preserve files and people still used by another dossier", async () => {
+  const deleted = await createDossier(db);
+  const kept = await createDossier(db);
+  const file = await createFichierS3(db, await getTestS3());
+  const [shared, exclusive] = await db("personne_physique")
+    .insert([{ last_name: "Shared" }, { last_name: "Exclusive" }])
+    .returning("id");
+  await db("dossier_acteur").insert([
+    { dossier: deleted.id, personne_physique: shared.id, involvement: "deposant" },
+    { dossier: kept.id, personne_physique: shared.id, involvement: "deposant" },
+    { dossier: deleted.id, personne_physique: exclusive.id, involvement: "mandataire" },
+  ]);
+  await db(attachments).insert(
+    [deleted, kept].map(({ id }) => ({ dossier: id, fichier: file.id })),
+  );
+  await db.transaction(async (trx) => {
+    // Repeat one dossier ID to exercise large dossier lists without seeding 65,536 dossiers.
+    const selection = trx("dossier")
+      .where("dossier.id", deleted.id)
+      .crossJoin(trx.raw("generate_series(1, 65536)"));
+    expect(await deleteDossiersWithPersonnesPhysiques(selection, trx)).toHaveLength(65_536);
+  });
+  expect(await db("dossier").pluck("id")).toEqual([kept.id]);
+  expect(await db("personne_physique").pluck("id")).toEqual([shared.id]);
+  expect(await db(attachments).where({ fichier: file.id }).pluck("dossier")).toEqual([kept.id]);
+  expect(await s3HasKey(file.key)).toBe(true);
+});
 
 test("DN deletion cleans up only files left unused after the entire import", async () => {
   const storage = await getTestS3();
