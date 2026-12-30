@@ -36,7 +36,7 @@ function database(imported: { demarche_numerique_number: string; source_file: Fi
   return vi.fn(() => ({
     join: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
-    whereIn: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     distinct: vi.fn().mockResolvedValue(imported),
   })) as unknown as Knex.Transaction;
 }
