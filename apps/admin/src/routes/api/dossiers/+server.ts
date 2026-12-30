@@ -4,7 +4,6 @@ import { error, json } from "@sveltejs/kit";
 import { phases } from "@pitchou/common/phases.ts";
 import { departementNameByCode } from "@pitchou/common/departements.ts";
 import { createDossierFromAdmin } from "@pitchou/server/database/dossier_admin.ts";
-import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
 import {
   registerUploadedFichier,
   registerValidatedUpload,
@@ -85,17 +84,15 @@ export const GET: RequestHandler = async ({ url }) => {
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   const { creation, species, attachments } = await parseDossierCreationUpload(request);
-  let storedSpeciesId: FileId | undefined;
-  const storedAttachmentIds: FileId[] = [];
   try {
     const { id } = await withAdminWriteAccess(
       locals,
       "admin:dossiers:create",
       async (trx, actor) => {
-        if (species) {
-          const stored = await registerValidatedUpload(species, trx);
-          storedSpeciesId = stored.id;
-        }
+        const storedSpeciesId = species
+          ? (await registerValidatedUpload(species, trx)).id
+          : undefined;
+        const storedAttachmentIds: FileId[] = [];
         for (const attachment of attachments) {
           const stored = await registerUploadedFichier(attachment, trx);
           if (!stored.id) throw new Error("Le fichier joint n'a pas pu être enregistré.");
@@ -112,16 +109,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
           );
         return created;
       },
+      { trackUploads: !!species || attachments.length > 0 },
     );
     await dispatchArrivalEmailsAfterCommit(id);
     return json({ id }, { status: 201 });
   } catch (caught) {
-    if (storedSpeciesId || storedAttachmentIds.length > 0) {
-      await deleteFichiersWithoutOtherReferences([
-        ...(storedSpeciesId ? [storedSpeciesId] : []),
-        ...storedAttachmentIds,
-      ]).catch(() => {});
-    }
     if (caught instanceof UploadedFichierError) throwUploadedFichierHttpError(caught);
     throwHttpErrorForAdminDossier(caught);
   }
