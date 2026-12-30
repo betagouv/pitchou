@@ -146,17 +146,17 @@ export async function markDossiersUnreadForFollowers(
   db: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<void> {
   if (modifiedAtByDossier.size === 0) return;
-  const rows = await db("action_dossier as a")
-    .join("edge_personne_follows_dossier as f", "f.dossier", "a.dossier")
-    .select("a.dossier", "f.personne")
-    .max("a.created_at as updated_at")
-    .whereIn("a.dossier", [...modifiedAtByDossier.keys()])
-    .where("a.author_petitionnaire", true)
-    .whereRaw("a.data->>'notification' = 'true'")
-    .groupBy("a.dossier", "f.personne");
-  if (rows.length > 0)
-    await db("notification")
-      .insert(rows.map((row) => ({ ...row, viewed: false })))
-      .onConflict(["dossier", "personne"])
-      .merge(["updated_at", "viewed"]);
+  // Keep the follower rows in PostgreSQL and preserve the millisecond precision of JS dates.
+  await db.raw(
+    `INSERT INTO notification (dossier, personne, updated_at, viewed)
+     SELECT a.dossier, f.personne, date_trunc('milliseconds', max(a.created_at)), false
+     FROM action_dossier a
+     JOIN edge_personne_follows_dossier f ON f.dossier = a.dossier
+     WHERE a.dossier = ANY(?::integer[])
+       AND a.author_petitionnaire AND a.data->>'notification' = 'true'
+     GROUP BY a.dossier, f.personne
+     ON CONFLICT (dossier, personne) DO UPDATE SET
+       updated_at = EXCLUDED.updated_at, viewed = false`,
+    [[...modifiedAtByDossier.keys()]],
+  );
 }
