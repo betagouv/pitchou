@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { UtilisateurAARRI } from "@pitchou/types/API_Pitchou.ts";
+  import { can } from "#lib/access.svelte.ts";
   import BadgeNiveauAARRI from "./BadgeNiveauAARRI.svelte";
   import EmailAddress from "./EmailAddress.svelte";
 
@@ -8,6 +9,12 @@
   };
 
   let { utilisateurs }: Props = $props();
+  const canManageUsers = $derived(can("users:manage"));
+
+  function userPageLabel({ email, firstNames, lastName }: UtilisateurAARRI): string {
+    const name = [firstNames, lastName].filter(Boolean).join(" ");
+    return `Afficher la fiche de ${email || name || "l'utilisateur sans adresse e-mail"}`;
+  }
 
   function formatDate(iso: string | null): string {
     if (!iso) return "—";
@@ -31,6 +38,14 @@
           <span class="w-24 shrink-0">
             <BadgeNiveauAARRI niveau={utilisateur.niveau} />
           </span>
+          {#if canManageUsers}
+            <a
+              href={`/utilisateurs/${utilisateur.personneId}`}
+              class="fr-btn fr-btn--sm fr-icon-user-fill shrink-0"
+              aria-label={userPageLabel(utilisateur)}
+              title={userPageLabel(utilisateur)}
+            ></a>
+          {/if}
           {#if utilisateur.email}
             <EmailAddress email={utilisateur.email} />
           {:else}
