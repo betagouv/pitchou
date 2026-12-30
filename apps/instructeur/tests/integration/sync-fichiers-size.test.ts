@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect, onTestFinished, test, vi } from "vitest";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { DossierDS88444 } from "@pitchou/types/demarche-numerique/apiSchema.ts";
+import { getPiecesJointes } from "@pitchou/server/database/dossier/fullQueries.ts";
+import { getDossierDetailForAdmin } from "@pitchou/server/database/dossier_admin_list.ts";
 import { synchronizeFichiersPiecesJointesPetitionnaireFromDS88444 as synchronize } from "@pitchou/server/database/edge_dossier__fichier_pieces_jointes_petitionnaire.ts";
 import { getPiecesJointesPetitionnaire88444 } from "../../../../libs/worker/synchronization-ds/synchronization-dossier-88444.ts";
 import { createDossier } from "../factories/dossier.ts";
@@ -53,6 +55,48 @@ async function setup() {
   const linked = () => db(edges).where({ dossier }).pluck("fichier");
   return { dossier, copy, file, fetch, sync, linked };
 }
+
+test("a renamed attachment replaces the old name only after the download succeeds", async () => {
+  const { dossier, copy, file, fetch, sync, linked } = await setup();
+  const renamed = { ...file, filename: "renamed.pdf", byteSizeBigInt: "3" };
+  fetch.mockResolvedValueOnce(new Response(null, { status: 403 }));
+  expect(await sync([renamed])).toEqual(new Set());
+  expect(await linked()).toEqual([copy.id]);
+  expect(await s3HasKey(copy.key)).toBe(true);
+
+  fetch.mockResolvedValueOnce(new Response("sho"));
+  expect(await sync([renamed])).toEqual(new Set([dossier]));
+  const pieces = await db.transaction((trx) => getPiecesJointes(dossier, trx));
+  expect(pieces.map(({ name }) => name)).toEqual([renamed.filename]);
+  const admin = await getDossierDetailForAdmin(dossier, db);
+  expect(admin.piecesJointes.map(({ name }) => name)).toEqual([renamed.filename]);
+  await expect.poll(() => s3HasKey(copy.key)).toBe(false);
+  expect(await sync([renamed])).toEqual(new Set());
+  expect(await db("action_dossier").where({ dossier }).orderBy("type")).toMatchObject([
+    { type: "champ_modifie", data: { from: copy.name, to: null } },
+    { type: "piece_jointe_importee", data: { name: renamed.filename } },
+  ]);
+});
+
+test("removing one of two identical files keeps the other name and all shared links", async () => {
+  const { dossier, copy, file, fetch, sync, linked } = await setup();
+  const other = (await createDossier(db)).id;
+  await db(edges).insert({ dossier: other, fichier: copy.id });
+  const original = { ...file, byteSizeBigInt: "3" };
+  const extra = { ...original, filename: "extra.pdf" };
+  fetch.mockResolvedValueOnce(new Response("sho"));
+  expect(await sync([original, extra])).toEqual(new Set([dossier]));
+  const ids = await linked();
+  expect(ids).toHaveLength(2);
+  expect(ids).toContain(copy.id);
+
+  expect(await sync([extra])).toEqual(new Set([dossier]));
+  expect(await linked()).toEqual(ids.filter((id) => id !== copy.id));
+  expect(await db(edges).where({ dossier: other }).pluck("fichier")).toEqual([copy.id]);
+  expect(await s3HasKey(copy.key)).toBe(true);
+  expect(await sync([extra])).toEqual(new Set());
+  expect(fetch).toHaveBeenCalledOnce();
+});
 
 test("keeps a short cached attachment until a complete retry and repairs it without a revision", async () => {
   const { dossier, copy, fetch, sync, linked } = await setup();

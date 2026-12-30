@@ -2,6 +2,10 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
+import {
+  attachmentKey,
+  type ExpectedFiles,
+} from "@pitchou/server/database/edge_dossier__fichier_pieces_jointes_petitionnaire/candidates.ts";
 import { findAttachmentChanges } from "@pitchou/server/database/edge_dossier__fichier_pieces_jointes_petitionnaire/changes.ts";
 import {
   deleteFileEdges,
@@ -64,8 +68,8 @@ test("a repaired attachment is found in large lists of dossiers and received fil
   const old = await createFile("1", checksum);
   const replacement = await createFile("2", checksum);
   await db(links).insert({ dossier, fichier: old });
-  const expected = new Map<DossierId, { count: number; checksums: Set<string> }>();
-  const description = { count: 1, checksums: new Set([checksum]) };
+  const expected = new Map<DossierId, ExpectedFiles>();
+  const description = { count: 1, keys: new Set([attachmentKey("plan.pdf", checksum)]) };
   for (let i = 0; i < 65_536; i++) expected.set((dossier + i) as DossierId, description);
   const received = Array.from({ length: 65_535 }, () => randomUUID() as FileId);
   received.push(replacement);
