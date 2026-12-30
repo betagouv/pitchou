@@ -19,10 +19,11 @@ export async function findSpeciesRepairs(
   );
   const repairs = new Set<Dossier["id"]>();
   if (pairs.length === 0) return repairs;
+  const fileIds = new Set(pairs.flatMap(({ previous, next }) => [previous, next]));
   const files: Pick<File, "id" | "name" | "media_type" | "demarche_numerique_checksum" | "size">[] =
     await db("file")
       .select("id", "name", "media_type", "demarche_numerique_checksum", "size")
-      .whereIn("id", [...new Set(pairs.flatMap(({ previous, next }) => [previous, next]))]);
+      .whereRaw("id = ANY(?::uuid[])", [[...fileIds]]);
   const byId = new Map(files.map((file) => [file.id, file]));
   for (const { id, previous, next } of pairs) {
     const old = byId.get(previous);

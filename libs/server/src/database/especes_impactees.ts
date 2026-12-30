@@ -48,7 +48,9 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
     especes_impactees: FileId | null;
   }[] = await databaseConnection("dossier")
     .select(["id", "demarche_numerique_number", "especes_impactees"])
-    .whereIn("demarche_numerique_number", [...especesImpacteesByDossierNumber.keys()])
+    .whereRaw("demarche_numerique_number = ANY(?::bigint[])", [
+      [...especesImpacteesByDossierNumber.keys()],
+    ])
     .where("source", "demarche_numerique")
     .orderBy("id")
     .forUpdate();
