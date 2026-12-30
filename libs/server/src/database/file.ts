@@ -33,3 +33,30 @@ export function deleteFile(
 ): Promise<number> {
   return databaseConnection("file").delete().where({ id });
 }
+
+/**
+ * Finds existing file records that match the given descriptions (used for deduplication during DS sync).
+ */
+export function findExistingFichiers(
+  candidates: Pick<File, "name" | "media_type" | "demarche_numerique_checksum">[],
+  databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
+): Promise<Pick<File, "id" | "name" | "media_type" | "demarche_numerique_checksum" | "size">[]> {
+  // SQL tuple equality never matches NULL. Keep all three arrays aligned for unnest.
+  const checksums: string[] = [];
+  const names: string[] = [];
+  const types: string[] = [];
+  for (const file of candidates) {
+    if (file.demarche_numerique_checksum === null || file.media_type === null) continue;
+    checksums.push(file.demarche_numerique_checksum);
+    names.push(file.name);
+    types.push(file.media_type);
+  }
+  if (names.length === 0) return Promise.resolve([]);
+  return databaseConnection("file")
+    .select(["id", "demarche_numerique_checksum", "name", "media_type", "size"])
+    .whereRaw(
+      `(demarche_numerique_checksum, name, media_type) IN
+        (SELECT * FROM unnest(?::text[], ?::text[], ?::text[]))`,
+      [checksums, names, types],
+    );
+}
