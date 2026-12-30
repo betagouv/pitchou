@@ -59,8 +59,9 @@
           <span>Aucune connexion enregistrée</span>
         {/if}
         <p class="help">
-          Seules les connexions à l'application Instructeur des 50 dernières semaines sont
-          conservées. La véritable première connexion peut être plus ancienne.
+          Pour des raisons de RGPD, nous conservons seulement les évènements enregistrés des 50
+          dernières semaines. La dernière connexion affichée est donc l'évènement "seConnecter" le
+          plus ancien parmi les 50 dernières semaines.
         </p>
       </div>
     {/if}

@@ -33,7 +33,7 @@ test("shows the first login day in French time", async () => {
     .toBeVisible();
   await expect.element(page.getByText("04/02/2026", { exact: true })).toBeVisible();
   await expect
-    .element(page.getByText(/application Instructeur des 50 dernières semaines/u))
+    .element(page.getByText(/évènements enregistrés des 50\s+dernières semaines/u))
     .toBeVisible();
 });
 
