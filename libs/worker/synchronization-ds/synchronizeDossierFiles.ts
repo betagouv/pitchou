@@ -69,13 +69,11 @@ export async function prepareDossierFiles(
       ? await transaction("impact_espece as i")
           .join("dossier as d", "d.id", "i.dossier")
           .where("d.source", "demarche_numerique")
-          .whereIn(
-            "d.demarche_numerique_number",
-            candidates.map(([number]) => number),
-          )
-          .whereIn(
-            "i.source_file",
-            candidates.map(([, fileId]) => fileId),
+          // Keep the dossier/file pairs together without two SQL parameters per candidate.
+          .whereRaw(
+            `(d.demarche_numerique_number, i.source_file) IN
+              (SELECT * FROM unnest(?::bigint[], ?::uuid[]))`,
+            [candidates.map(([number]) => number), candidates.map(([, fileId]) => fileId)],
           )
           .distinct("d.demarche_numerique_number", "i.source_file")
       : [];

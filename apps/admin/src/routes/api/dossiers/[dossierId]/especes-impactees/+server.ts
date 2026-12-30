@@ -6,6 +6,7 @@ import {
   deleteEspecesImpacteesFromAdmin,
   setEspecesImpacteesFromAdmin,
 } from "@pitchou/server/database/dossier_admin_files.ts";
+import { withUploadTransaction } from "@pitchou/server/database/fichier_upload.ts";
 import { UploadedFichierError } from "@pitchou/server/upload.ts";
 import { parseDossierId, throwHttpErrorForAdminDossier } from "#lib/server/dossierValidation.ts";
 import { validateSpeciesUpload } from "#lib/server/speciesUpload.ts";
@@ -18,8 +19,9 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   const species = await validateSpeciesUpload(await readSingleUpload(request));
 
   try {
-    const stored = await withAdminWriteAccess(locals, "admin:dossiers:species", (trx) =>
-      setEspecesImpacteesFromAdmin(dossierId, species, trx),
+    const stored = await withUploadTransaction(
+      (trx) => setEspecesImpacteesFromAdmin(dossierId, species, trx),
+      (write) => withAdminWriteAccess(locals, "admin:dossiers:species", write),
     );
     return json(stored, { status: 201 });
   } catch (err) {

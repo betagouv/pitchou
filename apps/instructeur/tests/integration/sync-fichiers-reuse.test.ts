@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import type { DossierDS88444 } from "@pitchou/types/demarche-numerique/apiSchema.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
+import { findExistingFichiers } from "@pitchou/server/database/fichier.ts";
+import { findLinkedFichiers } from "../../../../libs/worker/synchronization-ds/downloadNewFichiers/links.ts";
 import { synchronizeFichiersPiecesJointesPetitionnaireFromDS88444 as synchronize } from "@pitchou/server/database/edge_dossier__fichier_pieces_jointes_petitionnaire.ts";
 import {
   downloadNewFichiersEspecesImpactees,
@@ -12,6 +14,54 @@ import { db } from "../setup/db.ts";
 import { getTestS3 } from "../setup/s3.ts";
 import { createDossier } from "../factories/dossier.ts";
 import { createFichierS3 } from "../factories/fichier.ts";
+
+test("large DN lookups match whole file descriptions without repeating rows", async () => {
+  const file = {
+    name: 'plan, "est" {1}.pdf',
+    media_type: "application/pdf",
+    demarche_numerique_checksum: randomUUID(),
+  };
+  const other = { ...file, name: "other.pdf", demarche_numerique_checksum: randomUUID() };
+  const [stored] = await db("file")
+    .insert({ ...file, size: "1" })
+    .returning("id");
+  await db("file").insert([
+    { ...other, name: file.name, size: "1" },
+    { ...file, media_type: null, size: "1" },
+    { ...file, demarche_numerique_checksum: null, size: "1" },
+  ]);
+  // Three parameters per description would exceed PostgreSQL's 65,535 limit.
+  const candidates = Array.from({ length: 22_000 }, (_, i) => ({ ...other, name: String(i) }));
+  const rows = await findExistingFichiers(
+    [
+      ...candidates,
+      other,
+      file,
+      file,
+      { ...file, media_type: null },
+      { ...file, demarche_numerique_checksum: null },
+    ],
+    db,
+  );
+  expect(rows).toEqual([{ ...file, id: stored.id, size: "1" }]);
+});
+
+test("the linked DN copy can be found across a large set of dossier and file IDs", async () => {
+  const file = await createFichierS3(db, await getTestS3());
+  const { id } = await createDossier(db, {
+    demarche_numerique_number: "101",
+    especes_impactees: file.id,
+  });
+  await db("edge_dossier__fichier_pieces_jointes_petitionnaire").insert({
+    dossier: id,
+    fichier: file.id,
+  });
+  const numbers = Array.from({ length: 65_535 }, (_, i) => i + 1);
+  const fileIds = Array.from({ length: 65_535 }, () => file.id);
+  const expected = new Map([[101, new Set([file.id])]]);
+  expect(await findLinkedFichiers(db, "species", numbers, fileIds)).toEqual(expected);
+  expect(await findLinkedFichiers(db, "attachment", [101], fileIds)).toEqual(expected);
+});
 
 test("unchanged DN files keep the copy linked to each dossier and file type", async () => {
   const storage = await getTestS3();

@@ -1,13 +1,82 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import { listObjectMetadata } from "@pitchou/server/objectStorage.ts";
+import { validCreation } from "../../../admin/src/lib/server/dossierValidation/creationFixture.ts";
+import { createFichierS3 } from "../factories/fichier.ts";
 import { createDossier } from "../factories/index.ts";
+import { adminWriteFixture } from "../helpers/admin-writes.ts";
 import { admin } from "../helpers/administration.ts";
 import { fetchAuthenticated } from "../helpers/auth.ts";
 import { putPendingUpload, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
 import { db } from "../setup/db.ts";
 import { ADMIN_BASE_URL } from "../setup/integration-global.ts";
+import { getTestS3 } from "../setup/s3.ts";
 
 const links = "edge_dossier__fichier_pieces_jointes_petitionnaire";
+
+test.each(["POST", "PUT"])(
+  "Admin dossier %s cleans up earlier uploads when the last attachment is missing",
+  async (method) => {
+    const { token } = await admin();
+    const { dossier, species, attachment } = await adminWriteFixture();
+    const saved = await createFichierS3(db, await getTestS3(), { name: attachment.name });
+    await db(links).insert({ dossier, fichier: saved.id });
+    const attachments = [attachment, { id: randomUUID(), name: "missing.pdf" }];
+    const url = ADMIN_BASE_URL + "/api/dossiers" + (method === "PUT" ? `/${dossier}` : "");
+    const body =
+      method === "POST"
+        ? {
+            ...validCreation,
+            uploads: { speciesFile: species, completeDossierAttachments: attachments },
+          }
+        : { columns: { name: "Modifié" }, uploads: { speciesFile: species, attachments } };
+
+    await db.transaction(async (blocker) => {
+      // Rolling back new copies must not wait for a scan of unrelated file references.
+      await blocker.raw("LOCK TABLE other_attachment IN ACCESS EXCLUSIVE MODE");
+      const response = await fetchAuthenticated(token, url, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(5000),
+      });
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain("missing.pdf");
+      for (const upload of [species, attachment]) {
+        expect(await s3HasKey(`pending/${upload.id}`)).toBe(false);
+      }
+      expect((await listObjectMetadata("files/")).map(({ key }) => key)).toEqual([saved.key]);
+    });
+    expect(await db("file").pluck("id")).toEqual([saved.id]);
+    expect(await db(links).where({ dossier }).pluck("fichier")).toEqual([saved.id]);
+  },
+);
+
+test("Admin removes new copies when a deferred constraint rejects the dossier update", async () => {
+  const { token } = await admin();
+  const { dossier, species, attachment } = await adminWriteFixture();
+  const second = await putPendingUpload("second", "second.pdf");
+  // Both links can be written, but PostgreSQL must reject the transaction at the end.
+  await db.raw(
+    "ALTER TABLE ?? ADD CONSTRAINT one_link_test UNIQUE (dossier) DEFERRABLE INITIALLY DEFERRED",
+    [links],
+  );
+  try {
+    const response = await fetchAuthenticated(token, `${ADMIN_BASE_URL}/api/dossiers/${dossier}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        columns: { name: "Modifié" },
+        uploads: { speciesFile: species, attachments: [attachment, second] },
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await db("file")).toHaveLength(0);
+    expect(await listObjectMetadata("files/")).toEqual([]);
+  } finally {
+    await db.raw("ALTER TABLE ?? DROP CONSTRAINT one_link_test", [links]);
+  }
+});
 
 test("Admin keeps the existing attachment and removes the new copy if linking fails", async () => {
   const { token } = await admin();

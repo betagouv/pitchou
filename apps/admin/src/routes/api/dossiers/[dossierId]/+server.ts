@@ -104,50 +104,46 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 
   const species = speciesFile ? await validateSpeciesUpload(speciesFile) : null;
 
-  let storedSpeciesFileId: FileId | undefined;
-  const storedAttachmentIds: FileId[] = [];
   let previousSpeciesFileId: FileId | undefined;
 
   try {
-    await withAdminWriteAccess(locals, "admin:dossiers:update", async (trx, actor) => {
-      requireUploadPermissions(actor, uploads);
-      if (species || attachments.length > 0) {
-        const { createdInPitchou } = await getDossierSyncStatus(dossierId, trx);
-        if (!createdInPitchou) throw new DossierNotCreatedInPitchouError(dossierId);
-      }
-      if (species) {
-        const stored = await registerValidatedUpload(species, trx);
-        storedSpeciesFileId = stored.id;
-      }
-      for (const attachment of attachments) {
-        const stored = await registerUploadedFichier(attachment, trx);
-        if (!stored.id) throw new Error("La pièce jointe n'a pas pu être enregistrée.");
-        storedAttachmentIds.push(stored.id);
-      }
+    await withAdminWriteAccess(
+      locals,
+      "admin:dossiers:update",
+      async (trx, actor) => {
+        requireUploadPermissions(actor, uploads);
+        if (species || attachments.length > 0) {
+          const { createdInPitchou } = await getDossierSyncStatus(dossierId, trx);
+          if (!createdInPitchou) throw new DossierNotCreatedInPitchouError(dossierId);
+        }
+        const storedSpeciesFileId = species
+          ? (await registerValidatedUpload(species, trx)).id
+          : undefined;
+        const storedAttachmentIds: FileId[] = [];
+        for (const attachment of attachments) {
+          const stored = await registerUploadedFichier(attachment, trx);
+          if (!stored.id) throw new Error("La pièce jointe n'a pas pu être enregistrée.");
+          storedAttachmentIds.push(stored.id);
+        }
 
-      await updateDossierFromAdminInTransaction(dossierId, update, actor.email, trx);
+        await updateDossierFromAdminInTransaction(dossierId, update, actor.email, trx);
 
-      if (storedSpeciesFileId) {
-        previousSpeciesFileId = await replaceSpeciesFileInTransaction(
-          dossierId,
-          storedSpeciesFileId,
-          trx,
-        );
-      }
-      if (storedAttachmentIds.length > 0) {
-        await trx("edge_dossier__fichier_pieces_jointes_petitionnaire").insert(
-          storedAttachmentIds.map((fichier) => ({ dossier: dossierId, fichier })),
-        );
-      }
-    });
+        if (storedSpeciesFileId) {
+          previousSpeciesFileId = await replaceSpeciesFileInTransaction(
+            dossierId,
+            storedSpeciesFileId,
+            trx,
+          );
+        }
+        if (storedAttachmentIds.length > 0) {
+          await trx("edge_dossier__fichier_pieces_jointes_petitionnaire").insert(
+            storedAttachmentIds.map((fichier) => ({ dossier: dossierId, fichier })),
+          );
+        }
+      },
+      { trackUploads: !!species || attachments.length > 0 },
+    );
   } catch (err) {
-    const storedFileIds = [
-      ...(storedSpeciesFileId ? [storedSpeciesFileId] : []),
-      ...storedAttachmentIds,
-    ];
-    if (storedFileIds.length > 0) {
-      await deleteFichiersWithoutOtherReferences(storedFileIds).catch(() => {});
-    }
     throwHttpErrorForUpdate(err);
   }
 
