@@ -19,25 +19,7 @@ export function makeFichierHash(fichier: Partial<File>): string {
   return JSON.stringify([fichier.name, fichier.media_type, fichier.demarche_numerique_checksum]);
 }
 
-/**
- * Finds existing file records that match the given descriptions (used for deduplication during DS sync).
- */
-export function findExistingFichiers(
-  fichierDescriptions: Pick<File, "name" | "media_type" | "demarche_numerique_checksum">[],
-  databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
-): Promise<Pick<File, "id" | "name" | "media_type" | "demarche_numerique_checksum" | "size">[]> {
-  return databaseConnection("file")
-    .select(["id", "demarche_numerique_checksum", "name", "media_type", "size"])
-    .whereIn(
-      ["demarche_numerique_checksum", "name", "media_type"],
-      // SQL tuple equality never matches NULL, so omit those candidates.
-      fichierDescriptions.flatMap(({ demarche_numerique_checksum, name, media_type }) =>
-        demarche_numerique_checksum !== null && media_type !== null
-          ? [[demarche_numerique_checksum, name, media_type]]
-          : [],
-      ),
-    );
-}
+export { findExistingFichiers } from "./file.ts";
 
 async function discardStoredObject(key: string): Promise<void> {
   try {
