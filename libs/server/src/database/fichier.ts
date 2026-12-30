@@ -116,7 +116,7 @@ export async function collectDossierFichierIds(dossierIds: DossierId[], trx: Kne
   for (const { table, column } of FILE_REFERENCES) {
     const rows = await trx(table)
       .distinct(column)
-      .whereIn(table === "dossier" ? "id" : "dossier", dossierIds)
+      .whereRaw("?? = ANY(?::integer[])", [table === "dossier" ? "id" : "dossier", dossierIds])
       .whereNotNull(column);
     for (const row of rows) ids.add(row[column]);
   }

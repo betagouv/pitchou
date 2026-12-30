@@ -13,7 +13,8 @@ export function deleteDossierByDSNumber(
   return databaseConnection.transaction((trx) =>
     deleteDossiersWithPersonnesPhysiques(
       trx("dossier")
-        .whereIn("demarche_numerique_number", numbers)
+        // DN returns the entire deletion history, including dossiers already removed.
+        .whereRaw("demarche_numerique_number = ANY(?::bigint[])", [numbers])
         .where("source", "demarche_numerique"),
       trx,
     ),
