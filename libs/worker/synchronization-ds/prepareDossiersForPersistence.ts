@@ -35,7 +35,6 @@ export async function prepareDossiersForPersistence(
       dossier: {
         demandeur_personne_physique,
         demandeur_personne_morale,
-        identites: _identites,
         porteur_de_projet: _porteurDeProjet,
         acteurs: _acteurs,
         ...otherDossierProperties

@@ -39,13 +39,13 @@ Jusqu'ici, ces personnes vivaient dans `identite_dossier` (une copie par type `d
 
 **`dossier.deposant` est supprimée.** Le déposant est un `dossier_acteur`.
 
-**`identite_dossier` est supprimée dans une autre PR.** En attendant, elle est encore écrite, mais plus lue.
+**`identite_dossier` est supprimée.** `dossier_acteur` la remplace.
 
 **Les données existantes sont remplies par une resynchro.** Les dossiers qui ne viennent pas de Démarche Numérique ne sont pas resynchronisés : une migration les remplit depuis `identite_dossier`, avec les règles de l'admin.
 
 ## Conséquences
 
-`identite_dossier` est encore écrite par la synchronisation, l'admin et les seeds, avec un commentaire qui annonce qu'on l'enlève bientôt. Elle ne produit plus d'historique, pour ne pas notifier deux fois le même changement.
+`identite_dossier` a été supprimée dans un second temps, après le remplissage de `dossier_acteur`. Annuler cette migration recrée la table vide : les anciennes identités ne sont pas restaurées.
 
 Le premier remplissage des acteurs d'un dossier est enregistré dans l'historique comme base de référence, sans notification. La resynchro qui suit la migration ne marque donc pas tous les dossiers comme modifiés.
 

@@ -30,7 +30,7 @@ Cet ADR traite le porteur de projet. Les autres personnes impliquées (déposant
 
 **`porteur_de_projet` reste nullable.** Il deviendra obligatoire quand la création d'un dossier pourra l'exiger, ce qui n'est pas le cas aujourd'hui dans Démarche Numérique.
 
-**Sans porteur, l'interface affiche « Non renseigné ».** Elle ne se rabat plus sur le demandeur Démarche Numérique, qui serait une information incorrecte. Celui-ci reste enregistré dans `identite_dossier`.
+**Sans porteur, l'interface affiche « Non renseigné ».** Elle ne se rabat plus sur le demandeur Démarche Numérique, qui serait une information incorrecte. Celui-ci reste enregistré dans `dossier_acteur`, avec le rôle `beneficiaire_demarche_numerique` ([ADR-0003](0003-structure-dossier-acteur-in-database.md)).
 
 ## Conséquences
 

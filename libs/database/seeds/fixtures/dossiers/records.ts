@@ -143,7 +143,7 @@ export const SEED_DOSSIERS: SeedDossier[] = [
   // -------------------------------------------------------------------------
   {
     demarche_numerique_number: "99000003",
-    // no identite_dossier rows on purpose: dossier not yet re-synced (all cards empty)
+    // no acteurs on purpose: dossier not yet re-synced (all cards empty)
     demandeur_personne_physique_email: "herve.klein@example.org",
     depot_date: new Date("2024-06-03T07:55:00+00:00"),
     primary_department: "57",

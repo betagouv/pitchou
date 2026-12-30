@@ -42,13 +42,12 @@ async function snapshot(id: number) {
     dossier,
     contacts: await db("dossier_acteur").where({ dossier: id }).orderBy("id"),
     people: await db("personne_physique").orderBy("id"),
-    identities: await db("identite_dossier").where({ dossier: id }).orderBy("id"),
     legacyPeople: await db("personne").orderBy("id"),
     actions: await db("action_dossier").where({ dossier: id }).orderBy("id"),
   };
 }
 
-test("Onagre personne morale sans SIRET edits and SIRET upgrades preserve contacts and legacy identities", async () => {
+test("Onagre personne morale sans SIRET edits and SIRET upgrades preserve contacts and legacy people", async () => {
   const { db } = fixture;
   const actor = await administrator();
   const [legacy] = await db("personne")
@@ -70,12 +69,6 @@ test("Onagre personne morale sans SIRET edits and SIRET upgrades preserve contac
       personne_physique: contact.id,
     })),
   );
-  await db("identite_dossier").insert({
-    dossier: id,
-    type: "representant",
-    last_name: "Contact",
-    email: "contact@example.org",
-  });
   const before = await snapshot(id);
   const verified: AdminPorteurUpdate = { ...declared, siren: "123456789" };
   await save(id, verified, actor);

@@ -39,13 +39,13 @@ Until now, these people lived in `identite_dossier` (one copy per type `demandeu
 
 **`dossier.deposant` is dropped.** The déposant is a `dossier_acteur`.
 
-**`identite_dossier` is dropped in another PR.** Meanwhile, it is still written, but no longer read.
+**`identite_dossier` is dropped.** `dossier_acteur` replaces it.
 
 **The existing data is filled by a resync.** The dossiers that do not come from Démarche Numérique are not resynced: a migration fills them from `identite_dossier`, with the admin rules.
 
 ## Consequences
 
-`identite_dossier` is still written by the synchronization, the admin and the seeds, with a comment saying it will be removed soon. It no longer produces historique, so that the same change is not notified twice.
+`identite_dossier` was dropped in a second step, once `dossier_acteur` was filled. Rolling back that migration recreates the table empty: the former identities are not restored.
 
 The first time the acteurs of a dossier are filled, they are recorded in the historique as a baseline, without notification. The resync that follows the migration therefore does not mark every dossier as modified.
 

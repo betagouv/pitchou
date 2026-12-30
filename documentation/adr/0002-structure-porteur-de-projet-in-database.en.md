@@ -30,7 +30,7 @@ This ADR covers the porteur de projet. The other people involved (déposant, man
 
 **`porteur_de_projet` stays nullable.** It will become mandatory once creating a dossier can require it, which is not the case in Démarche Numérique today.
 
-**Without porteur, the interface shows "Non renseigné".** It no longer falls back on the Démarche Numérique demandeur, which would be incorrect information. That demandeur stays stored in `identite_dossier`.
+**Without porteur, the interface shows "Non renseigné".** It no longer falls back on the Démarche Numérique demandeur, which would be incorrect information. That demandeur stays stored in `dossier_acteur`, with the `beneficiaire_demarche_numerique` involvement ([ADR-0003](0003-structure-dossier-acteur-in-database.en.md)).
 
 ## Consequences
 
