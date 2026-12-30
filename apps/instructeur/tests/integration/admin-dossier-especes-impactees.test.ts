@@ -29,10 +29,13 @@ test("the fichier especes impactees can be replaced and removed from a native do
 
   const odsType = "application/vnd.oasis.opendocument.spreadsheet";
   const initial = await putPendingUpload("first", "first.ods", odsType);
-  const first = await setEspecesImpacteesFromAdmin(
-    id,
-    { upload: initial, bytes: await loadPendingUploadContent(initial), mediaType: odsType },
-    db,
+  const initialBytes = await loadPendingUploadContent(initial);
+  const first = await db.transaction((trx) =>
+    setEspecesImpacteesFromAdmin(
+      id,
+      { upload: initial, bytes: initialBytes, mediaType: odsType },
+      trx,
+    ),
   );
   const upload = await putPendingUpload("second", "second.ods", odsType);
   const bytes = await loadPendingUploadContent(upload);
@@ -41,7 +44,9 @@ test("the fichier especes impactees can be replaced and removed from a native do
   await client.send(
     new PutObjectCommand({ Bucket: bucket, Key: key, Body: "edited", ContentType: odsType }),
   );
-  const second = await setEspecesImpacteesFromAdmin(id, { upload, bytes, mediaType: odsType }, db);
+  const second = await db.transaction((trx) =>
+    setEspecesImpacteesFromAdmin(id, { upload, bytes, mediaType: odsType }, trx),
+  );
   expect(await readS3Body(`files/${second.id}`)).toBe("second");
   expect(await s3HasKey(key)).toBe(false);
   expect(await db("file").where({ id: second.id }).first()).toMatchObject({

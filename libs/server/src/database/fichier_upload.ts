@@ -151,6 +151,7 @@ export async function registerValidatedUpload(
     { name: upload.name, content: bytes, media_type: mediaType },
     databaseConnection,
   );
+  uploadCopies.get(databaseConnection)?.push(fileKey(file.id));
   await discardPendingUpload(upload.id);
   return file;
 }
