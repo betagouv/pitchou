@@ -3,6 +3,7 @@ import { onMount } from "svelte";
 
 type DraftNavigation = {
   hasUnsavedChanges: () => boolean;
+  deleting: () => boolean;
   flush: () => Promise<void>;
   failed: () => boolean;
   missingDate: () => boolean;
@@ -10,7 +11,7 @@ type DraftNavigation = {
 };
 
 export function guardDraftNavigation(draft: DraftNavigation) {
-  let pending: BeforeNavigate | undefined;
+  let pending: { navigation: BeforeNavigate; resume: () => void } | undefined;
   let restored = Promise.resolve();
   const lifetime = new AbortController();
 
@@ -37,7 +38,7 @@ export function guardDraftNavigation(draft: DraftNavigation) {
 
   beforeNavigate((navigation) => {
     const { from, to, willUnload, cancel } = navigation;
-    const repeated = pending?.to?.url.href === to?.url.href;
+    const repeated = pending?.navigation.to?.url.href === to?.url.href;
     stayInEditor();
     if (!willUnload && from?.url.pathname === to?.url.pathname) return;
     if (!draft.hasUnsavedChanges()) {
@@ -64,7 +65,6 @@ export function guardDraftNavigation(draft: DraftNavigation) {
     }
 
     cancel();
-    pending = navigation;
     if (navigation.type === "popstate") {
       // Kit reverses a cancelled Back/Forward. Wait for the original entry before
       // replaying the traversal, so Forward still works after a successful Back.
@@ -75,14 +75,26 @@ export function guardDraftNavigation(draft: DraftNavigation) {
         });
       });
     }
-    void Promise.all([draft.flush(), restored]).then(() => {
-      if (pending !== navigation) return;
+    const resume = async () => {
+      await restored;
+      if (pending?.navigation !== navigation) return;
+      // The save can report a missing entry before the deletion response arrives.
+      if (draft.deleting() && draft.hasUnsavedChanges()) return;
       stayInEditor();
       if (location.href !== from.url.href || draft.hasUnsavedChanges()) return;
       if (navigation.type === "popstate") history.go(navigation.delta);
       else void goto(to.url);
-    });
+    };
+    pending = { navigation, resume };
+    void draft.flush().then(resume);
   });
 
-  return stayInEditor;
+  function resumeAfterDeletion() {
+    // A confirmed deletion makes waiting for the outstanding save unnecessary.
+    if (!pending) return false;
+    pending.resume();
+    return true;
+  }
+
+  return { stayInEditor, resumeAfterDeletion };
 }
