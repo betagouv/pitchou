@@ -23,12 +23,6 @@ export { simulateDossierSync, type SimulatedAction } from "./adminDossierSync.ts
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-export async function loadDossierDetail(dossierId: number): Promise<AdminDossierDetail> {
-  const response = await fetch(`/api/dossiers/${dossierId}`);
-  await checkResponse(response, "du chargement du dossier");
-  return (await response.json()) as AdminDossierDetail;
-}
-
 /**
  * Creates a dossier. Files go straight to object storage first; the request
  * then carries their references under `uploads`.

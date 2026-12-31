@@ -3,21 +3,21 @@ import { navigating, page } from "$app/state";
 import { onDestroy } from "svelte";
 import { pageHeader } from "#lib/pageHeader.svelte.ts";
 
+export async function waitForNavigation() {
+  let pending = navigating.complete;
+  while (pending) {
+    // SvelteKit rejects the previous navigation when a new one takes over.
+    await pending.catch(() => undefined);
+    if (navigating.complete === pending) break;
+    pending = navigating.complete;
+  }
+}
+
 export function createSuccessRedirect(refreshKey?: string, onInterrupted?: () => void) {
   let mounted = true;
   onDestroy(() => {
     mounted = false;
   });
-
-  async function waitForNavigation() {
-    let pending = navigating.complete;
-    while (pending) {
-      // SvelteKit rejects the previous navigation when a new one takes over.
-      await pending.catch(() => undefined);
-      if (navigating.complete === pending) break;
-      pending = navigating.complete;
-    }
-  }
 
   return async (destination: string, message: string, onRetained?: () => void) => {
     // Let the admin's navigation finish first. Pagination can keep the form open.
