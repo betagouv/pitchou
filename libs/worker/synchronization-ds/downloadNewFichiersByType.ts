@@ -1,22 +1,43 @@
 import findCandidateFichiersToDownload from "@pitchou/common/findCandidateFichiersToDownload.ts";
-import downloadNewFichiers from "./downloadNewFichiers.ts";
+import downloadNewFichiers, { attachmentKey } from "./downloadNewFichiers.ts";
 
 import type { DossierDS88444, DSFile } from "@pitchou/types/demarche-numerique/apiSchema.ts";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
 import type { ChampDescriptor } from "@pitchou/types/demarche-numerique/schema.ts";
 import type { Knex } from "knex";
 
-export async function downloadNewFichiersFromChampId(
+export async function downloadAttachments(
   dossiers: DossierDS88444[],
-  champDescriptorId: ChampDescriptor["id"],
+  fieldIds: ChampDescriptor["id"][],
   synchronizationTransactionDS: Knex.Transaction | Knex,
-): Promise<Map<DossierDS88444["number"], FileId[]> | undefined> {
-  const candidateFichiers: Map<DossierDS88444["number"], DSFile[]> =
-    findCandidateFichiersToDownload(dossiers, champDescriptorId);
+): Promise<Map<number, FileId[]>> {
+  // Keep the field batches so later fields can reuse files stored for other dossiers.
+  // Put all copies of a dossier's attachment in its first batch to try every URL together.
+  const firstBatch = new Map<string, DSFile[]>();
+  const batches = fieldIds.map((id) => {
+    const batch = new Map<number, DSFile[]>();
+    for (const [number, files] of findCandidateFichiersToDownload(dossiers, id)) {
+      const current: DSFile[] = [];
+      for (const file of files) {
+        const key = attachmentKey(number, file);
+        const target = key ? (firstBatch.get(key) ?? current) : current;
+        target.push(file);
+        if (key) firstBatch.set(key, target);
+      }
+      if (current.length > 0) batch.set(number, current);
+    }
+    return batch;
+  });
 
-  if (candidateFichiers.size > 0) {
-    return downloadNewFichiers(candidateFichiers, synchronizationTransactionDS, "attachment");
+  const attachments = new Map<number, FileId[]>();
+  for (const batch of batches) {
+    if (batch.size === 0) continue;
+    const downloaded = await downloadNewFichiers(batch, synchronizationTransactionDS, "attachment");
+    for (const [number, ids] of downloaded) {
+      attachments.set(number, [...ids, ...(attachments.get(number) ?? [])]);
+    }
   }
+  return attachments;
 }
 
 export async function downloadNewFichiersEspecesImpactees(
