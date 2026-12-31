@@ -19,11 +19,13 @@ export function createDossierRedirect() {
   return createSuccessRedirect("admin:dossiers", refreshDossierLists);
 }
 
-export async function refreshAfterDossierEdit(dossierId: number) {
+// Reviewing an activity label can change assignments across many dossiers at once.
+export async function refreshAfterDossierEdit(dossierId?: number) {
   // The destination may still be loading data from before the edit.
   await waitForNavigation();
   // The current dossier also needs its assignments and effective access reloaded.
-  if (Number(page.params.dossierId) === dossierId) return invalidateAll();
+  if (dossierId !== undefined && Number(page.params.dossierId) === dossierId)
+    return invalidateAll();
   refreshDossierLists();
   await invalidate("admin:dossiers", true);
 }
