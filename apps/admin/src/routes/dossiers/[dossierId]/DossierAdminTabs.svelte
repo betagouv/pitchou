@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+
   let {
     current,
     simulation,
@@ -17,6 +19,11 @@
     ...(simulation ? [{ key: "simulation", label: "Simulation" }] : []),
   ]);
   let list: HTMLDivElement;
+  let ready = $state(false);
+  onMount(() => {
+    ready = true;
+  });
+
   function move(event: KeyboardEvent, index: number) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
@@ -41,6 +48,7 @@
     <button
       type="button"
       role="tab"
+      disabled={!ready}
       id={`dossier-tab-${tab.key}`}
       aria-selected={current === tab.key}
       aria-controls={`dossier-panel-${tab.key}`}
