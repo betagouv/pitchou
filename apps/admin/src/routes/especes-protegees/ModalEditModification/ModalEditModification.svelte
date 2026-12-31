@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import Select from "@pitchou/ui/Select.svelte";
 
@@ -21,6 +22,12 @@
   };
 
   let { seed, creation, onSaved, onClose }: Props = $props();
+
+  // A dismissed editor still refreshes the list, but must leave the next editor alone.
+  let mounted = true;
+  onDestroy(() => {
+    mounted = false;
+  });
 
   // The modal owns a working copy: each per-field save patches it locally and refreshes the
   // list behind via onSaved(), so the modal stays correct without depending on the parent.
@@ -60,7 +67,7 @@
       await saveModificationEspece(current.cd_ref, patch);
       current = { ...current, ...patch };
       await onSaved();
-      confirmSaved();
+      if (mounted) confirmSaved();
       return true;
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -90,7 +97,7 @@
       current = { ...current, cd_ref, classification: draftClassification };
       created = true;
       await onSaved();
-      confirmSaved();
+      if (mounted) confirmSaved();
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -105,6 +112,7 @@
     try {
       await deleteModificationEspece(current.cd_ref);
       await onSaved();
+      if (!mounted) return;
       confirmSaved();
       onClose();
     } catch (e) {

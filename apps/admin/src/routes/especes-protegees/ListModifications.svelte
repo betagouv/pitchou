@@ -89,7 +89,7 @@
 
   // Adding from TAXREF: deduce the classification (as the import does), persist the new
   // species with its TAXREF names, then open the per-field editor for any refinements.
-  async function onSelectTaxref(row: TaxrefRow) {
+  async function onSelectTaxref(row: TaxrefRow, isCurrent: () => boolean) {
     ajoutError = null;
     const classification = classificationFromTaxref(row.regne, row.classe);
     if (!classification) {
@@ -109,10 +109,11 @@
         noms_vernaculaires,
       });
     } catch (e) {
-      ajoutError = e instanceof Error ? e.message : String(e);
+      if (isCurrent()) ajoutError = e instanceof Error ? e.message : String(e);
       return;
     }
     await onReload();
+    if (!isCurrent()) return;
     modal = {
       seed: { ...emptySeed(row.cd_ref), classification, noms_scientifiques, noms_vernaculaires },
       creation: false,

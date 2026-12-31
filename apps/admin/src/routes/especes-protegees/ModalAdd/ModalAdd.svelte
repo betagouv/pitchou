@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-
   import type { EspeceProtegee } from "@pitchou/types/especes.d.ts";
   import type { TaxrefRow } from "@pitchou/ui/taxref/taxrefList.ts";
   import Loader from "@pitchou/ui/Loader.svelte";
@@ -15,30 +13,34 @@
     /** CD_REFs already covered by a modification (flagged in the espece selector). */
     existingCdRefs: Set<string>;
     onSelectExistante: (espece: EspeceProtegee) => void;
-    onSelectTaxref: (row: TaxrefRow) => void;
+    onSelectTaxref: (row: TaxrefRow, isCurrent: () => boolean) => void;
   };
 
   let { onClose, existingCdRefs, onSelectExistante, onSelectTaxref }: Props = $props();
 
   let step = $state<"choix" | "selecteur" | "taxref">("choix");
 
-  // The protected list is loaded once: it feeds the espece selector (option 1) and the
-  // set of already-protected CD_REFs flagged in the TAXREF selector (option 2).
-  let especes = $state<EspeceProtegee[]>([]);
-  let loading = $state(true);
+  // A previous dialog can finish saving after this picker opens. Keep the current
+  // search mounted while refreshing the protected list shared by both selectors.
+  let especes = $state<EspeceProtegee[] | null>(null);
   let error = $state<string | null>(null);
 
-  onMount(async () => {
+  async function loadSpecies(refs: Set<string>) {
     try {
-      especes = await loadEspecesProtegeesAdmin();
+      const rows = await loadEspecesProtegeesAdmin();
+      if (refs !== existingCdRefs) return;
+      especes = rows;
+      error = null;
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
-    } finally {
-      loading = false;
+      if (refs === existingCdRefs) error = e instanceof Error ? e.message : String(e);
     }
+  }
+
+  $effect(() => {
+    void loadSpecies(existingCdRefs);
   });
 
-  const protectedCdRefs = $derived(new Set(especes.map((espece) => espece.CD_REF)));
+  const protectedCdRefs = $derived(new Set(especes?.map((espece) => espece.CD_REF)));
 
   const titre = $derived(
     step === "selecteur"
@@ -49,9 +51,9 @@
   );
 
   const sousTitreExistante = $derived(
-    loading
-      ? "Rechercher une espèce protégée et la modifier"
-      : `Rechercher une espèce parmi les ${especes.length.toLocaleString("fr-FR")} et la modifier`,
+    especes
+      ? `Rechercher une espèce parmi les ${especes.length.toLocaleString("fr-FR")} et la modifier`
+      : "Rechercher une espèce protégée et la modifier",
   );
 </script>
 
@@ -71,6 +73,13 @@
   headerStart={step === "choix" ? undefined : backButton}
   {onClose}
 >
+  {#if error}
+    <div class="fr-p-3w">
+      <div class="fr-alert fr-alert--error fr-alert--sm" role="alert">
+        <p>{error}</p>
+      </div>
+    </div>
+  {/if}
   {#if step === "choix"}
     <div class="flex flex-col gap-3 fr-p-3w">
       <button
@@ -95,16 +104,10 @@
       </button>
     </div>
   {:else if step === "selecteur"}
-    {#if loading}
-      <div class="fr-p-3w"><Loader /></div>
-    {:else if error}
-      <div class="fr-p-3w">
-        <div class="fr-alert fr-alert--error fr-alert--sm" role="alert">
-          <p>{error}</p>
-        </div>
-      </div>
-    {:else}
+    {#if especes}
       <SelectorEspece {especes} {existingCdRefs} onSelect={onSelectExistante} />
+    {:else if !error}
+      <div class="fr-p-3w"><Loader /></div>
     {/if}
   {:else}
     <SelectorTaxref existingCdRefs={protectedCdRefs} onSelect={onSelectTaxref} />
