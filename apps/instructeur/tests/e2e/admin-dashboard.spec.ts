@@ -140,3 +140,53 @@ test("admin can browse all unassigned dossiers one page at a time", async ({
   await section.getByRole("button", { name: "Page précédente" }).click();
   await expect(section.locator("tbody tr")).toHaveCount(20);
 });
+
+for (const change of ["group review", "permission removal"]) {
+  test(`dashboard alerts reflect a late ${change} after Back`, async ({ page, db, loginAs }) => {
+    const admin = await createInstructeurWithCapToGroup(db, { nomGroupe: "Service Paris" });
+    await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+    await loginAs(admin.codeAcces);
+    await page.goto(E2E_ADMIN_BASE_URL);
+    const attention = page.getByRole("region", { name: "À votre attention" });
+    const review = attention.getByRole("link", { name: /Groupes à vérifier/u });
+    const coverage = attention.getByRole("link", { name: /Départements sans couverture/u });
+    await expect(review).toBeVisible();
+    const group = change === "group review";
+    if (group) {
+      await review.click();
+      await page.getByRole("button", { name: "Modifier Service Paris" }).click();
+      await page.getByRole("button", { name: "Vérifier les affectations" }).click();
+    } else {
+      await page.getByRole("link", { name: "Utilisateurs", exact: true }).click();
+      await page.getByRole("button", { name: "Modifier " + admin.email }).click();
+      await page.getByRole("tab", { name: "Permissions personnalisées" }).click();
+      await page.getByRole("combobox", { name: /Gérer les groupes/u }).click();
+      await page.getByRole("option", { name: "Refuser" }).click();
+    }
+
+    const endpoint = E2E_ADMIN_BASE_URL + (group ? "/groupes-instructeurs" : "/utilisateurs");
+    const started = Promise.withResolvers<void>();
+    const commit = Promise.withResolvers<void>();
+    await page.route(endpoint, async (route) => {
+      started.resolve();
+      await commit.promise;
+      await route.continue();
+    });
+    try {
+      await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+      await started.promise;
+      await page.evaluate(() => history.go(-2));
+      await expect(review).toBeVisible();
+      await expect(coverage).toBeVisible();
+      const saved = page.waitForResponse(endpoint);
+      commit.resolve();
+      expect((await saved).status()).toBe(200);
+      await expect(review).toHaveCount(0);
+      await expect(attention).toBeVisible();
+      await expect(coverage).toHaveCount(group ? 1 : 0);
+      await expect(page).toHaveURL(E2E_ADMIN_BASE_URL + "/");
+    } finally {
+      commit.resolve();
+    }
+  });
+}
