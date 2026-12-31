@@ -42,18 +42,21 @@ const openDocumentTypes = new Map([
 /**
  * Workaround for https://github.com/demarches-simplifiees/demarches-simplifiees.fr/issues/11175
  */
-function demarcheNumeriqueContentTypeToActualMediaType({
-  contentType,
-  filename,
-}: Pick<DSFile, "contentType" | "filename">): string {
-  const extension = extname(filename);
+function fileMetadata({ filename, contentType, byteSizeBigInt, checksum }: DSFile) {
+  const documentType =
+    contentType === "application/zip" ? openDocumentTypes.get(extname(filename)) : undefined;
+  return {
+    name: filename,
+    expectedSize: /^\d+$/u.test(byteSizeBigInt) ? Number(byteSizeBigInt) : NaN,
+    media_type: documentType ?? contentType,
+    demarche_numerique_checksum: checksum,
+  };
+}
 
-  if (contentType === "application/zip") {
-    const type = openDocumentTypes.get(extension);
-    if (type) return type;
-  }
-
-  return contentType;
+export function attachmentKey(number: number, file: DSFile | FichierToDownload) {
+  const metadata = "filename" in file ? fileMetadata(file) : file;
+  if (!metadata.demarche_numerique_checksum) return;
+  return JSON.stringify([number, makeFichierHash(metadata), metadata.expectedSize]);
 }
 
 // Limit the bytes buffered together, never the size of an individual file.
@@ -83,13 +86,10 @@ export default async function downloadNewFichiers(
   const candidateFichiersDB: Map<DossierDS88444["number"], FichierToDownload[]> = new Map(
     [...candidateFichiers].map(([number, fichiers]): [number, FichierToDownload[]] => [
       number,
-      fichiers.map(({ filename, contentType, checksum, createdAt, url, byteSizeBigInt }) => ({
-        name: filename,
-        expectedSize: /^\d+$/u.test(byteSizeBigInt) ? Number(byteSizeBigInt) : NaN,
-        media_type: demarcheNumeriqueContentTypeToActualMediaType({ filename, contentType }),
-        demarche_numerique_checksum: checksum,
-        demarche_numerique_created_at: new Date(createdAt),
-        url,
+      fichiers.map((file) => ({
+        ...fileMetadata(file),
+        demarche_numerique_created_at: new Date(file.createdAt),
+        url: file.url,
       })),
     ]),
   );
@@ -99,9 +99,7 @@ export default async function downloadNewFichiers(
   const downloadCandidates = [...candidateFichiersDB].flatMap(([number, fichiers]) => {
     const missing = fichiers.filter((f) => cachedId(number, f) === undefined);
     const groups = Map.groupBy(missing, (file) =>
-      relation === "attachment" && file.demarche_numerique_checksum
-        ? JSON.stringify([makeFichierHash(file), file.expectedSize])
-        : file,
+      relation === "attachment" ? (attachmentKey(number, file) ?? file) : file,
     );
     return [...groups.values()].map((copies) => ({ number, copies }));
   });
