@@ -14,19 +14,28 @@ export async function addEvenementForUser(cap: number, event: EvenementMetrique)
 
   // Keep the search terms with filters and result counts so the team can diagnose
   // unsuccessful searches. Restrict access to these events and their CSV export.
-  await directDatabaseConnection("evenement_metrique").insert({
+  const metric = {
     evenement: event.type,
     details: "details" in event ? event.details : null,
     personne: personne.id,
-  });
-
-  // Text searches also feed the recent-searches suggestions of the search bar
-  if (event.type === "rechercherDesDossiers") {
-    const text = event.details.filters.text?.trim();
-    if (text) {
-      await addDossierSearch(personne.id, text);
-    }
+  };
+  const text =
+    event.type === "rechercherDesDossiers" ? event.details.filters.text?.trim() : undefined;
+  if (!text) {
+    await directDatabaseConnection("evenement_metrique").insert(metric);
+    return;
   }
+
+  // The cleanup worker must see the event and its suggestion in the same snapshot.
+  await directDatabaseConnection.transaction(async (trx) => {
+    await trx("evenement_metrique").insert(metric);
+    try {
+      // A suggestion failure must not discard the analytics event.
+      await trx.transaction((savepoint) => addDossierSearch(personne.id, text, savepoint));
+    } catch {
+      console.error("Échec de l’enregistrement de la suggestion de recherche.");
+    }
+  });
 }
 
 export async function deleteEvenementsByEmail(
