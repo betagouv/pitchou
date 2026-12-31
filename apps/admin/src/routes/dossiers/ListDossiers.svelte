@@ -1,6 +1,7 @@
 <script lang="ts">
   import { can } from "#lib/access.svelte.ts";
   import { onMount } from "svelte";
+  import { groupRevision } from "#lib/groupRevision.ts";
 
   import Pagination from "#lib/components/ListPagination.svelte";
 
@@ -51,7 +52,7 @@
   });
   const currentPageSelector = $derived(pageSelectors ? pageSelectors[query.page] : undefined);
 
-  async function reload() {
+  async function reload(): Promise<void> {
     const id = ++requestId;
     loading = true;
     loadError = null;
@@ -59,6 +60,12 @@
       const page = await loadDossiers(query);
       // A newer request superseded this one.
       if (id !== requestId) return;
+      // Reassigning dossiers can remove the last page of filtered results.
+      const lastPage = Math.max(1, Math.ceil(page.total / query.pageSize));
+      if (query.page > lastPage) {
+        query.page = lastPage;
+        if (page.total) return reload();
+      }
       dossiers = page.dossiers;
       total = page.total;
     } catch (e) {
@@ -103,7 +110,7 @@
     reload();
   }
 
-  onMount(reload);
+  onMount(() => groupRevision.subscribe(reload));
 </script>
 
 {#if accessDenied}
