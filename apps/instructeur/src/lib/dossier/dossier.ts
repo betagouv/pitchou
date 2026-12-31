@@ -15,8 +15,8 @@ import type { ResultatImportFichierEspeces } from "@pitchou/common/impact_espece
 
 /**
  * Local writes race the background refreshes: a payload fetched before a save
- * must never overwrite it. Every optimistic write bumps its dossier's version,
- * and a refresh that saw the version move while its payload travelled discards it.
+ * must never overwrite it. Deadline-only edits are reconciled separately.
+ * Other edits invalidate the whole response.
  */
 const localWriteVersions = new Map<DossierFull["id"], number>();
 
@@ -53,7 +53,8 @@ export function updateDossier(dossier: DossierFull, updates: Partial<DossierFull
   // The metric events of these changes are recorded by the server, along with the
   // historique of the dossier, so a single act is never reported twice.
   const scope = rollbackScope(dossier.id);
-  recordLocalWrite(dossier.id);
+  if (updates.next_due_date === undefined || Object.keys(updates).length > 1)
+    recordLocalWrite(dossier.id);
   setDossierFull(updatedDossier);
 
   const modify = store.capabilities.modifierDossier;
@@ -102,10 +103,7 @@ export function updateDossierNextDueDate(
   if (summary) {
     store.dossierSummaries.set(id, Object.freeze({ ...summary, next_due_date: nextDueDate }));
   }
-  if (full) {
-    recordLocalWrite(id);
-    store.fullDossiers.set(id, { ...full, next_due_date: nextDueDate });
-  }
+  if (full) store.fullDossiers.set(id, { ...full, next_due_date: nextDueDate });
 
   return saveDeadline(
     id,
@@ -140,24 +138,27 @@ export async function fetchDossierFullSnapshot(
   if (!capabilities.recupérerDossierComplet)
     throw new TypeError(`Capability recupérerDossierComplet manquante`);
 
-  const reconcileDeadline = captureDeadlineRead(id);
-  let dossierFull = await capabilities
-    .recupérerDossierComplet(id, readOnly)
-    .catch((failure: unknown) => {
-      if (
-        capabilities === store.capabilities &&
-        failure instanceof RequestError &&
-        [401, 403, 404].includes(failure.status)
-      ) {
-        editedSnapshots.delete(id);
-        forgetDeadline(id);
-        store.fullDossiers.delete(id);
-        store.readOnlyDossiers.delete(id);
-        store.dossierSummaries.delete(id);
-        store.notificationByDossier.delete(id);
-      }
-      throw failure;
-    });
+  const deadline = captureDeadlineRead(id);
+  let dossierFull: DossierFull;
+  try {
+    dossierFull = await capabilities.recupérerDossierComplet(id, readOnly);
+  } catch (failure) {
+    if (
+      capabilities === store.capabilities &&
+      failure instanceof RequestError &&
+      [401, 403, 404].includes(failure.status)
+    ) {
+      editedSnapshots.delete(id);
+      forgetDeadline(id);
+      store.fullDossiers.delete(id);
+      store.readOnlyDossiers.delete(id);
+      store.dossierSummaries.delete(id);
+      store.notificationByDossier.delete(id);
+    }
+    throw failure;
+  } finally {
+    deadline.release();
+  }
   if (capabilities !== store.capabilities)
     throw new Error("La session a changé pendant le chargement du dossier.");
 
@@ -184,7 +185,7 @@ export async function fetchDossierFullSnapshot(
     }
   } else {
     editedSnapshots.delete(id);
-    if (dossierFull.access === "complet") dossierFull = reconcileDeadline(dossierFull);
+    if (dossierFull.access === "complet") dossierFull = deadline.reconcile(dossierFull);
     setDossierFull(dossierFull);
   }
   registerReviewSnapshot(dossierFull);

@@ -6,14 +6,16 @@ type Id = DossierFull["id"];
 type Deadline = DossierFull["next_due_date"];
 type Queue = {
   capabilities: PitchouState["capabilities"];
+  summaries: PitchouState["dossierSummaries"];
   tail?: Promise<void>;
   latest: Deadline;
   confirmed: Deadline;
   denied: boolean;
-  successfulSaves: number;
 };
 
 const queues = new Map<Id, Queue>();
+// The notification queue serializes detail reads for each dossier in a session.
+const reads = new Map<Id, { saved?: Deadline }>();
 
 function currentQueue(id: Id) {
   const queue = queues.get(id);
@@ -35,13 +37,14 @@ export function saveDeadline(
   const { capabilities, dossierSummaries } = store;
   const queue: Queue = currentQueue(id) ?? {
     capabilities,
+    summaries: dossierSummaries,
     latest: date,
     confirmed: previous,
     denied: false,
-    successfulSaves: 0,
   };
   queues.set(id, queue);
   queue.latest = date;
+  queue.summaries = dossierSummaries;
 
   async function run() {
     const summary = store.dossierSummaries.get(id);
@@ -56,7 +59,8 @@ export function saveDeadline(
     try {
       await save();
       queue.confirmed = date;
-      queue.successfulSaves++;
+      const read = reads.get(id);
+      if (read && queue === currentQueue(id)) read.saved = date;
     } catch (error) {
       if (error instanceof RequestError && [401, 403, 404].includes(error.status))
         queue.denied = true;
@@ -72,13 +76,13 @@ export function saveDeadline(
         const current = store.fullDossiers.get(id);
         if (current?.access === "complet" && current.next_due_date === date)
           store.fullDossiers.set(id, { ...current, next_due_date: queue.confirmed });
-        const summary = dossierSummaries.get(id);
+        const summary = queue.summaries.get(id);
         if (
-          store.dossierSummaries === dossierSummaries &&
+          store.dossierSummaries === queue.summaries &&
           summary?.access === "complet" &&
           summary.next_due_date === date
         )
-          dossierSummaries.set(id, Object.freeze({ ...summary, next_due_date: queue.confirmed }));
+          queue.summaries.set(id, Object.freeze({ ...summary, next_due_date: queue.confirmed }));
       }
       throw error;
     })
@@ -87,17 +91,27 @@ export function saveDeadline(
     });
 }
 
-// A detail read can start during one save and finish after it succeeds.
-// Accept the other fields, but keep the latest deadline through that overlap.
+// Remember saves that finish during the request, even if they started after
+// the GET began. A saved null clears the date.
 export function captureDeadlineRead(id: Id) {
   const pending = currentQueue(id);
-  const successfulSaves = pending?.successfulSaves;
-  return (dossier: DossierFull) => {
-    const queue = currentQueue(id);
-    const savedDuringRead = pending && pending.successfulSaves !== successfulSaves;
-    if (queue && !savedDuringRead) queue.confirmed = dossier.next_due_date;
-    const date = queue ? queue.latest : savedDuringRead ? pending.confirmed : undefined;
-    if (date === undefined || dossier.next_due_date === date) return dossier;
-    return { ...dossier, next_due_date: date };
+  const read: { saved?: Deadline } = {};
+  reads.set(id, read);
+  return {
+    release() {
+      if (reads.get(id) === read) reads.delete(id);
+    },
+    reconcile(dossier: DossierFull) {
+      const queue = currentQueue(id);
+      if (queue) {
+        // setDossierFull will also publish the pending date to the current list.
+        queue.summaries = store.dossierSummaries;
+        // A GET started before the edit cannot supply its rollback date.
+        if (queue === pending && read.saved === undefined) queue.confirmed = dossier.next_due_date;
+      }
+      const date = queue ? queue.latest : read.saved;
+      if (date === undefined || dossier.next_due_date === date) return dossier;
+      return { ...dossier, next_due_date: date };
+    },
   };
 }
