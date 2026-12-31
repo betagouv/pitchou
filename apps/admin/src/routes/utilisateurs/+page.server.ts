@@ -4,7 +4,10 @@ import { saveUser } from "@pitchou/server/administration.ts";
 import { parseUser } from "#lib/server/administration.ts";
 import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
 import type { Actions, PageServerLoad } from "./$types";
-export const load: PageServerLoad = ({ locals }) => loadUserDirectory(locals.user!.permissions);
+export const load: PageServerLoad = ({ locals, depends }) => {
+  depends("admin:directory");
+  return loadUserDirectory(locals.user!.permissions);
+};
 export const actions: Actions = {
   default: async ({ request, locals }) => {
     const form = await request.formData();

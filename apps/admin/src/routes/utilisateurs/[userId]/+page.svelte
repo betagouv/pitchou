@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
+  import { can } from "#lib/access.svelte.ts";
   import UserEditor from "../UserEditor.svelte";
   import type { PageData } from "./$types";
   let { data }: { data: PageData } = $props();
+  let creation = $state(0);
 </script>
 
-{#key data.current?.id ?? "nouveau"}
+{#key data.current?.id ?? `nouveau-${creation}`}
   <UserEditor
     current={data.current}
     firstLoginDate={data.firstLoginDate}
-    groups={data.groups}
-    onClose={() => goto(data.returnTo)}
+    groups={can("groups:manage") ? data.groups : null}
+    resetCreation={() => creation++}
+    returnTo={data.returnTo}
   />
 {/key}
