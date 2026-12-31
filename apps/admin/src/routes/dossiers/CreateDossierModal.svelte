@@ -1,7 +1,7 @@
 <script lang="ts">
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { onMount, tick } from "svelte";
-  import { createSuccessRedirect } from "#lib/successRedirect.ts";
+  import { createDossierRedirect } from "#lib/dossierChanges.ts";
 
   import Select from "@pitchou/ui/Select.svelte";
 
@@ -15,7 +15,7 @@
   } from "./createDossierPorteur.ts";
 
   let { onClose }: { onClose: () => void } = $props();
-  const redirectOnSuccess = createSuccessRedirect();
+  const redirectOnSuccess = createDossierRedirect();
   let name = $state("");
   let department = $state("");
   let saving = $state(false);

@@ -5,7 +5,7 @@ import { parseGroup } from "#lib/server/administration.ts";
 import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
 import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = ({ depends }) => {
-  depends("admin:directory");
+  depends("admin:directory", "admin:dossiers");
   return loadGroupDirectory();
 };
 export const actions: Actions = {

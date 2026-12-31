@@ -2,7 +2,7 @@ import { listUnmatchedDossiersForAdmin } from "@pitchou/server/database/dossier_
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ url, depends }) => {
-  depends("admin:directory");
+  depends("admin:directory", "admin:dossiers");
   return {
     unmatched: await listUnmatchedDossiersForAdmin(
       undefined,
