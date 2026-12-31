@@ -1,7 +1,7 @@
 <script lang="ts">
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { onMount, tick } from "svelte";
-  import { goto } from "$app/navigation";
+  import { createDossierRedirect } from "./creationNavigation.ts";
 
   import Select from "@pitchou/ui/Select.svelte";
 
@@ -15,6 +15,7 @@
   } from "./createDossierPorteur.ts";
 
   let { onClose }: { onClose: () => void } = $props();
+  const openCreatedDossier = createDossierRedirect();
   let name = $state("");
   let department = $state("");
   let saving = $state(false);
@@ -29,6 +30,7 @@
 
   async function create(event: SubmitEvent) {
     event.preventDefault();
+    if (saving) return;
     const invalidFieldId = firstInvalidPorteurFieldId(porteur);
     if (invalidFieldId) {
       // Shown under each invalid field, with the focus on the first one.
@@ -46,8 +48,9 @@
         primary_department: department,
         porteur_de_projet: porteurPayload(porteur),
       });
-      await goto(`/dossiers/${id}`);
-      pageHeader.showSaved("Dossier créé");
+      await openCreatedDossier(id);
+      // A history change can interrupt the redirect and leave the modal mounted.
+      onClose();
     } catch (creationError) {
       error = creationError instanceof Error ? creationError.message : String(creationError);
       saving = false;

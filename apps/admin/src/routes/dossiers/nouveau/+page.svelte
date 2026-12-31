@@ -2,7 +2,7 @@
   import PageHelp from "#lib/components/PageHelp.svelte";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { onMount } from "svelte";
-  import { goto } from "$app/navigation";
+  import { createDossierRedirect } from "../creationNavigation.ts";
 
   import Loader from "@pitchou/ui/Loader.svelte";
 
@@ -28,13 +28,14 @@
   import { uploadProgressLabel } from "#lib/upload/uploadProgress.svelte.ts";
 
   type Etat = "chargement" | "autorise" | "refuse";
+  const openCreatedDossier = createDossierRedirect();
   let etat = $state<Etat>("chargement");
   let activites = $state<ActiviteAdmin[]>([]);
   let activiteEntries = $state<SelectEntry<string>[]>([]);
   let codeByLabel = $state<ReadonlyMap<string, string>>(new Map());
   let loadError = $state<string | null>(null);
   let model = $state(createDossierCreationModel());
-  let saving = $state(false);
+  let submission = $state<"idle" | "saving" | "created">("idle");
   let saveError = $state<string | null>(null);
 
   onMount(async () => {
@@ -54,11 +55,12 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
+    if (submission !== "idle") return;
     const needsSpeciesFile = showsSpeciesSection(model);
     saveError = validateDossierCreation(model);
     if (saveError) return;
 
-    saving = true;
+    submission = "saving";
     saveError = null;
     try {
       pageHeader.clearFeedback();
@@ -67,12 +69,12 @@
         needsSpeciesFile ? model.speciesFile : null,
         dossierCreationAttachments(model),
       );
-      await goto(`/dossiers/${id}`);
-      pageHeader.showSaved("Dossier créé");
+      // Leaving during the redirect must not let the admin submit the same dossier twice.
+      submission = "created";
+      await openCreatedDossier(id);
     } catch (error) {
       saveError = error instanceof Error ? error.message : String(error);
-    } finally {
-      saving = false;
+      if (submission === "saving") submission = "idle";
     }
   }
 </script>
@@ -112,10 +114,16 @@
     <div
       class="sticky bottom-0 z-20 flex flex-row flex-wrap gap-3 rounded-lg border border-[var(--border-default-grey)] bg-[var(--background-lifted-grey)] p-3"
     >
-      <button class="fr-btn" type="submit" disabled={saving}>
-        {saving ? uploadProgressLabel("Création…") : "Créer le dossier"}
+      <button class="fr-btn" type="submit" disabled={submission !== "idle"}>
+        {submission === "created"
+          ? "Dossier créé"
+          : submission === "saving"
+            ? uploadProgressLabel("Création…")
+            : "Créer le dossier"}
       </button>
-      <a class="fr-btn fr-btn--secondary" href="/dossiers">Annuler</a>
+      <a class="fr-btn fr-btn--secondary" href="/dossiers">
+        {submission === "idle" ? "Annuler" : "Retour aux dossiers"}
+      </a>
     </div>
   </form>
 {/if}
