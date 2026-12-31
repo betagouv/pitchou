@@ -1,8 +1,6 @@
 <script lang="ts">
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
-  import { goto } from "$app/navigation";
-  import { navigating, page } from "$app/state";
-  import { onDestroy } from "svelte";
+  import { createDossierRedirect } from "#lib/dossierChanges.ts";
 
   import { deleteDossier } from "#lib/actions/adminDossiers.ts";
 
@@ -11,11 +9,7 @@
   let confirming = $state(false);
   let deleting = $state(false);
   let error = $state<string | null>(null);
-  let mounted = true;
-
-  onDestroy(() => {
-    mounted = false;
-  });
+  const redirectOnSuccess = createDossierRedirect();
 
   async function confirmDelete() {
     deleting = true;
@@ -23,10 +17,7 @@
     try {
       pageHeader.clearFeedback();
       await deleteDossier(dossierId);
-      // A late response must not replace the page the admin chose in the meantime.
-      if (!mounted || navigating.to) return;
-      await goto("/dossiers");
-      if (page.url.pathname === "/dossiers") pageHeader.showSaved("Dossier supprimé");
+      await redirectOnSuccess("/dossiers", "Dossier supprimé");
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
       deleting = false;

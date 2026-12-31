@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { dossierListRevision } from "#lib/dossierChanges.ts";
   import Pagination from "#lib/components/Pagination.svelte";
   import { GROUP_DOSSIERS_PAGE_SIZE, type GroupDossiersPage } from "@pitchou/types/groupRouting.ts";
 
@@ -13,24 +14,31 @@
     "flex flex-col items-start justify-between gap-2 px-4 py-3 text-sm sm:flex-row sm:items-center";
   let failedPage = $state<number>();
   let range = $state<HTMLParagraphElement>();
-  const controller = new AbortController();
+  let controller: AbortController | undefined;
 
   onMount(() => {
-    loadPage(1);
-    return () => controller.abort();
+    const unsubscribe = dossierListRevision.subscribe(() => {
+      void loadPage(loadingPage ?? failedPage ?? result?.page ?? 1, false);
+    });
+    return () => {
+      unsubscribe();
+      controller?.abort();
+    };
   });
 
-  async function loadPage(page: number) {
-    const moveFocus = !!result || failedPage !== undefined;
+  async function loadPage(page: number, moveFocus = true) {
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
     loadingPage = page;
     failedPage = undefined;
     try {
       const response = await fetch(`/api/groupes-instructeurs/${groupId}/dossiers?page=${page}`, {
-        signal: controller.signal,
+        signal,
       });
       if (!response.ok) throw new Error();
       const data: GroupDossiersPage = await response.json();
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       result = data;
       dossierCount = data.total;
       loadingPage = undefined;
@@ -40,7 +48,8 @@
         range?.scrollIntoView({ block: "nearest" });
       }
     } catch {
-      if (!controller.signal.aborted) failedPage = page;
+      if (signal.aborted) return;
+      failedPage = page;
       loadingPage = undefined;
     }
   }

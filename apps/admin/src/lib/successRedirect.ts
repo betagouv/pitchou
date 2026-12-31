@@ -3,7 +3,7 @@ import { navigating, page } from "$app/state";
 import { onDestroy } from "svelte";
 import { pageHeader } from "#lib/pageHeader.svelte.ts";
 
-export function createSuccessRedirect(refreshKey?: string) {
+export function createSuccessRedirect(refreshKey?: string, onInterrupted?: () => void) {
   let mounted = true;
   onDestroy(() => {
     mounted = false;
@@ -31,7 +31,8 @@ export function createSuccessRedirect(refreshKey?: string) {
         return;
       }
     }
-    // Back may have loaded the list and account permissions before the write committed.
+    // Back may have loaded both client and server data before the write committed.
+    onInterrupted?.();
     if (refreshKey) await invalidate(refreshKey, true);
     // History can return to an earlier visit to the same creation form.
     if (mounted) onRetained?.();

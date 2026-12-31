@@ -2,7 +2,7 @@
   import PageHelp from "#lib/components/PageHelp.svelte";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { onMount } from "svelte";
-  import { createSuccessRedirect } from "#lib/successRedirect.ts";
+  import { createDossierRedirect } from "#lib/dossierChanges.ts";
 
   import Loader from "@pitchou/ui/Loader.svelte";
 
@@ -28,7 +28,7 @@
   import { uploadProgressLabel } from "#lib/upload/uploadProgress.svelte.ts";
 
   type Etat = "chargement" | "autorise" | "refuse";
-  const redirectOnSuccess = createSuccessRedirect();
+  const redirectOnSuccess = createDossierRedirect();
   let etat = $state<Etat>("chargement");
   let activites = $state<ActiviteAdmin[]>([]);
   let activiteEntries = $state<SelectEntry<string>[]>([]);

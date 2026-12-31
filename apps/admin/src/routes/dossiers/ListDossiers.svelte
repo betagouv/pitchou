@@ -1,7 +1,7 @@
 <script lang="ts">
   import { can } from "#lib/access.svelte.ts";
   import { onMount } from "svelte";
-  import { groupRevision } from "#lib/groupRevision.ts";
+  import { dossierListRevision } from "#lib/dossierChanges.ts";
 
   import Pagination from "#lib/components/ListPagination.svelte";
 
@@ -110,7 +110,7 @@
     reload();
   }
 
-  onMount(() => groupRevision.subscribe(reload));
+  onMount(() => dossierListRevision.subscribe(reload));
 </script>
 
 {#if accessDenied}

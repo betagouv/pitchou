@@ -11,7 +11,7 @@ export type DashboardLink = {
 };
 
 export const load: PageServerLoad = async ({ locals, depends }) => {
-  depends("admin:directory");
+  depends("admin:directory", "admin:dossiers");
   const candidates: { href: string | undefined; title: string; detail: string; icon: string }[] = [
     {
       href: publicEnv.PUBLIC_SITE_URL_PITCHOU,
