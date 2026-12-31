@@ -33,10 +33,12 @@ export async function deleteEvenementsByEmail(
   email: NonNullable<Personne["email"]>,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<number> {
-  return databaseConnection("evenement_metrique")
-    .join("auth_user as personne", { "personne.id": "evenement_metrique.personne" })
-    .where({ email: email })
-    .delete();
+  return databaseConnection.transaction(async (trx) => {
+    const account = await trx("auth_user").where({ email }).first("id");
+    if (!account) return 0;
+    await trx("dossier_search").where({ personne: account.id }).delete();
+    return trx("evenement_metrique").where({ personne: account.id }).delete<number>();
+  });
 }
 
 export async function getAllEvenementsWithEmail(): Promise<

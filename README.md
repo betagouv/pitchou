@@ -362,7 +362,7 @@ L’historique des requêtes à l’API est stocké dans `external_api_request`.
 
 Le [nettoyage hebdomadaire](cron.json) supprime les lignes de ces trois tables qui datent de plus de 50 semaines.
 
-Depuis un environnement connecté à la base concernée, supprimer les événements et les requêtes attribués à un compte personnel avec la commande suivante.
+Depuis un environnement connecté à la base concernée, utiliser la commande suivante pour supprimer les événements, les recherches enregistrées et les requêtes à l’API d’un compte personnel. Les recherches supprimées disparaissent des suggestions de ce compte.
 
 ```sh
 pnpm --filter @pitchou/worker exec tsx aarri/delete-evenements.ts --email david@example.net

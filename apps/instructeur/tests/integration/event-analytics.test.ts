@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
-import { deleteEvenementsBeforeDate } from "@pitchou/server/database/evenements_metriques.ts";
+import {
+  deleteEvenementsBeforeDate,
+  deleteEvenementsByEmail,
+} from "@pitchou/server/database/evenements_metriques.ts";
 import { getRecentSearchesForUser } from "@pitchou/server/database/dossier_search.ts";
 import { createInstructeurWithCapToGroup } from "../factories/index.ts";
 import { admin } from "../helpers/administration.ts";
@@ -117,4 +120,57 @@ test("the weekly cutoff applies to all searches while suggestions stay distinct"
     searches.slice(1).map((text) => ({ filters: { text } })),
   );
   expect(await getRecentSearchesForUser(id, db)).toEqual(["Second", "Fourth", "Third"]);
+});
+
+test("email cleanup removes only the account's search history and counts events alone", async () => {
+  const email = "owner@example.test";
+  const [owner, other] = await db("auth_user")
+    .insert([{ email }, { email: "other@example.test" }])
+    .returning("id");
+  await db("dossier_search").insert([
+    { personne: owner.id, text: "Marais" },
+    { personne: owner.id, text: "Marais" },
+    { personne: other.id, text: "Marais" },
+  ]);
+  await db("evenement_metrique").insert(
+    [owner, other].map(({ id }) => ({ personne: id, evenement: "rechercherDesDossiers" })),
+  );
+
+  await db.transaction(
+    async (trx) => {
+      expect(await deleteEvenementsByEmail(email, trx)).toBe(1);
+    },
+    { isolationLevel: "repeatable read" },
+  );
+  expect(await db("evenement_metrique").pluck("personne")).toEqual([other.id]);
+  expect(await db("dossier_search").pluck("personne")).toEqual([other.id]);
+  expect(await getRecentSearchesForUser(owner.id, db)).toEqual([]);
+  expect(await getRecentSearchesForUser(other.id, db)).toEqual(["Marais"]);
+});
+
+test("email cleanup removes suggestions even when the account has no remaining events", async () => {
+  const email = "inactive@example.test";
+  const [{ id }] = await db("auth_user").insert({ email, active: false }).returning("id");
+  await db("dossier_search").insert({ personne: id, text: "Forêt" });
+  expect(await deleteEvenementsByEmail("unknown@example.test", db)).toBe(0);
+  expect(await getRecentSearchesForUser(id, db)).toEqual(["Forêt"]);
+  expect(await deleteEvenementsByEmail(email, db)).toBe(0);
+  expect(await getRecentSearchesForUser(id, db)).toEqual([]);
+});
+
+test("rolling back the worker transaction restores both events and search suggestions", async () => {
+  const email = "rollback@example.test";
+  const [{ id }] = await db("auth_user").insert({ email }).returning("id");
+  await db("dossier_search").insert({ personne: id, text: "Prairie" });
+  await db("evenement_metrique").insert({ personne: id, evenement: "rechercherDesDossiers" });
+
+  await expect(
+    db.transaction(async (trx) => {
+      await deleteEvenementsByEmail(email, trx);
+      expect(await getRecentSearchesForUser(id, trx)).toEqual([]);
+      throw new Error("API history cleanup failed");
+    }),
+  ).rejects.toThrow("API history cleanup failed");
+  expect(await db("evenement_metrique").pluck("personne")).toEqual([id]);
+  expect(await getRecentSearchesForUser(id, db)).toEqual(["Prairie"]);
 });
