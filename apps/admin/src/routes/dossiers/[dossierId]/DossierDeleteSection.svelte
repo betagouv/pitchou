@@ -1,6 +1,8 @@
 <script lang="ts">
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { goto } from "$app/navigation";
+  import { navigating, page } from "$app/state";
+  import { onDestroy } from "svelte";
 
   import { deleteDossier } from "#lib/actions/adminDossiers.ts";
 
@@ -9,6 +11,11 @@
   let confirming = $state(false);
   let deleting = $state(false);
   let error = $state<string | null>(null);
+  let mounted = true;
+
+  onDestroy(() => {
+    mounted = false;
+  });
 
   async function confirmDelete() {
     deleting = true;
@@ -16,11 +23,12 @@
     try {
       pageHeader.clearFeedback();
       await deleteDossier(dossierId);
+      // A late response must not replace the page the admin chose in the meantime.
+      if (!mounted || navigating.to) return;
       await goto("/dossiers");
-      pageHeader.showSaved("Dossier supprimé");
+      if (page.url.pathname === "/dossiers") pageHeader.showSaved("Dossier supprimé");
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
-    } finally {
       deleting = false;
     }
   }
@@ -52,7 +60,12 @@
       <button type="button" class="fr-btn" disabled={deleting} onclick={confirmDelete}>
         {deleting ? "Suppression…" : "Confirmer la suppression"}
       </button>
-      <button type="button" class="fr-btn fr-btn--secondary" onclick={() => (confirming = false)}>
+      <button
+        type="button"
+        class="fr-btn fr-btn--secondary"
+        disabled={deleting}
+        onclick={() => (confirming = false)}
+      >
         Annuler
       </button>
     </div>
