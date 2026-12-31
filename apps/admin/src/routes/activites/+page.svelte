@@ -14,6 +14,7 @@
     updateActiviteGroupe,
     type ActiviteReferentielAdmin,
   } from "#lib/actions/adminActivites.ts";
+  import { refreshAfterDossierEdit } from "#lib/dossierChanges.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import {
     activiteSelectEntries,
@@ -95,7 +96,10 @@
 
   const onRename = (code: string, label: string) => apply(() => renameActivite(code, label));
   const onReassign = (label: string, activiteCode: string) =>
-    apply(() => reassignActiviteLabel(label, activiteCode));
+    apply(async () => {
+      await reassignActiviteLabel(label, activiteCode);
+      await refreshAfterDossierEdit();
+    });
   const onMoveActivite = (code: string, groupeCode: string) =>
     apply(() => moveActiviteToGroupe(code, groupeCode));
   const onUpdateGroupe = (code: string, label: string, color: string) =>
