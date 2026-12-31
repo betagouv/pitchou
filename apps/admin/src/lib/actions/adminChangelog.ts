@@ -1,5 +1,13 @@
+import { writable } from "svelte/store";
 import { AccessDeniedError } from "./errors.ts";
 import { uploadFichiers } from "#lib/upload/uploadToStorage.ts";
+
+// The list can already be open again when a write from the editor finishes.
+export const changelogRevision = writable(0);
+
+function notifyChange() {
+  changelogRevision.update((revision) => revision + 1);
+}
 
 /** A changelog row as received from `/api/changelog` (timestamps JSON-serialized). */
 export type ChangelogEntryAdmin = {
@@ -66,6 +74,7 @@ export async function createChangelogEntry(entry: ChangelogEntryPayload): Promis
   if (typeof id !== "number") {
     throw new TypeError("Réponse invalide reçue du serveur à la création de l'entrée.");
   }
+  notifyChange();
   return id;
 }
 
@@ -92,12 +101,14 @@ export async function saveChangelogEntry(
     );
   }
   await checkResponse(response, "l'enregistrement de l'entrée");
+  notifyChange();
 }
 
 /** Removes the entry `id`; it disappears from the public page immediately. */
 export async function deleteChangelogEntry(id: number): Promise<void> {
   const response = await fetch(`/api/changelog/${id}`, { method: "DELETE" });
   await checkResponse(response, "de la suppression de l'entrée");
+  notifyChange();
 }
 
 /**

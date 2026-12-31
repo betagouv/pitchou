@@ -5,7 +5,11 @@
 
   import Loader from "@pitchou/ui/Loader.svelte";
   import EntryCard from "./EntryCard.svelte";
-  import { loadChangelogAdmin, type ChangelogEntryAdmin } from "#lib/actions/adminChangelog.ts";
+  import {
+    changelogRevision,
+    loadChangelogAdmin,
+    type ChangelogEntryAdmin,
+  } from "#lib/actions/adminChangelog.ts";
   import { AccessDeniedError } from "#lib/actions/errors.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
 
@@ -13,14 +17,19 @@
   let etat = $state<Etat>("chargement");
   let entries = $state<ChangelogEntryAdmin[]>([]);
   let loadError = $state<string | null>(null);
+  let requestId = 0;
 
   async function load() {
-    etat = "chargement";
+    const id = ++requestId;
+    if (etat === "refuse") etat = "chargement";
     loadError = null;
     try {
-      entries = await loadChangelogAdmin();
+      const latest = await loadChangelogAdmin();
+      if (id !== requestId) return;
+      entries = latest;
       etat = "autorise";
     } catch (e) {
+      if (id !== requestId) return;
       if (!(e instanceof AccessDeniedError)) {
         // Real (network/server) error: keep the admin UI hidden, show a generic alert.
         loadError = e instanceof Error ? e.message : String(e);
@@ -29,7 +38,7 @@
     }
   }
 
-  onMount(load);
+  onMount(() => changelogRevision.subscribe(load));
 
   $effect(() => {
     if (!can("admin:changelog:create")) return;
