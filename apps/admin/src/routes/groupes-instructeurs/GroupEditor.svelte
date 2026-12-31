@@ -10,6 +10,7 @@
   import GroupEditorActions from "./GroupEditor/GroupEditorActions.svelte";
   import { goto } from "$app/navigation";
   import { createSuccessRedirect } from "#lib/successRedirect.ts";
+  import { groupRevision } from "#lib/groupRevision.ts";
   import GroupEditorDialog from "./GroupEditor/GroupEditorDialog.svelte";
   import type { PageData } from "./$types";
 
@@ -108,6 +109,7 @@
             previewOpen = false;
             return;
           }
+          groupRevision.update((revision) => revision + 1);
           await redirectOnSuccess(directory, "Groupe enregistré", () => {
             previewOpen = false;
             if (!current) resetCreation();

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ListToolbar from "#lib/components/ListToolbar.svelte";
+  import { groupRevision } from "#lib/groupRevision.ts";
   import { loadGroupesInstructeurs } from "#lib/actions/adminDossiers.ts";
   import type {
     AdminGroupeInstructeurs,
@@ -36,19 +37,22 @@
 
   let groupes = $state<AdminGroupeInstructeurs[] | null>(null);
   let groupesError = $state<string | null>(null);
-  let groupesRequested = false;
+  let requestedFor: number | undefined;
 
   // Groupes are only needed once the filter panel is opened.
   $effect(() => {
-    if (!filterPanelOpen || groupesRequested) return;
-    groupesRequested = true;
+    if (!filterPanelOpen || requestedFor === $groupRevision) return;
+    const revision = $groupRevision;
+    requestedFor = revision;
+    groupes = null;
+    groupesError = null;
     loadGroupesInstructeurs()
       .then((loaded) => {
-        groupes = loaded;
-        groupesError = null;
+        if (requestedFor === revision) groupes = loaded;
       })
       .catch((e: unknown) => {
-        groupesRequested = false;
+        if (requestedFor !== revision) return;
+        requestedFor = undefined;
         groupesError = e instanceof Error ? e.message : String(e);
       });
   });
