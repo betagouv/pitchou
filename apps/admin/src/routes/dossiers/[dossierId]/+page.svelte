@@ -1,6 +1,6 @@
 <script lang="ts">
   import { can } from "#lib/access.svelte.ts";
-  import { invalidateAll } from "$app/navigation";
+  import { refreshAfterDossierEdit } from "#lib/dossierChanges.ts";
   import { page } from "$app/state";
 
   import Loader from "@pitchou/ui/Loader.svelte";
@@ -11,11 +11,7 @@
     loadActiviteReferentiel,
     type ActiviteReferentielAdmin,
   } from "#lib/actions/adminActivites.ts";
-  import {
-    loadDossierDetail,
-    AccessDeniedError,
-    type AdminDossierDetail,
-  } from "#lib/actions/adminDossiers.ts";
+  import { AccessDeniedError, type AdminDossierDetail } from "#lib/actions/adminDossiers.ts";
   import DossierFieldsPanel from "./DossierFieldsPanel.svelte";
   import DossierAdminTabs from "./DossierAdminTabs.svelte";
   import DossierSyncSimulation from "./DossierSyncSimulation.svelte";
@@ -85,9 +81,8 @@
 
   async function reload(updated?: AdminDossierDetail) {
     try {
-      detail = updated ?? (await loadDossierDetail(dossierId));
-      // Routing changes also affect the server-loaded assignments and effective user access.
-      await invalidateAll();
+      if (updated) detail = updated;
+      await refreshAfterDossierEdit(dossierId);
     } catch (e) {
       if (e instanceof AccessDeniedError) {
         accessDenied = true;
