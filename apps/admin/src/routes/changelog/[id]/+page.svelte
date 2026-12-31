@@ -1,7 +1,7 @@
 <script lang="ts">
   import { can } from "#lib/access.svelte.ts";
   import { onMount } from "svelte";
-  import { goto } from "$app/navigation";
+  import { createSuccessRedirect } from "#lib/successRedirect.ts";
   import { page } from "$app/state";
 
   import Loader from "@pitchou/ui/Loader.svelte";
@@ -24,8 +24,9 @@
   const idParam = page.params.id!;
   const entryId = /^\d+$/u.test(idParam) ? Number(idParam) : null;
 
-  type Etat = "chargement" | "autorise" | "refuse" | "introuvable";
+  type Etat = "chargement" | "autorise" | "refuse" | "introuvable" | "supprime";
   let etat = $state<Etat>("chargement");
+  const canEdit = $derived(etat === "autorise" && can("admin:changelog:update"));
   let loadError = $state<string | null>(null);
 
   const model = new EntryModel();
@@ -35,7 +36,7 @@
   const autosave = new Autosave<ChangelogEntryPayload>({
     snapshot: () => model.snapshot(),
     equals: sameSnapshot,
-    canSave: (snapshot) => can("admin:changelog:update") && snapshot.date !== "",
+    canSave: (snapshot) => canEdit && snapshot.date !== "",
     save: (snapshot) => {
       editorId ??= crypto.randomUUID();
       return saveChangelogEntry(entryId!, snapshot, editorId, ++saveSequence);
@@ -80,6 +81,7 @@
     return () => pageHeader.clearTitle();
   });
 
+  const redirectOnSuccess = createSuccessRedirect();
   let deleteModalOpen = $state(false);
   let deleting = $state(false);
   let deleteError = $state<string | null>(null);
@@ -110,20 +112,19 @@
     try {
       pageHeader.clearFeedback();
       await deleteChangelogEntry(entryId!);
-      // The entry is gone: mark the draft as saved so the leave-page flush has
-      // nothing to send to the deleted entry.
-      autosave.lastSaved = model.snapshot();
-      await goto("/changelog");
-      pageHeader.showSaved("Entrée supprimée");
+      etat = "supprime";
+      if (resumeAfterDeletion()) return;
+      await redirectOnSuccess("/changelog", "Entrée supprimée");
     } catch (e) {
+      stayInEditor();
       deleteError = e instanceof Error ? e.message : String(e);
-    } finally {
       deleting = false;
     }
   }
 
-  const stayInEditor = guardDraftNavigation({
+  const { stayInEditor, resumeAfterDeletion } = guardDraftNavigation({
     hasUnsavedChanges,
+    deleting: () => deleting,
     flush: () => autosave.flush(),
     failed: () => autosave.state === "error",
     missingDate: () => model.date === "",
@@ -131,21 +132,20 @@
   });
 
   $effect(() => {
+    if (etat === "supprime") return;
     // Editing again supersedes an earlier request to leave.
     stayInEditor();
     if (hasUnsavedChanges()) autosave.schedule();
   });
 
   function hasUnsavedChanges() {
-    return (
-      etat === "autorise" && can("admin:changelog:update") && !autosave.isSaved(model.snapshot())
-    );
+    return canEdit && !autosave.isSaved(model.snapshot());
   }
 
   function cleanupMedia() {
-    // After a failed save the stored contenu lags behind the editor: skip the
-    // purge rather than risk deleting media a later successful save references.
-    if (entryId !== null && can("admin:changelog:update") && autosave.state !== "error") {
+    // A failed save can leave media referenced only in the editor.
+    if (etat === "supprime" || autosave.state === "error") return;
+    if (entryId !== null && can("admin:changelog:update")) {
       void cleanupChangelogMedia(entryId).catch(() => {});
     }
   }
@@ -173,18 +173,20 @@
     <h3 class="fr-alert__title">Accès réservé aux administrateurs</h3>
     <p>Cette page est réservée aux administrateurs Pitchou.</p>
   </div>
-{:else if etat === "introuvable"}
+{:else if etat === "introuvable" || etat === "supprime"}
   <div
     class="mt-2 rounded-lg border border-dashed border-[var(--border-default-grey)] p-8 text-center text-[var(--text-mention-grey)]"
   >
-    <p class="fr-mb-1v font-medium">Entrée introuvable</p>
+    <p class="fr-mb-1v font-medium">
+      {etat === "supprime" ? "Entrée supprimée" : "Entrée introuvable"}
+    </p>
     <p class="fr-mb-0 text-sm">
       Cette entrée n'existe pas (ou plus). <a class="fr-link" href="/changelog">Retour à la liste</a
       >
     </p>
   </div>
 {:else}
-  <EntryEditor {model} {autosave} entryId={entryId!} readOnly={!can("admin:changelog:update")} />
+  <EntryEditor {model} {autosave} entryId={entryId!} readOnly={!canEdit} />
 
   {#if deleteModalOpen}
     <DeleteEntryModal

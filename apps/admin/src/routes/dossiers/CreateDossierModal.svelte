@@ -1,7 +1,7 @@
 <script lang="ts">
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { onMount, tick } from "svelte";
-  import { createDossierRedirect } from "./creationNavigation.ts";
+  import { createSuccessRedirect } from "#lib/successRedirect.ts";
 
   import Select from "@pitchou/ui/Select.svelte";
 
@@ -15,7 +15,7 @@
   } from "./createDossierPorteur.ts";
 
   let { onClose }: { onClose: () => void } = $props();
-  const openCreatedDossier = createDossierRedirect();
+  const redirectOnSuccess = createSuccessRedirect();
   let name = $state("");
   let department = $state("");
   let saving = $state(false);
@@ -48,7 +48,7 @@
         primary_department: department,
         porteur_de_projet: porteurPayload(porteur),
       });
-      await openCreatedDossier(id);
+      await redirectOnSuccess(`/dossiers/${id}`, "Dossier créé");
       // A history change can interrupt the redirect and leave the modal mounted.
       onClose();
     } catch (creationError) {

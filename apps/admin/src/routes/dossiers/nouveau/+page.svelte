@@ -2,7 +2,7 @@
   import PageHelp from "#lib/components/PageHelp.svelte";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { onMount } from "svelte";
-  import { createDossierRedirect } from "../creationNavigation.ts";
+  import { createSuccessRedirect } from "#lib/successRedirect.ts";
 
   import Loader from "@pitchou/ui/Loader.svelte";
 
@@ -28,7 +28,7 @@
   import { uploadProgressLabel } from "#lib/upload/uploadProgress.svelte.ts";
 
   type Etat = "chargement" | "autorise" | "refuse";
-  const openCreatedDossier = createDossierRedirect();
+  const redirectOnSuccess = createSuccessRedirect();
   let etat = $state<Etat>("chargement");
   let activites = $state<ActiviteAdmin[]>([]);
   let activiteEntries = $state<SelectEntry<string>[]>([]);
@@ -71,7 +71,7 @@
       );
       // Leaving during the redirect must not let the admin submit the same dossier twice.
       submission = "created";
-      await openCreatedDossier(id);
+      await redirectOnSuccess(`/dossiers/${id}`, "Dossier créé");
     } catch (error) {
       saveError = error instanceof Error ? error.message : String(error);
       if (submission === "saving") submission = "idle";

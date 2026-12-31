@@ -3,13 +3,13 @@ import { navigating, page } from "$app/state";
 import { onDestroy } from "svelte";
 import { pageHeader } from "#lib/pageHeader.svelte.ts";
 
-export function createDossierRedirect() {
+export function createSuccessRedirect() {
   let mounted = true;
   onDestroy(() => {
     mounted = false;
   });
 
-  return async (id: number) => {
+  return async (destination: string, message: string) => {
     // Let the admin's navigation finish first. Pagination can keep the form open.
     let pending = navigating.complete;
     while (mounted && pending) {
@@ -19,8 +19,7 @@ export function createDossierRedirect() {
       pending = navigating.complete;
     }
     if (!mounted) return;
-    const destination = `/dossiers/${id}`;
     await goto(destination);
-    if (page.url.pathname === destination) pageHeader.showSaved("Dossier créé");
+    if (page.url.pathname === destination) pageHeader.showSaved(message);
   };
 }
