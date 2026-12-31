@@ -1,18 +1,24 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Knex } from "knex";
+import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
+import * as storage from "@pitchou/server/objectStorage.ts";
 import { runSynchronization } from "../../../../libs/worker/sync-demarche-numerique/run.ts";
+import { createFichierS3 } from "../factories/fichier.ts";
 import { expectDatabaseWaiter } from "../helpers/databaseLocks.ts";
+import { s3HasKey } from "../helpers/fileStorage.ts";
 import { db } from "../setup/db.ts";
+import { getTestS3 } from "../setup/s3.ts";
 
 const mocks = vi.hoisted(() => ({
   synchronize: vi.fn(),
   record: vi.fn(),
   dispatch: vi.fn(),
+  close: vi.fn(),
 }));
 vi.mock("@pitchou/server/database.ts", async () => ({
   directDatabaseConnection: (await import("../setup/db.ts")).db,
   addDemarcheNumerique88444SynchronizationResult: mocks.record,
-  closeDatabaseConnection: vi.fn(),
+  closeDatabaseConnection: mocks.close,
 }));
 vi.mock("@pitchou/server/dossierNotificationEmails.ts", () => ({
   dispatchArrivalEmailsAfterCommit: mocks.dispatch,
@@ -30,9 +36,55 @@ beforeEach(() => {
   vi.stubEnv("DEMARCHE_SIMPLIFIEE_API_TOKEN", "test");
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllEnvs();
 });
+
+test.each([
+  { saved: true, nested: true },
+  { saved: true, nested: false },
+  { saved: false, nested: true },
+  { saved: false, nested: false },
+])(
+  "shutdown waits for file cleanup (status saved: $saved, slow deletion in savepoint: $nested)",
+  async ({ saved, nested }) => {
+    const s3 = await getTestS3();
+    const slow = await createFichierS3(db, s3);
+    const fast = await createFichierS3(db, s3);
+    const release = Promise.withResolvers<void>();
+    const remove = storage.deleteObject;
+    vi.spyOn(storage, "deleteObject").mockImplementation(async (key, signal) => {
+      if (key === slow.key) await release.promise;
+      await remove(key, signal);
+    });
+    mocks.synchronize.mockImplementationOnce(
+      async ({ transaction }: { transaction: Knex.Transaction }) => {
+        await transaction.transaction((savepoint) =>
+          deleteFichiersWithoutOtherReferences([nested ? slow.id : fast.id], savepoint),
+        );
+        await deleteFichiersWithoutOtherReferences([nested ? fast.id : slow.id], transaction);
+      },
+    );
+    if (!saved) mocks.record.mockRejectedValueOnce(new Error("Status unavailable"));
+
+    const done = runSynchronization(scheduled);
+    try {
+      await expect.poll(() => s3HasKey(fast.key)).toBe(false);
+      expect(await db("file").where({ id: slow.id })).toHaveLength(0);
+      expect(await s3HasKey(slow.key)).toBe(true);
+      expect(mocks.record).toHaveBeenCalledOnce();
+      expect(mocks.dispatch).toHaveBeenCalledTimes(saved ? 1 : 0);
+      expect(mocks.close).not.toHaveBeenCalled();
+    } finally {
+      release.resolve();
+      await done;
+    }
+    expect(await done).toBe(saved ? 0 : 1);
+    expect(mocks.close).toHaveBeenCalledOnce();
+    expect(await s3HasKey(slow.key)).toBe(false);
+  },
+);
 
 async function holdImport(args: string[], fail = false) {
   const started = Promise.withResolvers<number>();

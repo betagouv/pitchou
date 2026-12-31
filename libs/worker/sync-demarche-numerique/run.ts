@@ -8,6 +8,7 @@ import {
   closeDatabaseConnection,
   directDatabaseConnection,
 } from "@pitchou/server/database.ts";
+import { trackFichierDeletions } from "@pitchou/server/database/fichier.ts";
 import { DemarcheNumeriqueRequestError } from "@pitchou/server/demarche-numerique/queryGraphQL.ts";
 import type { DossierDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
 import type { AnnotationsPriveesDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
@@ -118,6 +119,7 @@ async function recordCommittedImport(incomplete: boolean) {
 export async function runSynchronization(commandArgs: string[]): Promise<number> {
   let stage: Parameters<typeof synchronizationFailure>[0] = "configuration";
   let committed = false;
+  let waitForCleanup: (() => Promise<void>) | undefined;
   let exitCode = 0;
   try {
     const options = await loadConfiguration(commandArgs);
@@ -129,6 +131,7 @@ export async function runSynchronization(commandArgs: string[]): Promise<number>
     const outcome = await runImportTransaction(directDatabaseConnection, async (transaction) => {
       stage = "synchronize";
       if (!(await acquireSyncLock(transaction, demarcheNumber, backfill))) return false;
+      waitForCleanup = trackFichierDeletions(transaction);
       const startedAt = new Date();
       const lastModified =
         options.lastModified ??
@@ -176,6 +179,7 @@ export async function runSynchronization(commandArgs: string[]): Promise<number>
       }
     }
   } finally {
+    await waitForCleanup?.();
     console.log("Fin de la synchronisation, fermeture de la connexion à la base de données");
     try {
       await closeDatabaseConnection();

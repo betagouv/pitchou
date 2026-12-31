@@ -124,6 +124,16 @@ export async function collectDossierFichierIds(dossierIds: DossierId[], trx: Kne
 }
 
 const transactionCommits = new WeakMap<Knex.Transaction, Promise<boolean>>();
+const pendingDeletions = new WeakMap<Knex.Transaction, Promise<void>[]>();
+
+/** Register on the outer transaction and wait only after it has finished. */
+export function trackFichierDeletions(transaction: Knex.Transaction) {
+  const pending: Promise<void>[] = [];
+  pendingDeletions.set(transaction, pending);
+  return async () => {
+    await Promise.allSettled(pending);
+  };
+}
 
 function transactionCommitted(transaction: Knex.Transaction): Promise<boolean> {
   const existing = transactionCommits.get(transaction);
@@ -198,9 +208,12 @@ export async function deleteFichiersWithoutOtherReferences(
     for (const fileId of toDelete) await discardStoredObject(fileKey(fileId));
   };
   if (toDelete.length > 0 && databaseConnection.isTransaction) {
-    void transactionCommitted(databaseConnection as Knex.Transaction).then((committed) => {
+    let root = databaseConnection as Knex.Transaction;
+    const cleanup = transactionCommitted(root).then((committed) => {
       if (committed) return deleteObjects();
     });
+    while (root.parentTransaction) root = root.parentTransaction;
+    pendingDeletions.get(root)?.push(cleanup);
   } else {
     await deleteObjects();
   }
