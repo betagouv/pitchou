@@ -1,9 +1,10 @@
 <script lang="ts">
   import "./UserEditor/styles.css";
-  import { onDestroy, tick, untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { enhance } from "$app/forms";
   import EditorPage from "#lib/components/EditorPage.svelte";
-  import { invalidateAll } from "$app/navigation";
+  import { goto } from "$app/navigation";
+  import { createSuccessRedirect } from "#lib/successRedirect.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { userName, type User } from "./model.ts";
   import type { PageData } from "./$types";
@@ -16,24 +17,22 @@
     current,
     firstLoginDate,
     groups,
-    onClose,
+    returnTo,
+    resetCreation,
   }: {
+    resetCreation: () => void;
     current: User | undefined;
     firstLoginDate: Date | null;
     groups: PageData["groups"];
-    onClose: () => void | Promise<void>;
+    returnTo: string;
   } = $props();
   const formId = $props.id();
+  const redirectOnSuccess = createSuccessRedirect("admin:directory");
   let email = $state(untrack(() => current?.email ?? ""));
   let active = $state(untrack(() => current?.active ?? true));
   let bundles = $state<string[]>(untrack(() => [...(current?.bundles ?? [])]));
   let groupIds = $state<string[]>(untrack(() => current?.groupes.map((group) => group.id) ?? []));
   let saving = $state(false);
-  let mounted = true;
-  let saveVersion = 0;
-  onDestroy(() => {
-    mounted = false;
-  });
   let message = $state("");
   let tab = $state("account");
 
@@ -57,14 +56,15 @@
     action="/utilisateurs"
     autocomplete="off"
     oninvalidcapture={showInvalidField}
-    use:enhance={() => {
-      const version = ++saveVersion;
-      const isCurrent = () => mounted && version === saveVersion;
+    use:enhance={({ cancel }) => {
+      if (saving) {
+        cancel();
+        return;
+      }
       pageHeader.clearFeedback();
       saving = true;
       message = "";
       return async ({ result }) => {
-        if (!isCurrent()) return;
         try {
           if (result.type !== "success") {
             message = String(
@@ -74,14 +74,13 @@
             );
             return;
           }
-          if (result.type === "success") {
-            await invalidateAll();
-            if (!isCurrent()) return;
-            await onClose();
-            pageHeader.showSaved("Utilisateur enregistré");
-          }
+          await redirectOnSuccess(
+            returnTo,
+            "Utilisateur enregistré",
+            current ? undefined : resetCreation,
+          );
         } finally {
-          if (isCurrent()) saving = false;
+          saving = false;
         }
       };
     }}
@@ -151,7 +150,8 @@
     <div class="footer-content user-editor">
       {#if message}<p class="fr-error-text" role="alert">{message}</p>{/if}
       <div class="footer-actions">
-        <button type="button" class="cancel" disabled={saving} onclick={onClose}>Annuler</button
+        <button type="button" class="cancel" disabled={saving} onclick={() => goto(returnTo)}
+          >Annuler</button
         ><button type="submit" form={formId} class="save" disabled={saving}
           >{saving ? "Enregistrement…" : "Enregistrer"}</button
         >

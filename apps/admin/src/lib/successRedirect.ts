@@ -1,25 +1,39 @@
-import { goto } from "$app/navigation";
+import { goto, invalidate } from "$app/navigation";
 import { navigating, page } from "$app/state";
 import { onDestroy } from "svelte";
 import { pageHeader } from "#lib/pageHeader.svelte.ts";
 
-export function createSuccessRedirect() {
+export function createSuccessRedirect(refreshKey?: string) {
   let mounted = true;
   onDestroy(() => {
     mounted = false;
   });
 
-  return async (destination: string, message: string) => {
-    // Let the admin's navigation finish first. Pagination can keep the form open.
+  async function waitForNavigation() {
     let pending = navigating.complete;
-    while (mounted && pending) {
+    while (pending) {
       // SvelteKit rejects the previous navigation when a new one takes over.
       await pending.catch(() => undefined);
       if (navigating.complete === pending) break;
       pending = navigating.complete;
     }
-    if (!mounted) return;
-    await goto(destination);
-    if (page.url.pathname === destination) pageHeader.showSaved(message);
+  }
+
+  return async (destination: string, message: string, onRetained?: () => void) => {
+    // Let the admin's navigation finish first. Pagination can keep the form open.
+    if (navigating.complete) await waitForNavigation();
+    if (mounted) {
+      await goto(destination, { refreshAll: !!refreshKey });
+      // An interrupted goto can finish while Back is still loading. Keep the form disabled.
+      if (navigating.complete) await waitForNavigation();
+      else if (!page.error && page.url.pathname + page.url.search === destination) {
+        pageHeader.showSaved(message);
+        return;
+      }
+    }
+    // Back may have loaded the list and account permissions before the write committed.
+    if (refreshKey) await invalidate(refreshKey, true);
+    // History can return to an earlier visit to the same creation form.
+    if (mounted) onRetained?.();
   };
 }

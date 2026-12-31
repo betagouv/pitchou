@@ -4,7 +4,10 @@ import { saveGroup } from "@pitchou/server/administration.ts";
 import { parseGroup } from "#lib/server/administration.ts";
 import { withAdminWriteAccess } from "#lib/server/writeAccess.ts";
 import type { Actions, PageServerLoad } from "./$types";
-export const load: PageServerLoad = () => loadGroupDirectory();
+export const load: PageServerLoad = ({ depends }) => {
+  depends("admin:directory");
+  return loadGroupDirectory();
+};
 export const actions: Actions = {
   default: async ({ request, locals }) => {
     const form = await request.formData();

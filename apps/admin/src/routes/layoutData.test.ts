@@ -1,5 +1,5 @@
 import type { Permission, SessionUser, UserId } from "@pitchou/types/permissions.ts";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { load } from "./+layout.server.ts";
 
 const account: SessionUser = {
@@ -19,7 +19,9 @@ async function loadLayout(user: SessionUser | null, sidebar?: string) {
   const cookies = {
     get: (name: string) => (name === "pitchou-admin-sidebar" ? sidebar : undefined),
   };
-  return load({ locals: { user }, cookies } as unknown as Parameters<typeof load>[0]);
+  return load({ locals: { user }, cookies, depends: vi.fn() } as unknown as Parameters<
+    typeof load
+  >[0]);
 }
 
 test("the admin layout sends only the account email and permissions", async () => {

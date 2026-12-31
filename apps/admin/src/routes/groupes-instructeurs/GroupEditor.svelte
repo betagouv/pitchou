@@ -3,24 +3,27 @@
   import GroupPreviewPanel from "./GroupEditor/GroupPreview.svelte";
   import type { GroupPreview } from "@pitchou/types/groupRouting.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
-  import { onDestroy, untrack } from "svelte";
+  import { untrack } from "svelte";
   import GroupAssignmentFields from "./GroupEditor/GroupAssignmentFields.svelte";
   import { enhance } from "$app/forms";
   import EditorPage from "#lib/components/EditorPage.svelte";
   import GroupEditorActions from "./GroupEditor/GroupEditorActions.svelte";
-  import { invalidateAll } from "$app/navigation";
+  import { goto } from "$app/navigation";
+  import { createSuccessRedirect } from "#lib/successRedirect.ts";
   import GroupEditorDialog from "./GroupEditor/GroupEditorDialog.svelte";
   import type { PageData } from "./$types";
 
   let {
     data,
     current,
-    onClose,
+    resetCreation,
   }: {
+    resetCreation: () => void;
     data: PageData;
     current: PageData["groups"][number] | undefined;
-    onClose: () => void | Promise<void>;
   } = $props();
+  const directory = "/groupes-instructeurs";
+  const redirectOnSuccess = createSuccessRedirect("admin:directory");
   let name = $state(untrack(() => current?.name ?? ""));
   let active = $state(untrack(() => current?.active ?? true));
   let rules = $state(
@@ -35,11 +38,6 @@
   );
   let members = $state(untrack(() => [...(current?.members ?? [])]));
   let saving = $state(false);
-  let mounted = true;
-  let saveVersion = 0;
-  onDestroy(() => {
-    mounted = false;
-  });
   let message = $state("");
   let rulesValid = $state(true);
   const formId = $props.id();
@@ -91,17 +89,14 @@
     method="POST"
     action="/groupes-instructeurs"
     use:enhance={({ cancel }) => {
-      if (!previewOpen || !previewCurrent) {
+      if (saving || !previewOpen || !previewCurrent) {
         cancel();
         return;
       }
-      const version = ++saveVersion;
-      const isCurrent = () => mounted && version === saveVersion;
       pageHeader.clearFeedback();
       saving = true;
       message = "";
       return async ({ result }) => {
-        if (!isCurrent()) return;
         try {
           if (result.type !== "success") {
             message = String(
@@ -113,12 +108,12 @@
             previewOpen = false;
             return;
           }
-          await invalidateAll();
-          if (!isCurrent()) return;
-          await onClose();
-          pageHeader.showSaved("Groupe enregistré");
+          await redirectOnSuccess(directory, "Groupe enregistré", () => {
+            previewOpen = false;
+            if (!current) resetCreation();
+          });
         } finally {
-          if (isCurrent()) saving = false;
+          saving = false;
         }
       };
     }}
@@ -150,7 +145,7 @@
       {previewCurrent}
       previewOpen={false}
       validName={!!name.trim()}
-      {onClose}
+      onClose={() => goto(directory)}
       {showPreview}
     />
   {/snippet}

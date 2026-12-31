@@ -2,7 +2,8 @@ import { getMaxUploadSizeBytes } from "@pitchou/server/upload.ts";
 
 import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = ({ locals, cookies }) => {
+export const load: LayoutServerLoad = ({ locals, cookies, depends }) => {
+  depends("admin:directory");
   const account = locals.user;
   const isAdmin = account?.permissions.includes("admin:access") ?? false;
   return {
