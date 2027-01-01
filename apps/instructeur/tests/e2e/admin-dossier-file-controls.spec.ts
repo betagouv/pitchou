@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { motifDerogationOptions } from "@pitchou/common/dossierFormOptions.ts";
 import { createDossier, createInstructeurWithCapToGroup } from "../factories/index.ts";
 import { expect, test } from "../fixtures/playwright.ts";
@@ -137,4 +138,54 @@ test("dropping text keeps pending attachments through save and reload", async ({
   for (const id of attachmentInputs) {
     await expect(page.getByRole("cell", { name: id + ".pdf", exact: true })).toHaveCount(1);
   }
+});
+
+test("hiding the species field before saving keeps the existing spreadsheet", async ({
+  page,
+  db,
+  loginAs,
+}) => {
+  const admin = await createInstructeurWithCapToGroup(db);
+  await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+  const dossier = await createDossier(db, {
+    source: "pitchou",
+    demarche_number: null,
+    primary_department: "75",
+    main_activite: "Autre",
+  });
+  await loginAs(admin.codeAcces);
+  await page.goto(E2E_ADMIN_BASE_URL + "/dossiers/" + dossier.id);
+  await page.locator('label[for="demandeur-physical"]').click();
+  await page.locator("#physical-last-name").fill("Martin");
+  await page.locator("#physical-first-names").fill("Camille");
+  await page.locator('label[for="request-context-3"]').click();
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([["CD_REF"], [123]]), "Oiseau");
+  const spreadsheet = {
+    name: "original.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }),
+  };
+  const input = page.locator("#species-file");
+  const header = page.locator("header.sticky");
+  const save = header.getByRole("button", { name: "Enregistrer", exact: true });
+  await input.setInputFiles(spreadsheet);
+  await save.click();
+  await expect(header.getByRole("status")).toHaveText("Dossier enregistré");
+  const saved = await db("dossier").where({ id: dossier.id }).first("especes_impactees");
+  expect(saved.especes_impactees).toBeTruthy();
+
+  await input.setInputFiles({ ...spreadsheet, name: "remplacement.xlsx" });
+  await expect(page.getByText(/Fichier sélectionné : remplacement.xlsx/u)).toBeVisible();
+  await page.locator('label[for="request-context-1"]').click();
+  await expect(input).toHaveCount(0);
+  const uploads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/fichiers/upload-url")) uploads.push(request.url());
+  });
+  const response = page.waitForResponse(E2E_ADMIN_BASE_URL + "/api/dossiers/" + dossier.id);
+  await save.click();
+  expect((await response).ok()).toBe(true);
+  expect(await db("dossier").where({ id: dossier.id }).first("especes_impactees")).toEqual(saved);
+  expect(uploads).toEqual([]);
 });

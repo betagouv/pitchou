@@ -8,8 +8,12 @@ import type {
 import { mergeDossierRelationsForEdit } from "./relations.ts";
 import { buildCreationPayload } from "./payload.ts";
 import type { CompanyDetailsChoice, DossierCreationModel } from "./state.ts";
-import { selectedDossierAttachmentFiles } from "./visibility.ts";
+import { selectedDossierAttachmentFiles, showsSpeciesSection } from "./visibility.ts";
 import { uploadSizeError } from "#lib/upload/uploadLimit.svelte.ts";
+
+export function selectedSpeciesFile(model: DossierCreationModel): File | null {
+  return showsSpeciesSection(model) ? model.speciesFile : null;
+}
 
 /**
  * Assembles the columns, relations (only when they changed) and files of the edit form.
@@ -23,14 +27,13 @@ export function buildNativeEditPayload(
 ): {
   payload: AdminDossierUpdatePayload;
   relations: AdminDossierRelationsPayload;
+  speciesFile: File | null;
   attachments: File[];
 } {
   const intake = buildCreationPayload(model);
+  const speciesFile = selectedSpeciesFile(model);
   const attachments = selectedDossierAttachmentFiles(model);
-  const sizeError = uploadSizeError([
-    ...(model.speciesFile ? [model.speciesFile] : []),
-    ...attachments,
-  ]);
+  const sizeError = uploadSizeError([...(speciesFile ? [speciesFile] : []), ...attachments]);
   if (sizeError) throw new Error(sizeError);
   const payload: AdminDossierUpdatePayload = {
     columns: {
@@ -43,5 +46,5 @@ export function buildNativeEditPayload(
   if (JSON.stringify(relations) !== JSON.stringify(initialRelations)) {
     payload.relations = relations;
   }
-  return { payload, relations, attachments };
+  return { payload, relations, speciesFile, attachments };
 }

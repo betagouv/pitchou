@@ -1,5 +1,10 @@
+import { dossierRequestContextOptions } from "@pitchou/common/dossierFormOptions.ts";
 import { expect, test } from "vitest";
-import { captureDossierFileReset, createDossierCreationModel } from "../dossierCreationModel.ts";
+import {
+  captureDossierFileReset,
+  createDossierCreationModel,
+  selectedSpeciesFile,
+} from "../dossierCreationModel.ts";
 
 test("saving resets unchanged files but keeps newer selections with identical names", () => {
   const model = createDossierCreationModel();
@@ -21,6 +26,23 @@ test("saving resets unchanged files but keeps newer selections with identical na
   resetNext();
   expect(model.speciesFile).toBeNull();
   expect(model.windFarmPlanFiles).toEqual([]);
+});
+
+test("a spreadsheet revealed during a save stays pending until it is submitted", () => {
+  const model = createDossierCreationModel();
+  const file = new File(["test"], "especes.ods");
+  model.speciesFile = file;
+  model.requestContext = dossierRequestContextOptions[0];
+  expect(selectedSpeciesFile(model)).toBeNull();
+  const reset = captureDossierFileReset(model);
+  model.requestContext = dossierRequestContextOptions[2];
+  reset();
+  expect(selectedSpeciesFile(model)).toBe(file);
+
+  const resetAfterUpload = captureDossierFileReset(model);
+  model.requestContext = dossierRequestContextOptions[0];
+  resetAfterUpload();
+  expect(model.speciesFile).toBeNull();
 });
 
 test("CV selections follow the intervenant even if rows change during the save", () => {
