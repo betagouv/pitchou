@@ -9,7 +9,14 @@
   import { getFileAccess } from "../../fileAccess.ts";
   const fileAccess = getFileAccess();
   let { model }: { model: DossierCreationModel } = $props();
-  const files = (event: Event) => [...((event.currentTarget as HTMLInputElement).files ?? [])];
+
+  // Conditional inputs are recreated when an answer changes. Restore their pending files.
+  function fileList(files: File[]): FileList {
+    const transfer = new DataTransfer();
+    for (const file of files) transfer.items.add(file);
+    return transfer.files;
+  }
+
   function toggle(values: string[], value: string, checked: boolean): string[] {
     return checked ? [...values, value] : values.filter((item) => item !== value);
   }
@@ -50,7 +57,10 @@
       type="file"
       disabled={!fileAccess.attachments()}
       multiple
-      onchange={(event) => (model.purposeFiles = files(event))}
+      bind:files={
+        () => fileList(model.purposeFiles),
+        (files) => (model.purposeFiles = Array.from(files ?? []))
+      }
     />
   </div>
 {/if}
@@ -87,7 +97,10 @@
         disabled={!fileAccess.attachments()}
         multiple
         required
-        onchange={(event) => (model.previousAssessmentFiles = files(event))}
+        bind:files={
+          () => fileList(model.previousAssessmentFiles),
+          (files) => (model.previousAssessmentFiles = Array.from(files ?? []))
+        }
       />
     </div>
   {/if}
@@ -132,7 +145,10 @@
         type="file"
         disabled={!fileAccess.attachments()}
         multiple
-        onchange={(event) => (model.mortalityMeasureFiles = files(event))}
+        bind:files={
+          () => fileList(model.mortalityMeasureFiles),
+          (files) => (model.mortalityMeasureFiles = Array.from(files ?? []))
+        }
       />
     </div>
   {/if}
