@@ -9,11 +9,7 @@ const pdf = (name: string) => ({
   buffer: Buffer.from("%PDF-1.4 " + name),
 });
 
-test("reopened scientific file inputs show the attachments that will be saved", async ({
-  page,
-  db,
-  loginAs,
-}) => {
+test.beforeEach(async ({ page, db, loginAs }) => {
   const admin = await createInstructeurWithCapToGroup(db);
   await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
   const dossier = await createDossier(db, {
@@ -30,7 +26,11 @@ test("reopened scientific file inputs show the attachments that will be saved", 
   await page.locator('label[for="demandeur-physical"]').click();
   await page.locator("#physical-last-name").fill("Martin");
   await page.locator("#physical-first-names").fill("Camille");
+});
 
+test("reopened scientific file inputs show the attachments that will be saved", async ({
+  page,
+}) => {
   const scientificType = "scientific-request-type-0";
   const toggle = (id: string) => page.locator('label[for="' + id + '"]').click();
   await toggle(scientificType);
@@ -61,4 +61,44 @@ test("reopened scientific file inputs show the attachments that will be saved", 
       await expect(page.getByRole("cell", { name: id + suffix, exact: true })).toHaveCount(1);
     }
   }
+});
+
+test("an attachment reopened during a save stays selected for the next save", async ({ page }) => {
+  const input = page.locator("#previous-assessment-files");
+  await input.setInputFiles(pdf("bilan.pdf"));
+  await page.locator('label[for="previous-assessment-non"]').click();
+  await expect(input).toHaveCount(0);
+
+  const header = page.locator("header.sticky");
+  const save = header.getByRole("button", { name: "Enregistrer", exact: true });
+  const endpoint = /\/api\/dossiers\/\d+$/u;
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    endpoint,
+    async (route) => {
+      await release.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    const request = page.waitForRequest(endpoint);
+    await save.click();
+    expect((await request).postDataJSON().uploads).toBeUndefined();
+    await page.locator('label[for="previous-assessment-oui"]').click();
+    await expect(input).toHaveValue(/bilan\.pdf$/u);
+  } finally {
+    release.resolve();
+  }
+
+  const reminder = page.getByText(/pour joindre les nouveaux fichiers/u);
+  await expect(reminder).toBeVisible();
+  await expect(input).toHaveValue(/bilan\.pdf$/u);
+  await expect(header.getByRole("status")).toBeEmpty();
+  await save.click();
+  await expect(header.getByRole("status")).toHaveText("Dossier enregistré");
+  await expect(reminder).toHaveCount(0);
+  await expect(input).toHaveValue("");
+  await page.reload();
+  await expect(page.getByRole("cell", { name: "bilan.pdf", exact: true })).toHaveCount(1);
 });

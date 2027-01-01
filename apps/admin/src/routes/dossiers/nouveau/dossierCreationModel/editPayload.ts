@@ -8,7 +8,8 @@ import type {
 import { mergeDossierRelationsForEdit } from "./relations.ts";
 import { buildCreationPayload } from "./payload.ts";
 import type { CompanyDetailsChoice, DossierCreationModel } from "./state.ts";
-import { selectedDossierAttachmentFiles, showsSpeciesSection } from "./visibility.ts";
+import { selectedDossierAttachmentFiles } from "./fileSelections.ts";
+import { showsSpeciesSection } from "./visibility.ts";
 import { uploadSizeError } from "#lib/upload/uploadLimit.svelte.ts";
 
 export function selectedSpeciesFile(model: DossierCreationModel): File | null {

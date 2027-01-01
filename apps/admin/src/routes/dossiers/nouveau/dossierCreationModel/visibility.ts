@@ -125,60 +125,6 @@ export function showsNoDerogationArgumentFiles(model: DossierCreationModel): boo
   return requiresNoDerogationArgumentAttachment(model.requestContext);
 }
 
-export function selectedDossierAttachmentFiles(model: DossierCreationModel): File[] {
-  return [
-    ...(showsScientificPurposes(model) ? model.purposeFiles : []),
-    ...(showsPreviousAssessment(model) && model.scientifiquePreviousAssessment === "oui"
-      ? model.previousAssessmentFiles
-      : []),
-    ...(showsWindFarmDetails(model) && model.scientifiqueMortalityMeasuresTaken === "oui"
-      ? model.mortalityMeasureFiles
-      : []),
-    ...(showsWindFarmDetails(model)
-      ? [...model.windFarmPlanFiles, ...model.eolienProtocolFiles]
-      : []),
-    ...(showsOperationDetails(model)
-      ? model.scientifiqueIntervenants.flatMap(({ cvFiles }) => cvFiles)
-      : []),
-    ...(showsCompleteDossierFiles(model) ? model.completeDossierFiles : []),
-    ...(showsNoDerogationArgumentFiles(model) ? model.noDerogationArgumentFiles : []),
-    ...model.supplementalFiles,
-  ];
-}
-
-const attachmentFields = [
-  "purposeFiles",
-  "previousAssessmentFiles",
-  "mortalityMeasureFiles",
-  "windFarmPlanFiles",
-  "eolienProtocolFiles",
-  "completeDossierFiles",
-  "noDerogationArgumentFiles",
-  "supplementalFiles",
-] as const;
-
-// Each picker and drop zone replaces its array. A new selection can have the same filenames.
-export function captureDossierFileReset(model: DossierCreationModel) {
-  const species = model.speciesFile;
-  const speciesWasVisible = showsSpeciesSection(model);
-  const selections = new Set([
-    ...attachmentFields.map((field) => model[field]),
-    ...model.scientifiqueIntervenants.map(({ cvFiles }) => cvFiles),
-  ]);
-  return () => {
-    // Keep an unsent spreadsheet if the field was reopened while the save was pending.
-    if (model.speciesFile === species && (speciesWasVisible || !showsSpeciesSection(model))) {
-      model.speciesFile = null;
-    }
-    for (const field of attachmentFields) {
-      if (selections.has(model[field])) model[field] = [];
-    }
-    for (const person of model.scientifiqueIntervenants) {
-      if (selections.has(person.cvFiles)) person.cvFiles = [];
-    }
-  };
-}
-
 export function suggestedMotifDerogation(model: DossierCreationModel): string {
   if (model.activiteCode === DESAIRAGE_ACTIVITE_CODE) return motifDerogationOptions[6];
   if (
