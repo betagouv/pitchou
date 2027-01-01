@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { DossierCreationModel } from "../dossierCreationModel.ts";
   import { uploadSizeError, uploadSizeHint } from "#lib/upload/uploadLimit.svelte.ts";
+  import { getFileAccess } from "../../fileAccess.ts";
+  const fileAccess = getFileAccess();
   let { model }: { model: DossierCreationModel } = $props();
   let input = $state<HTMLInputElement>();
   let error = $state("");
   function setFiles(files: File[]) {
+    if (!fileAccess.attachments()) return;
     error = uploadSizeError(files) ?? "";
     if (error) return;
     model.windFarmPlanFiles = files;
@@ -62,16 +65,22 @@
         if (event.dataTransfer) setFiles([...event.dataTransfer.files]);
       }}
     >
-      <span class="fr-icon-upload-line fr-icon--lg" aria-hidden="true"></span>
-      <p class="fr-mb-2w">Faites glisser et déposez vos fichiers ici</p>
-      <span class="fr-mx-2w">OU</span>
-      <button class="fr-btn fr-btn--secondary" type="button" onclick={() => input?.click()}
-        >Choisir des fichiers</button
+      {#if fileAccess.attachments()}
+        <span class="fr-icon-upload-line fr-icon--lg" aria-hidden="true"></span>
+        <p class="fr-mb-2w">Faites glisser et déposez vos fichiers ici</p>
+        <span class="fr-mx-2w">OU</span>
+      {/if}
+      <button
+        class="fr-btn fr-btn--secondary"
+        type="button"
+        disabled={!fileAccess.attachments()}
+        onclick={() => input?.click()}>Choisir des fichiers</button
       >
       <input
         class="fr-sr-only"
         id="wind-farm-plan-files"
         type="file"
+        disabled={!fileAccess.attachments()}
         multiple
         bind:this={input}
         onchange={(event) => setFiles([...(event.currentTarget.files ?? [])])}

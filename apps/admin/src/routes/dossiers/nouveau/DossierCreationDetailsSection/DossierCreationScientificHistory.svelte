@@ -6,6 +6,8 @@
     showsWindFarmDetails,
     type DossierCreationModel,
   } from "../dossierCreationModel.ts";
+  import { getFileAccess } from "../../fileAccess.ts";
+  const fileAccess = getFileAccess();
   let { model }: { model: DossierCreationModel } = $props();
   const files = (event: Event) => [...((event.currentTarget as HTMLInputElement).files ?? [])];
   function toggle(values: string[], value: string, checked: boolean): string[] {
@@ -46,6 +48,7 @@
       class="fr-upload"
       id="purpose-files"
       type="file"
+      disabled={!fileAccess.attachments()}
       multiple
       onchange={(event) => (model.purposeFiles = files(event))}
     />
@@ -81,6 +84,7 @@
         class="fr-upload"
         id="previous-assessment-files"
         type="file"
+        disabled={!fileAccess.attachments()}
         multiple
         required
         onchange={(event) => (model.previousAssessmentFiles = files(event))}
@@ -126,6 +130,7 @@
         class="fr-upload"
         id="mortality-measure-files"
         type="file"
+        disabled={!fileAccess.attachments()}
         multiple
         onchange={(event) => (model.mortalityMeasureFiles = files(event))}
       />

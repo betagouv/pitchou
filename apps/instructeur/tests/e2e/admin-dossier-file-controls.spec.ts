@@ -1,0 +1,90 @@
+import { motifDerogationOptions } from "@pitchou/common/dossierFormOptions.ts";
+import { createDossier, createInstructeurWithCapToGroup } from "../factories/index.ts";
+import { expect, test } from "../fixtures/playwright.ts";
+import { chooseInSelect } from "../helpers/select.ts";
+import { E2E_ADMIN_BASE_URL } from "../setup/e2e-global.ts";
+
+const windActivity = "Production énergie renouvelable - Éolien -  Suivi mortalité";
+
+for (const permission of ["admin:dossiers:species", "admin:dossiers:files"] as const) {
+  test(`dossier upload controls respect ${permission} independently`, async ({
+    page,
+    db,
+    loginAs,
+  }) => {
+    const editor = await createInstructeurWithCapToGroup(db);
+    await db("auth_permission").insert([
+      { user_id: editor.id, permission: "admin:access" },
+      { user_id: editor.id, permission: "admin:dossiers:update" },
+      { user_id: editor.id, permission },
+    ]);
+    const dossier = await createDossier(db, {
+      source: "pitchou",
+      demarche_number: null,
+      primary_department: "75",
+      main_activite: windActivity,
+      motif_derogation: motifDerogationOptions[4],
+      scientifique_previous_assessment: true,
+      scientifique_mortality_measures_taken: true,
+    });
+    await loginAs(editor.codeAcces);
+    await page.goto(E2E_ADMIN_BASE_URL + "/dossiers/" + dossier.id);
+    await page.locator('label[for="scientific-request-type-0"]').click();
+    const attachments = permission === "admin:dossiers:files";
+    for (const id of [
+      "wind-farm-plan-files",
+      "eolien-protocol-files",
+      "intervenant-cv-0",
+      "supplemental-files",
+    ]) {
+      const input = page.locator("#" + id);
+      const zone = page.locator("[role=group]").filter({ has: input });
+      await zone.evaluate((element, name) => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(["%PDF-1.4"], name, { type: "application/pdf" }));
+        element.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer }));
+      }, id + ".pdf");
+      await expect(input).toBeEnabled({ enabled: attachments });
+      await expect(zone.getByText(/Faites glisser/u)).toHaveCount(attachments ? 1 : 0);
+      await expect(
+        zone.getByRole("button", { name: "Choisir des fichiers", exact: true }),
+      ).toBeEnabled({ enabled: attachments });
+      await expect(page.getByText(id + ".pdf", { exact: true })).toHaveCount(attachments ? 1 : 0);
+    }
+    for (const id of ["purpose-files", "previous-assessment-files", "mortality-measure-files"]) {
+      await expect(page.locator("#" + id)).toBeEnabled({ enabled: attachments });
+    }
+    await expect(page.locator("#species-file")).toBeEnabled({ enabled: !attachments });
+    await expect(page.locator("#species-file-button")).toBeEnabled({ enabled: !attachments });
+    await page.locator('label[for="demandeur-physical"]').click();
+    await page.locator("#physical-last-name").fill("Martin");
+    await page.locator("#physical-first-names").fill("Camille");
+    const header = page.locator("header.sticky");
+    await header.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(header.getByRole("status")).toHaveText("Dossier enregistré");
+  });
+}
+
+test("dossier creation includes file selection without separate edit permissions", async ({
+  page,
+  db,
+  loginAs,
+}) => {
+  const creator = await createInstructeurWithCapToGroup(db);
+  await db("auth_permission").insert([
+    { user_id: creator.id, permission: "admin:access" },
+    { user_id: creator.id, permission: "admin:dossiers:create" },
+  ]);
+  await loginAs(creator.codeAcces);
+  await page.goto(E2E_ADMIN_BASE_URL + "/dossiers/nouveau");
+  await chooseInSelect(page.locator("#main-activite"), windActivity);
+  await expect(page.locator("#species-file-button")).toBeEnabled();
+  const plan = page.locator("#wind-farm-plan-files");
+  await expect(plan).toBeEnabled();
+  await plan.setInputFiles({
+    name: "plan.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4"),
+  });
+  await expect(page.getByText("plan.pdf", { exact: true })).toBeVisible();
+});
