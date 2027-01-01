@@ -79,7 +79,7 @@
     </div>
     {#if error}<p class="fr-error-text" role="alert">{error}</p>{/if}
     {#if model.windFarmPlanFiles.length >= 1}<ul class="fr-mt-2w">
-        {#each model.windFarmPlanFiles as file (file.name)}<li>{file.name}</li>{/each}
+        {#each model.windFarmPlanFiles as file}<li>{file.name}</li>{/each}
       </ul>{/if}
   </div>
 </section>

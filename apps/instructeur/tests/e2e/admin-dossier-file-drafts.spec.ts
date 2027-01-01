@@ -2,10 +2,53 @@ import { createDossier, createInstructeurWithCapToGroup } from "../factories/ind
 import { expect, test } from "../fixtures/playwright.ts";
 import { E2E_ADMIN_BASE_URL } from "../setup/e2e-global.ts";
 
-const pdf = (name: string) => ({
+const pdf = (name: string, content = name) => ({
   name,
   mimeType: "application/pdf",
-  buffer: Buffer.from("%PDF-1.4 " + name),
+  buffer: Buffer.from("%PDF-1.4 " + content),
+});
+
+test("same-name attachments stay visible when selected, replaced and saved", async ({
+  page,
+  db,
+  loginAs,
+}) => {
+  const admin = await createInstructeurWithCapToGroup(db);
+  await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+  const dossier = await createDossier(db, {
+    source: "pitchou",
+    demarche_number: null,
+    primary_department: "75",
+    main_activite: "Production énergie renouvelable - Éolien -  Suivi mortalité",
+  });
+  await loginAs(admin.codeAcces);
+  await page.goto(E2E_ADMIN_BASE_URL + "/dossiers/" + dossier.id);
+  await page.locator('label[for="demandeur-physical"]').click();
+  await page.locator("#physical-last-name").fill("Martin");
+  await page.locator("#physical-first-names").fill("Camille");
+  const fields = [
+    ["wind-farm-plan-files", "plan.pdf"],
+    ["eolien-protocol-files", "protocole.pdf"],
+    ["intervenant-cv-0", "cv.pdf"],
+  ] as const;
+  for (const [id, name] of fields) {
+    const picker = page.locator("#" + id);
+    const entries = page.getByRole("listitem").filter({ hasText: name });
+    const files = [pdf(name, name + " A"), pdf(name, name + " B")];
+    await picker.setInputFiles(files);
+    await expect(entries).toHaveCount(2);
+    await picker.setInputFiles(files[0]);
+    await expect(entries).toHaveCount(1);
+    await picker.setInputFiles(files);
+    await expect(entries).toHaveCount(2);
+  }
+  const header = page.locator("header.sticky");
+  await header.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(header.getByRole("status")).toHaveText("Dossier enregistré");
+  await page.reload();
+  for (const [, name] of fields) {
+    await expect(page.getByRole("cell", { name, exact: true })).toHaveCount(2);
+  }
 });
 
 test("the CV picker stays with the right intervenant when the previous row is removed", async ({
