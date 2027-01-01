@@ -79,7 +79,8 @@
                 ondragover={(event) => event.preventDefault()}
                 ondrop={(event) => {
                   event.preventDefault();
-                  if (event.dataTransfer) setCvFiles(index, [...event.dataTransfer.files]);
+                  if (event.dataTransfer?.files.length)
+                    setCvFiles(index, [...event.dataTransfer.files]);
                 }}
               >
                 {#if fileAccess.attachments()}

@@ -69,7 +69,7 @@
     ondragover={(event) => event.preventDefault()}
     ondrop={(event) => {
       event.preventDefault();
-      if (event.dataTransfer) setFiles([...event.dataTransfer.files]);
+      if (event.dataTransfer?.files.length) setFiles([...event.dataTransfer.files]);
     }}
   >
     {#if fileAccess.attachments()}
