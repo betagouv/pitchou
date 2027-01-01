@@ -41,7 +41,7 @@ export function captureNativeEdits(
   const values = nativeEditValues(model);
   const map = model.projectMap;
   return (choice: CompanyDetailsChoice) =>
-    (submittedChoice !== "" && submittedChoice !== choice) ||
+    (submittedChoice !== "" && choice !== "" && submittedChoice !== choice) ||
     values !== nativeEditValues(model) ||
     !sameMap(map, model.projectMap);
 }

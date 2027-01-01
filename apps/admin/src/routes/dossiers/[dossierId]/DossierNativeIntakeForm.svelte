@@ -61,9 +61,12 @@
   let saveError = $state<string | null>(null);
   let showPorteurErrors = $state(false);
   let saving = false;
-  let companyDetailsChoice = $state<CompanyDetailsChoice>("");
+  const sourceSiret = $derived(porteurEntreprise(detail)?.siret);
+  let decision = $state<{ source?: string; choice: CompanyDetailsChoice }>({ choice: "" });
+  // A pending save can change which company's details would be copied.
+  const companyChoice = $derived(decision.source === sourceSiret ? decision.choice : "");
   let checkEdits = $state<ReturnType<typeof captureNativeEdits> | null>(null);
-  const hasPendingEdits = $derived(checkEdits?.(companyDetailsChoice));
+  const hasPendingEdits = $derived(checkEdits?.(decision.choice));
   const hasPendingFiles = $derived(
     !!selectedSpeciesFile(model) || selectedDossierAttachmentFiles(model).length > 0,
   );
@@ -99,7 +102,7 @@
       document.querySelector<HTMLElement>(`#${CSS.escape(invalidField)}`)?.focus();
       return;
     }
-    if (legalSiretChanged && !companyDetailsChoice) {
+    if (legalSiretChanged && !companyChoice) {
       saveError = "Indiquez si les informations de l'entreprise doivent être conservées.";
       return;
     }
@@ -112,10 +115,10 @@
       const { payload, relations, speciesFile, attachments } = buildNativeEditPayload(
         model,
         detail,
-        companyDetailsChoice,
+        companyChoice,
         initialRelations,
       );
-      const changed = captureNativeEdits(model, legalSiretChanged ? companyDetailsChoice : "");
+      const changed = captureNativeEdits(model, legalSiretChanged ? companyChoice : "");
       const resetFiles = captureDossierFileReset(model);
       // Reset unchanged native pickers without remounting the form and losing newer selections.
       const inputs = Array.from(
@@ -177,9 +180,9 @@
     {activiteCodeByLabel}
     showAdminSection={false}
     showFirstSectionTopBorder={false}
-    originalLegalSiret={porteurEntreprise(detail)?.siret}
-    {companyDetailsChoice}
-    onCompanyDetailsChoice={(choice) => (companyDetailsChoice = choice)}
+    originalLegalSiret={sourceSiret}
+    companyDetailsChoice={companyChoice}
+    onCompanyDetailsChoice={(choice) => (decision = { source: sourceSiret, choice })}
     {showPorteurErrors}
     {existingSpeciesFiles}
     {existingAttachments}

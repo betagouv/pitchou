@@ -23,6 +23,13 @@
   const legalSiretChanged = $derived(
     !!originalLegalSiret && originalLegalSiret !== model.legalSiret.replaceAll(" ", ""),
   );
+
+  function changeSiret(value: string) {
+    if (value.replaceAll(" ", "") !== model.legalSiret.replaceAll(" ", "")) {
+      onCompanyDetailsChoice("");
+    }
+    model.legalSiret = value;
+  }
 </script>
 
 <div class="flex flex-col gap-6 fr-mb-3w">
@@ -43,7 +50,7 @@
       required
       aria-invalid={siretError ? true : undefined}
       aria-describedby={siretError ? "legal-siret-error" : undefined}
-      bind:value={model.legalSiret}
+      bind:value={() => model.legalSiret, changeSiret}
     />
     {#if siretError}
       <p class="fr-error-text" id="legal-siret-error">{siretError}</p>
