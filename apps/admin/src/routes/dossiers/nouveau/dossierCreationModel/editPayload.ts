@@ -16,6 +16,36 @@ export function selectedSpeciesFile(model: DossierCreationModel): File | null {
   return showsSpeciesSection(model) ? model.speciesFile : null;
 }
 
+function nativeEditValues(model: DossierCreationModel) {
+  const { name, depot_date, columns, relations } = buildCreationPayload(model);
+  return JSON.stringify([name, depot_date, { ...columns, projet_map: undefined }, relations]);
+}
+
+// Map edits replace the collection. Editing a description keeps the original geometry.
+function sameMap(a: DossierCreationModel["projectMap"], b: DossierCreationModel["projectMap"]) {
+  if (a === b) return true;
+  if (!a || !b || a.features.length !== b.features.length) return false;
+  return a.features.every((feature, index) => {
+    const other = b.features[index];
+    if (feature === other) return true;
+    if (feature.geometry !== other.geometry)
+      return JSON.stringify(feature) === JSON.stringify(other);
+    return JSON.stringify(feature.properties) === JSON.stringify(other.properties);
+  });
+}
+
+export function captureNativeEdits(
+  model: DossierCreationModel,
+  submittedChoice: CompanyDetailsChoice,
+) {
+  const values = nativeEditValues(model);
+  const map = model.projectMap;
+  return (choice: CompanyDetailsChoice) =>
+    (submittedChoice !== "" && submittedChoice !== choice) ||
+    values !== nativeEditValues(model) ||
+    !sameMap(map, model.projectMap);
+}
+
 /**
  * Assembles the columns, relations (only when they changed) and files of the edit form.
  * Throws when a file exceeds the upload size limit.

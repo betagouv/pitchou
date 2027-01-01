@@ -16,6 +16,7 @@
     buildCreationPayload,
     buildNativeEditPayload,
     captureDossierFileReset,
+    captureNativeEdits,
     createDossierCreationModelFromDetail,
     hasLegalSiretChanged,
     legalSiretError,
@@ -60,11 +61,12 @@
   let saveError = $state<string | null>(null);
   let showPorteurErrors = $state(false);
   let saving = false;
-  let showPendingFiles = $state(false);
+  let companyDetailsChoice = $state<CompanyDetailsChoice>("");
+  let checkEdits = $state<ReturnType<typeof captureNativeEdits> | null>(null);
+  const hasPendingEdits = $derived(checkEdits?.(companyDetailsChoice));
   const hasPendingFiles = $derived(
     !!selectedSpeciesFile(model) || selectedDossierAttachmentFiles(model).length > 0,
   );
-  let companyDetailsChoice = $state<CompanyDetailsChoice>("");
   const legalSiretChanged = $derived(
     model.demandeurType === "personne_morale" && hasLegalSiretChanged(detail, model.legalSiret),
   );
@@ -102,7 +104,7 @@
       return;
     }
     saving = true;
-    showPendingFiles = false;
+    checkEdits = null;
     onSavingChange(true);
     const confirmSaved = pageHeader.beginSave("Dossier enregistré");
     saveError = null;
@@ -113,6 +115,7 @@
         companyDetailsChoice,
         initialRelations,
       );
+      const changed = captureNativeEdits(model, legalSiretChanged ? companyDetailsChoice : "");
       const resetFiles = captureDossierFileReset(model);
       // Reset unchanged native pickers without remounting the form and losing newer selections.
       const inputs = Array.from(
@@ -126,8 +129,11 @@
       }
       initialRelations = structuredClone(relations);
       onSaved(updated);
-      if (hasPendingFiles) showPendingFiles = true;
-      else confirmSaved();
+      checkEdits = changed;
+      if (!hasPendingEdits && !hasPendingFiles) {
+        checkEdits = null;
+        confirmSaved();
+      }
     } catch (error) {
       saveError = error instanceof Error ? error.message : String(error);
     } finally {
@@ -181,9 +187,15 @@
 
   {#if saveError}
     <div class="fr-alert fr-alert--error fr-alert--sm" role="alert"><p>{saveError}</p></div>
-  {:else if showPendingFiles && hasPendingFiles}
-    <p class="fr-alert fr-alert--info fr-alert--sm" role="status">
-      Cliquez sur « Enregistrer » pour joindre les nouveaux fichiers au dossier.
+  {:else if checkEdits && (hasPendingEdits || hasPendingFiles)}
+    <p
+      class="fr-alert fr-alert--info fr-alert--sm sticky bottom-0 z-20 bg-[var(--background-default-grey)]"
+      role="status"
+    >
+      {#if hasPendingEdits}Vos dernières modifications ne sont pas enregistrées.{/if}
+      {hasPendingFiles
+        ? "Cliquez sur « Enregistrer » pour joindre les nouveaux fichiers au dossier."
+        : "Cliquez à nouveau sur « Enregistrer »."}
     </p>
   {/if}
 </form>
