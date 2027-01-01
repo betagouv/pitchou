@@ -146,17 +146,33 @@ export function selectedDossierAttachmentFiles(model: DossierCreationModel): Fil
   ];
 }
 
-export function clearSelectedDossierFiles(model: DossierCreationModel): void {
-  model.speciesFile = null;
-  model.purposeFiles = [];
-  model.previousAssessmentFiles = [];
-  model.mortalityMeasureFiles = [];
-  model.windFarmPlanFiles = [];
-  model.eolienProtocolFiles = [];
-  for (const intervenant of model.scientifiqueIntervenants) intervenant.cvFiles = [];
-  model.completeDossierFiles = [];
-  model.noDerogationArgumentFiles = [];
-  model.supplementalFiles = [];
+const attachmentFields = [
+  "purposeFiles",
+  "previousAssessmentFiles",
+  "mortalityMeasureFiles",
+  "windFarmPlanFiles",
+  "eolienProtocolFiles",
+  "completeDossierFiles",
+  "noDerogationArgumentFiles",
+  "supplementalFiles",
+] as const;
+
+// Each picker and drop zone replaces its array. A new selection can have the same filenames.
+export function captureDossierFileReset(model: DossierCreationModel) {
+  const species = model.speciesFile;
+  const selections = new Set([
+    ...attachmentFields.map((field) => model[field]),
+    ...model.scientifiqueIntervenants.map(({ cvFiles }) => cvFiles),
+  ]);
+  return () => {
+    if (model.speciesFile === species) model.speciesFile = null;
+    for (const field of attachmentFields) {
+      if (selections.has(model[field])) model[field] = [];
+    }
+    for (const person of model.scientifiqueIntervenants) {
+      if (selections.has(person.cvFiles)) person.cvFiles = [];
+    }
+  };
 }
 
 export function suggestedMotifDerogation(model: DossierCreationModel): string {

@@ -15,12 +15,13 @@
   import {
     buildCreationPayload,
     buildNativeEditPayload,
-    clearSelectedDossierFiles,
+    captureDossierFileReset,
     createDossierCreationModelFromDetail,
     hasLegalSiretChanged,
     legalSiretError,
     porteurEntreprise,
     mergeDossierRelationsForEdit,
+    selectedDossierAttachmentFiles,
     type CompanyDetailsChoice,
   } from "../nouveau/dossierCreationModel.ts";
   import DossierAdminFiles from "./DossierAdminFiles.svelte";
@@ -57,7 +58,11 @@
   );
   let saveError = $state<string | null>(null);
   let showPorteurErrors = $state(false);
-  let formVersion = $state(0);
+  let saving = false;
+  let showPendingFiles = $state(false);
+  const hasPendingFiles = $derived(
+    !!model.speciesFile || selectedDossierAttachmentFiles(model).length > 0,
+  );
   let companyDetailsChoice = $state<CompanyDetailsChoice>("");
   const legalSiretChanged = $derived(
     model.demandeurType === "personne_morale" && hasLegalSiretChanged(detail, model.legalSiret),
@@ -79,8 +84,9 @@
     return null;
   }
 
-  async function save(event: SubmitEvent) {
+  async function save(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
     event.preventDefault();
+    if (saving) return;
     const invalidField = invalidPorteurField();
     if (invalidField) {
       // Shown under each invalid field, with the focus on the first one.
@@ -94,6 +100,8 @@
       saveError = "Indiquez si les informations de l'entreprise doivent être conservées.";
       return;
     }
+    saving = true;
+    showPendingFiles = false;
     onSavingChange(true);
     const confirmSaved = pageHeader.beginSave("Dossier enregistré");
     saveError = null;
@@ -104,20 +112,30 @@
         companyDetailsChoice,
         initialRelations,
       );
+      const resetFiles = captureDossierFileReset(model);
+      // Reset unchanged native pickers without remounting the form and losing newer selections.
+      const inputs = Array.from(
+        event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="file"]'),
+        (input) => ({ input, files: input.files }),
+      );
       const updated = await updateDossier(
         detail.dossier.id,
         payload,
         model.speciesFile,
         attachments,
       );
-      clearSelectedDossierFiles(model);
+      resetFiles();
+      for (const { input, files } of inputs) {
+        if (input.files === files) input.value = "";
+      }
       initialRelations = structuredClone(relations);
-      formVersion += 1;
       onSaved(updated);
-      confirmSaved();
+      if (hasPendingFiles) showPendingFiles = true;
+      else confirmSaved();
     } catch (error) {
       saveError = error instanceof Error ? error.message : String(error);
     } finally {
+      saving = false;
       onSavingChange(false);
     }
   }
@@ -149,25 +167,27 @@
     {/if}
   {/snippet}
 
-  {#key formVersion}
-    <DossierCreationAdminSection {model} showPhase={false} />
-    <DossierIntakeFields
-      {model}
-      {activites}
-      {activiteEntries}
-      {activiteCodeByLabel}
-      showAdminSection={false}
-      showFirstSectionTopBorder={false}
-      originalLegalSiret={porteurEntreprise(detail)?.siret}
-      {companyDetailsChoice}
-      onCompanyDetailsChoice={(choice) => (companyDetailsChoice = choice)}
-      {showPorteurErrors}
-      {existingSpeciesFiles}
-      {existingAttachments}
-    />
-  {/key}
+  <DossierCreationAdminSection {model} showPhase={false} />
+  <DossierIntakeFields
+    {model}
+    {activites}
+    {activiteEntries}
+    {activiteCodeByLabel}
+    showAdminSection={false}
+    showFirstSectionTopBorder={false}
+    originalLegalSiret={porteurEntreprise(detail)?.siret}
+    {companyDetailsChoice}
+    onCompanyDetailsChoice={(choice) => (companyDetailsChoice = choice)}
+    {showPorteurErrors}
+    {existingSpeciesFiles}
+    {existingAttachments}
+  />
 
   {#if saveError}
     <div class="fr-alert fr-alert--error fr-alert--sm" role="alert"><p>{saveError}</p></div>
+  {:else if showPendingFiles && hasPendingFiles}
+    <p class="fr-alert fr-alert--info fr-alert--sm" role="status">
+      Cliquez sur « Enregistrer » pour joindre les nouveaux fichiers au dossier.
+    </p>
   {/if}
 </form>

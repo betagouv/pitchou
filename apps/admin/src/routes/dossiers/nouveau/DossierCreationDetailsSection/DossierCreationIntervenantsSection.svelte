@@ -41,7 +41,7 @@
     <h4>Qualification des intervenants</h4>
 
     <div class="flex flex-col gap-4">
-      {#each model.scientifiqueIntervenants as intervenant, index (index)}
+      {#each model.scientifiqueIntervenants as intervenant, index (intervenant)}
         <details class="border border-[color:var(--border-default-grey)]" open>
           <summary
             class="fr-p-3w bg-[var(--background-contrast-blue-france)] text-[color:var(--text-action-high-blue-france)] cursor-pointer"
