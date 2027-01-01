@@ -22,12 +22,16 @@
   let assignments = $state<GroupAssignment[]>([]);
   let saving = $state(false);
   let adding = $state(false);
+  // An automatic match can disappear while its manual override is being drafted.
+  let editing = $state<Record<string, boolean>>({});
   $effect(() => {
     assignments = initial;
   });
   const visible = $derived(
     assignments
-      .filter((group) => group.assigned || group.automatic || group.mode !== "auto")
+      .filter(
+        (group) => group.assigned || group.automatic || group.mode !== "auto" || editing[group.id],
+      )
       .sort((a, b) => Number(b.assigned) - Number(a.assigned)),
   );
   const available = $derived(assignments.filter((group) => !visible.includes(group)));
@@ -81,6 +85,7 @@
       {#each visible as group (group.id)}
         <AssignmentRow
           {group}
+          bind:editing={editing[group.id]}
           {activityLabels}
           {saving}
           editable={can("groups:manage")}

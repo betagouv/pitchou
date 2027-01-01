@@ -9,18 +9,19 @@
 
   let {
     group,
+    editing = $bindable(),
     activityLabels,
     saving,
     editable,
     onSave,
   }: {
     group: GroupAssignment;
+    editing?: boolean;
     activityLabels: Record<string, string>;
     saving: boolean;
     editable: boolean;
     onSave: (mode: AssignmentMode, level: AccessLevel) => Promise<void>;
   } = $props();
-  let editing = $state(false);
 </script>
 
 <article class="access-row" aria-label={group.name}>
