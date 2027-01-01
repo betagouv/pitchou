@@ -6,42 +6,49 @@
   type Props = {
     section: GroupeSection;
     onSelect: (item: ActiviteWithLabels) => void;
-    onUpdateGroupe: (code: string, label: string, color: string) => Promise<void>;
+    onUpdateGroupe: (
+      code: string,
+      label: string,
+      color: string,
+      isCurrent: () => boolean,
+    ) => Promise<void>;
   };
 
   let { section, onSelect, onUpdateGroupe }: Props = $props();
 
   const HEX_COLOR = /^#[0-9a-f]{6}$/u;
 
-  let editing = $state(false);
-  let draftLabel = $state("");
-  let draftColor = $state("");
-  let busy = $state(false);
+  // Each edit owns only the fields the admin changed. Untouched fields follow the last save.
+  type Draft = { label?: string; color?: string };
+  let editing = $state<Draft | null>(null);
+  let saving = $state.raw<Draft | null>(null);
+  const draftLabel = $derived(editing?.label ?? section.groupe.label);
+  const draftColor = $derived(editing?.color ?? section.groupe.color);
 
   const normalizedColor = $derived(draftColor.trim().toLowerCase());
   const colorValid = $derived(HEX_COLOR.test(normalizedColor));
 
   function startEditing() {
-    draftLabel = section.groupe.label;
-    draftColor = section.groupe.color;
-    editing = true;
+    editing = {};
   }
 
   async function saveGroupe() {
     const label = draftLabel.trim();
-    if (!label || !colorValid) return;
+    if (saving || !editing || !label || !colorValid) return;
     if (label === section.groupe.label && normalizedColor === section.groupe.color) {
-      editing = false;
+      editing = null;
       return;
     }
-    busy = true;
+    const draft = editing;
+    const isCurrent = () => editing === draft;
+    saving = draft;
     try {
-      await onUpdateGroupe(section.groupe.code, label, normalizedColor);
-      editing = false;
+      await onUpdateGroupe(section.groupe.code, label, normalizedColor, isCurrent);
+      if (isCurrent()) editing = null;
     } catch {
       // The page displays the error; the header stays in edit mode for another try.
     } finally {
-      busy = false;
+      saving = null;
     }
   }
 </script>
@@ -55,6 +62,7 @@
     class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--border-default-grey)] px-4 py-3"
   >
     {#if editing}
+      {@const draft = editing}
       <form
         class="flex grow flex-wrap items-center gap-2"
         onsubmit={(event) => {
@@ -66,32 +74,37 @@
           class="fr-input max-w-[24rem]"
           type="text"
           aria-label="Nouveau nom du groupe"
-          bind:value={draftLabel}
+          disabled={saving === editing}
+          value={draftLabel}
+          oninput={(event) => (draft.label = event.currentTarget.value)}
         />
         <input
           type="color"
           class="size-10 shrink-0 cursor-pointer rounded border border-solid border-[color:var(--border-default-grey)] bg-transparent p-0.5"
           aria-label="Couleur du groupe"
+          disabled={saving === editing}
           value={colorValid ? normalizedColor : section.groupe.color}
-          oninput={(event) => (draftColor = event.currentTarget.value)}
+          oninput={(event) => (draft.color = event.currentTarget.value)}
         />
         <input
           class="fr-input w-28"
           type="text"
           aria-label="Code hexadécimal de la couleur du groupe"
-          bind:value={draftColor}
+          disabled={saving === editing}
+          value={draftColor}
+          oninput={(event) => (draft.color = event.currentTarget.value)}
         />
         <button
           type="submit"
           class="fr-btn fr-btn--sm"
-          disabled={busy || !draftLabel.trim() || !colorValid}
+          disabled={!!saving || !draftLabel.trim() || !colorValid}
         >
           Enregistrer
         </button>
         <button
           type="button"
           class="fr-btn fr-btn--sm fr-btn--secondary"
-          onclick={() => (editing = false)}
+          onclick={() => (editing = null)}
         >
           Annuler
         </button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import Select from "@pitchou/ui/Select.svelte";
   import type { SelectOption } from "@pitchou/ui/Select/options.ts";
   import Modal from "#lib/components/Modal.svelte";
@@ -6,7 +7,7 @@
   type Props = {
     groupeOptions: SelectOption<string>[];
     onClose: () => void;
-    onCreate: (label: string, groupeCode: string) => Promise<void>;
+    onCreate: (label: string, groupeCode: string, isCurrent: () => boolean) => Promise<void>;
   };
 
   let { groupeOptions, onClose, onCreate }: Props = $props();
@@ -15,15 +16,19 @@
   let groupeCode = $state("");
   let busy = $state(false);
   let submitError = $state<string | null>(null);
+  let mounted = true;
+  onDestroy(() => {
+    mounted = false;
+  });
 
   async function submit() {
     const trimmed = label.trim();
-    if (!trimmed || !groupeCode) return;
+    if (busy || !trimmed || !groupeCode) return;
     busy = true;
     submitError = null;
     try {
-      await onCreate(trimmed, groupeCode);
-      onClose();
+      await onCreate(trimmed, groupeCode, () => mounted);
+      if (mounted) onClose();
     } catch (error) {
       submitError = error instanceof Error ? error.message : String(error);
     } finally {
@@ -48,7 +53,13 @@
         venant de Démarches Numériques.
       </span>
     </label>
-    <input id="add-activite-label" class="fr-input fr-mt-1w" type="text" bind:value={label} />
+    <input
+      id="add-activite-label"
+      class="fr-input fr-mt-1w"
+      type="text"
+      bind:value={label}
+      disabled={busy}
+    />
 
     <label class="fr-label fr-mt-2w" for="add-activite-groupe">Groupe thématique</label>
     <Select
@@ -56,6 +67,7 @@
       class="fr-mt-1w"
       placeholder="Sélectionner un groupe"
       options={groupeOptions}
+      disabled={busy}
       bind:value={groupeCode}
     />
 
