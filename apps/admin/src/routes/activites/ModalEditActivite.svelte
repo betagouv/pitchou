@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import Select from "@pitchou/ui/Select.svelte";
   import type { SelectEntry, SelectOption } from "@pitchou/ui/Select/options.ts";
   import { activiteIconUrl } from "@pitchou/ui/activites/activiteIcon.ts";
@@ -11,7 +12,8 @@
     color: string;
     activiteEntries: SelectEntry<string>[];
     groupeOptions: SelectOption<string>[];
-    onRename: (code: string, label: string) => Promise<void>;
+    renaming: boolean;
+    onRename: (code: string, label: string, isCurrent: () => boolean) => Promise<void>;
     onReassign: (label: string, activiteCode: string) => Promise<void>;
     onMoveActivite: (code: string, groupeCode: string) => Promise<void>;
     onClose: () => void;
@@ -22,14 +24,19 @@
     color,
     activiteEntries,
     groupeOptions,
+    renaming,
     onRename,
     onReassign,
     onMoveActivite,
     onClose,
   }: Props = $props();
 
-  // svelte-ignore state_referenced_locally
-  let draftLabel = $state(item.activite.label);
+  let mounted = true;
+  onDestroy(() => {
+    mounted = false;
+  });
+  let editedLabel = $state<string>();
+  const draftLabel = $derived(editedLabel ?? item.activite.label);
   let busy = $state(false);
 
   /** Serializes the mutations and keeps the controls disabled while one is running. */
@@ -45,7 +52,7 @@
   }
 
   const renameDisabled = $derived(
-    busy || !draftLabel.trim() || draftLabel.trim() === item.activite.label,
+    busy || renaming || !draftLabel.trim() || draftLabel.trim() === item.activite.label,
   );
   // The accept column only exists when a row needs it, so the selects otherwise reach the edge.
   const hasFlaggedLabels = $derived(item.labels.some(({ needs_review }) => needs_review));
@@ -67,9 +74,14 @@
     </div>
 
     <form
+      aria-busy={renaming}
       onsubmit={(event) => {
         event.preventDefault();
-        run(() => onRename(item.activite.code, draftLabel.trim()));
+        if (renameDisabled) return;
+        run(async () => {
+          await onRename(item.activite.code, draftLabel.trim(), () => mounted);
+          editedLabel = undefined;
+        });
       }}
     >
       <label class="fr-label" for="edit-activite-label">
@@ -81,7 +93,9 @@
           id="edit-activite-label"
           class="fr-input !mt-0 grow"
           type="text"
-          bind:value={draftLabel}
+          value={draftLabel}
+          oninput={(event) => (editedLabel = event.currentTarget.value)}
+          disabled={busy}
         />
         <button type="submit" class="fr-btn shrink-0" disabled={renameDisabled}>Renommer</button>
       </div>

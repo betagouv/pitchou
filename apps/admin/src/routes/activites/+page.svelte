@@ -1,5 +1,6 @@
 <script lang="ts">
-  import PageHelp from "#lib/components/PageHelp.svelte";
+  import ActivitesHelp from "./ActivitesHelp.svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import { can } from "#lib/access.svelte.ts";
   import { onMount } from "svelte";
   import Loader from "@pitchou/ui/Loader.svelte";
@@ -102,6 +103,22 @@
     }, isCurrent);
   }
 
+  const pendingRenames = new SvelteSet<string>();
+  async function onRename(code: string, label: string, isCurrent: () => boolean) {
+    if (pendingRenames.has(code)) return;
+    pendingRenames.add(code);
+    try {
+      await applyLabelChange(async () => {
+        await renameActivite(code, label);
+        // Keep the confirmed name even if the subsequent reload fails.
+        const activity = referentiel.activites.find((item) => item.code === code);
+        if (activity) activity.label = label;
+      }, isCurrent);
+    } finally {
+      pendingRenames.delete(code);
+    }
+  }
+
   const onMoveActivite = (code: string, groupeCode: string) =>
     apply(() => moveActiviteToGroupe(code, groupeCode));
   const onUpdateGroupe = (code: string, label: string, color: string, isCurrent: () => boolean) =>
@@ -138,28 +155,7 @@
 {:else}
   <!-- Single column with the same gap as the view padding (p-2 on <main>). -->
   <div class="admin-stack">
-    <PageHelp title="Activités et libellés">
-      <ul class="!m-0 list-disc !pl-5 text-sm">
-        <li>
-          Chaque dossier porte un libellé « Activité principale » saisi dans Démarches Numériques.
-        </li>
-        <li>
-          Ces libellés sont rattachés à une <strong>activité Pitchou</strong> : quand un libellé est renommé
-          côté Démarches Numériques, rattachez le nouveau libellé à l'activité existante pour que les
-          dossiers restent regroupés.
-        </li>
-        <li>
-          Les activités sont classées dans des <strong>groupes thématiques</strong> colorés. Cliquez sur
-          une activité pour la renommer, gérer ses libellés ou changer son groupe.
-        </li>
-      </ul>
-
-      <p class="fr-mt-2w">
-        Le bouton + ajoute une activité. Les libellés à vérifier correspondent aux rattachements à
-        contrôler après une synchronisation. Les modifications du référentiel s'appliquent au
-        regroupement des dossiers existants.
-      </p>
-    </PageHelp>
+    <ActivitesHelp />
 
     {#if actionError}
       <div
@@ -189,7 +185,8 @@
       color={selectedColor}
       {activiteEntries}
       {groupeOptions}
-      onRename={(code, label) => applyLabelChange(() => renameActivite(code, label))}
+      renaming={pendingRenames.has(selectedItem.activite.code)}
+      {onRename}
       onReassign={(label, code) => applyLabelChange(() => reassignActiviteLabel(label, code))}
       {onMoveActivite}
       onClose={() => (selectedCode = null)}
