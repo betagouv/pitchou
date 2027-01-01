@@ -6,6 +6,13 @@ import { E2E_ADMIN_BASE_URL } from "../setup/e2e-global.ts";
 
 const windActivity = "Production énergie renouvelable - Éolien -  Suivi mortalité";
 
+const attachmentInputs = [
+  "wind-farm-plan-files",
+  "eolien-protocol-files",
+  "intervenant-cv-0",
+  "supplemental-files",
+];
+
 for (const permission of ["admin:dossiers:species", "admin:dossiers:files"] as const) {
   test(`dossier upload controls respect ${permission} independently`, async ({
     page,
@@ -31,12 +38,7 @@ for (const permission of ["admin:dossiers:species", "admin:dossiers:files"] as c
     await page.goto(E2E_ADMIN_BASE_URL + "/dossiers/" + dossier.id);
     await page.locator('label[for="scientific-request-type-0"]').click();
     const attachments = permission === "admin:dossiers:files";
-    for (const id of [
-      "wind-farm-plan-files",
-      "eolien-protocol-files",
-      "intervenant-cv-0",
-      "supplemental-files",
-    ]) {
+    for (const id of attachmentInputs) {
       const input = page.locator("#" + id);
       const zone = page.locator("[role=group]").filter({ has: input });
       await zone.evaluate((element, name) => {
@@ -87,4 +89,52 @@ test("dossier creation includes file selection without separate edit permissions
     buffer: Buffer.from("%PDF-1.4"),
   });
   await expect(page.getByText("plan.pdf", { exact: true })).toBeVisible();
+});
+
+test("dropping text keeps pending attachments through save and reload", async ({
+  page,
+  db,
+  loginAs,
+}) => {
+  const admin = await createInstructeurWithCapToGroup(db);
+  await db("auth_permission_bundle").insert({ user_id: admin.id, bundle: "administrateur" });
+  const dossier = await createDossier(db, {
+    source: "pitchou",
+    demarche_number: null,
+    primary_department: "75",
+    main_activite: windActivity,
+  });
+  await loginAs(admin.codeAcces);
+  await page.goto(E2E_ADMIN_BASE_URL + "/dossiers/" + dossier.id);
+  await page.locator('label[for="demandeur-physical"]').click();
+  await page.locator("#physical-last-name").fill("Martin");
+  await page.locator("#physical-first-names").fill("Camille");
+
+  for (const id of attachmentInputs) {
+    const input = page.locator("#" + id);
+    const name = id + ".pdf";
+    await input.setInputFiles({
+      name,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4"),
+    });
+    const selection = page.getByText(name, { exact: true });
+    await expect(selection).toBeVisible();
+    await page
+      .locator("[role=group]")
+      .filter({ has: input })
+      .evaluate((zone) => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.setData("text/plain", "Texte déplacé");
+        zone.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer }));
+      });
+    await expect(selection).toBeVisible();
+  }
+  const header = page.locator("header.sticky");
+  await header.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(header.getByRole("status")).toHaveText("Dossier enregistré");
+  await page.reload();
+  for (const id of attachmentInputs) {
+    await expect(page.getByRole("cell", { name: id + ".pdf", exact: true })).toHaveCount(1);
+  }
 });
