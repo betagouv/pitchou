@@ -25,7 +25,7 @@
   } from "./activitesModel.ts";
   import GroupeSection from "./GroupeSection.svelte";
   import ModalAddActivite from "./ModalAddActivite.svelte";
-  import ModalEditActivite from "./ModalEditActivite.svelte";
+  import ModalEditActivite, { type ActivityEdit } from "./ModalEditActivite.svelte";
   import ReviewAlert from "./ReviewAlert.svelte";
 
   type Etat = "chargement" | "autorise" | "refuse";
@@ -43,18 +43,14 @@
   const toReview = $derived(labelsToReview(referentiel));
   // Re-derived from the reloaded referentiel, so the open modal reflects every mutation.
   const selectedItem = $derived(
-    sections
-      .flatMap(({ activites: items }) => items)
-      .find(({ activite }) => activite.code === selectedCode) ?? null,
+    sections.flatMap((s) => s.activites).find((item) => item.activite.code === selectedCode),
   );
   const selectedColor = $derived(
     referentiel.groupes.find(({ code }) => code === selectedItem?.activite.groupe_code)?.color ??
       "#eeeeee",
   );
 
-  async function load() {
-    etat = "chargement";
-    loadError = null;
+  onMount(async () => {
     try {
       // Always fresh: this page is where labels registered by a DN sync get reviewed.
       referentiel = await reloadActiviteReferentiel();
@@ -63,13 +59,11 @@
       if (!(e instanceof AccessDeniedError)) loadError = e instanceof Error ? e.message : String(e);
       etat = "refuse";
     }
-  }
-
-  onMount(load);
+  });
 
   // Always refresh the list, but only report the result for the originating form.
   let refreshId = 0;
-  async function apply(mutation: () => Promise<void>, isCurrent = () => true) {
+  async function apply(mutation: () => Promise<void>, isCurrent: () => boolean) {
     actionError = null;
     const confirmSaved = pageHeader.beginSave();
     try {
@@ -96,31 +90,39 @@
   }
 
   // Creating or renaming an activity can also adopt a pending DN label and reroute dossiers.
-  function applyLabelChange(mutation: () => Promise<void>, isCurrent?: () => boolean) {
+  function applyLabelChange(mutation: () => Promise<void>, isCurrent: () => boolean) {
     return apply(async () => {
       await mutation();
       await refreshAfterDossierEdit();
     }, isCurrent);
   }
 
-  const pendingRenames = new SvelteSet<string>();
-  async function onRename(code: string, label: string, isCurrent: () => boolean) {
-    if (pendingRenames.has(code)) return;
-    pendingRenames.add(code);
+  const pendingEdits = new SvelteSet<string>();
+  async function onEdit(code: string, edit: ActivityEdit, isCurrent: () => boolean) {
+    if (pendingEdits.has(code)) return;
+    pendingEdits.add(code);
     try {
-      await applyLabelChange(async () => {
-        await renameActivite(code, label);
-        // Keep the confirmed name even if the subsequent reload fails.
+      const save = edit.type === "move" ? apply : applyLabelChange;
+      await save(async () => {
+        // Keep confirmed changes visible even if the subsequent reload fails.
+        if (edit.type === "reassign") {
+          await reassignActiviteLabel(edit.label, edit.activiteCode);
+          const row = referentiel.labels.find((item) => item.label === edit.label);
+          if (row) Object.assign(row, { activite_code: edit.activiteCode, needs_review: false });
+          return;
+        }
+        if (edit.type === "move") await moveActiviteToGroupe(code, edit.groupeCode);
+        else await renameActivite(code, edit.label);
         const activity = referentiel.activites.find((item) => item.code === code);
-        if (activity) activity.label = label;
+        if (!activity) return;
+        if (edit.type === "move") activity.groupe_code = edit.groupeCode;
+        else activity.label = edit.label;
       }, isCurrent);
     } finally {
-      pendingRenames.delete(code);
+      pendingEdits.delete(code);
     }
   }
 
-  const onMoveActivite = (code: string, groupeCode: string) =>
-    apply(() => moveActiviteToGroupe(code, groupeCode));
   const onUpdateGroupe = (code: string, label: string, color: string, isCurrent: () => boolean) =>
     apply(async () => {
       await updateActiviteGroupe(code, label, color);
@@ -180,17 +182,17 @@
   </div>
 
   {#if selectedItem && can("admin:activites:manage")}
-    <ModalEditActivite
-      item={selectedItem}
-      color={selectedColor}
-      {activiteEntries}
-      {groupeOptions}
-      renaming={pendingRenames.has(selectedItem.activite.code)}
-      {onRename}
-      onReassign={(label, code) => applyLabelChange(() => reassignActiviteLabel(label, code))}
-      {onMoveActivite}
-      onClose={() => (selectedCode = null)}
-    />
+    {#key selectedItem.activite.code}
+      <ModalEditActivite
+        item={selectedItem}
+        color={selectedColor}
+        {activiteEntries}
+        {groupeOptions}
+        pending={pendingEdits.has(selectedItem.activite.code)}
+        {onEdit}
+        onClose={() => (selectedCode = null)}
+      />
+    {/key}
   {/if}
 
   {#if modalOpen && can("admin:activites:manage")}

@@ -1,3 +1,10 @@
+<script module lang="ts">
+  export type ActivityEdit =
+    | { type: "rename"; label: string }
+    | { type: "move"; groupeCode: string }
+    | { type: "reassign"; label: string; activiteCode: string };
+</script>
+
 <script lang="ts">
   import { onDestroy } from "svelte";
   import Select from "@pitchou/ui/Select.svelte";
@@ -12,24 +19,12 @@
     color: string;
     activiteEntries: SelectEntry<string>[];
     groupeOptions: SelectOption<string>[];
-    renaming: boolean;
-    onRename: (code: string, label: string, isCurrent: () => boolean) => Promise<void>;
-    onReassign: (label: string, activiteCode: string) => Promise<void>;
-    onMoveActivite: (code: string, groupeCode: string) => Promise<void>;
+    pending: boolean;
+    onEdit: (code: string, edit: ActivityEdit, isCurrent: () => boolean) => Promise<void>;
     onClose: () => void;
   };
 
-  let {
-    item,
-    color,
-    activiteEntries,
-    groupeOptions,
-    renaming,
-    onRename,
-    onReassign,
-    onMoveActivite,
-    onClose,
-  }: Props = $props();
+  let { item, color, activiteEntries, groupeOptions, pending, onEdit, onClose }: Props = $props();
 
   let mounted = true;
   onDestroy(() => {
@@ -39,11 +34,14 @@
   const draftLabel = $derived(editedLabel ?? item.activite.label);
   let busy = $state(false);
 
-  /** Serializes the mutations and keeps the controls disabled while one is running. */
-  async function run(mutation: () => Promise<void>) {
+  // A reopened editor can draft a name, but only one save per activity can run at a time.
+  const saving = $derived(busy || pending);
+  async function run(edit: ActivityEdit) {
+    if (saving) return;
     busy = true;
     try {
-      await mutation();
+      await onEdit(item.activite.code, edit, () => mounted);
+      if (edit.type === "rename") editedLabel = undefined;
     } catch {
       // The page displays the error and reloads the referentiel, resetting the controls.
     } finally {
@@ -52,7 +50,7 @@
   }
 
   const renameDisabled = $derived(
-    busy || renaming || !draftLabel.trim() || draftLabel.trim() === item.activite.label,
+    saving || !draftLabel.trim() || draftLabel.trim() === item.activite.label,
   );
   // The accept column only exists when a row needs it, so the selects otherwise reach the edge.
   const hasFlaggedLabels = $derived(item.labels.some(({ needs_review }) => needs_review));
@@ -74,14 +72,11 @@
     </div>
 
     <form
-      aria-busy={renaming}
+      aria-busy={saving}
       onsubmit={(event) => {
         event.preventDefault();
         if (renameDisabled) return;
-        run(async () => {
-          await onRename(item.activite.code, draftLabel.trim(), () => mounted);
-          editedLabel = undefined;
-        });
+        run({ type: "rename", label: draftLabel.trim() });
       }}
     >
       <label class="fr-label" for="edit-activite-label">
@@ -111,10 +106,9 @@
         class="fr-mt-1w"
         options={groupeOptions}
         value={item.activite.groupe_code}
-        disabled={busy}
+        disabled={saving}
         onChange={(groupeCode) => {
-          if (groupeCode !== item.activite.groupe_code)
-            run(() => onMoveActivite(item.activite.code, groupeCode));
+          if (groupeCode !== item.activite.groupe_code) run({ type: "move", groupeCode });
         }}
       />
     </div>
@@ -154,11 +148,11 @@
                 ariaLabel="Activité de rattachement pour « {label} »"
                 options={activiteEntries}
                 value={item.activite.code}
-                disabled={busy}
+                disabled={saving}
                 listPlacement={{ preferredHeight: 480, minWidth: 480 }}
                 onChange={(activiteCode) => {
                   if (activiteCode !== item.activite.code)
-                    run(() => onReassign(label, activiteCode));
+                    run({ type: "reassign", label, activiteCode });
                 }}
               />
               {#if needs_review}
@@ -166,10 +160,10 @@
                 <button
                   type="button"
                   class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline fr-icon-check-line justify-self-end"
-                  disabled={busy}
+                  disabled={saving}
                   title="Accepter ce rattachement"
                   aria-label="Accepter le rattachement de « {label} » à cette activité"
-                  onclick={() => run(() => onReassign(label, item.activite.code))}
+                  onclick={() => run({ type: "reassign", label, activiteCode: item.activite.code })}
                 ></button>
               {/if}
             </li>
