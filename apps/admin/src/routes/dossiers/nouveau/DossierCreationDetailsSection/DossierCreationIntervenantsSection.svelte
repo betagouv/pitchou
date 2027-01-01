@@ -82,12 +82,15 @@
                   if (event.dataTransfer) setCvFiles(index, [...event.dataTransfer.files]);
                 }}
               >
-                <span class="fr-icon-upload-line fr-icon--lg" aria-hidden="true"></span>
-                <p class="fr-mb-2w">Faites glisser et déposez vos fichiers ici</p>
-                <span class="fr-mx-2w">OU</span>
+                {#if fileAccess.attachments()}
+                  <span class="fr-icon-upload-line fr-icon--lg" aria-hidden="true"></span>
+                  <p class="fr-mb-2w">Faites glisser et déposez vos fichiers ici</p>
+                  <span class="fr-mx-2w">OU</span>
+                {/if}
                 <button
                   class="fr-btn fr-btn--secondary"
                   type="button"
+                  disabled={!fileAccess.attachments()}
                   onclick={() => document.getElementById(`intervenant-cv-${index}`)?.click()}
                   >Choisir des fichiers</button
                 >

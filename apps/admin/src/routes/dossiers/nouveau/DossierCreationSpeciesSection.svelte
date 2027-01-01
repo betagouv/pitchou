@@ -59,12 +59,13 @@
     </p>
 
     <div
-      class={`min-h-48 border-2 border-dashed flex flex-col items-center justify-center gap-3 fr-p-3w ${dragging ? "border-[color:var(--border-action-high-blue-france)] bg-[var(--background-action-low-blue-france)]" : "border-[color:var(--border-default-grey)]"}`}
+      class:min-h-48={fileAccess.species()}
+      class={`border-2 border-dashed flex flex-col items-center justify-center gap-3 fr-p-3w ${dragging ? "border-[color:var(--border-action-high-blue-france)] bg-[var(--background-action-low-blue-france)]" : "border-[color:var(--border-default-grey)]"}`}
       role="group"
       aria-label="Dépôt du fichier des espèces concernées"
       ondragover={(event) => {
         event.preventDefault();
-        dragging = true;
+        dragging = fileAccess.species();
       }}
       ondragleave={() => (dragging = false)}
       ondrop={(event) => {
@@ -73,12 +74,15 @@
         selectFile(event.dataTransfer?.files[0]);
       }}
     >
-      <span class="fr-icon-upload-2-line fr-icon--lg" aria-hidden="true"></span>
-      <p class="fr-mb-0">Faites glisser et déposez votre fichier ici</p>
-      <span>ou</span>
+      {#if fileAccess.species()}
+        <span class="fr-icon-upload-2-line fr-icon--lg" aria-hidden="true"></span>
+        <p class="fr-mb-0">Faites glisser et déposez votre fichier ici</p>
+        <span>ou</span>
+      {/if}
       <button
         class="fr-btn fr-btn--secondary"
         id="species-file-button"
+        disabled={!fileAccess.species()}
         type="button"
         aria-labelledby="species-file-label species-file-button"
         aria-describedby="species-file-hint"
