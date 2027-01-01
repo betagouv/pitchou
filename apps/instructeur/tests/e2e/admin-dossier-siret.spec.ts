@@ -35,11 +35,18 @@ test("the company details choice only applies to the selected SIRET", async ({ p
   const replacement = "98765432100003";
   await input.fill(replacement);
   await expect(keep).not.toBeChecked();
+  await page.locator("#urgent-contact-phone").focus();
   await save.click();
-  await expect(page.getByText(/Indiquez si les informations de l'entreprise/u)).toBeVisible();
+  const error = page.getByText(/Indiquez si les informations de l'entreprise/u);
+  await expect(error).toBeInViewport();
+  await expect(keep).toBeFocused();
+  await expect(keep).not.toBeChecked();
+  await expect(keep).toHaveAccessibleDescription(/Indiquez si les informations/u);
   expect(await db("entreprise").pluck("siret")).toEqual([SIRET]);
 
-  await page.locator('label[for="company-details-reset"]').click();
+  await page.keyboard.press("ArrowDown");
+  await expect(reset).toBeChecked();
+  await expect(error).toHaveCount(0);
   await input.fill(SIRET);
   await expect(reset).toHaveCount(0);
   await input.fill(replacement);
@@ -51,6 +58,29 @@ test("the company details choice only applies to the selected SIRET", async ({ p
   await page.reload();
   await expect(input).toHaveValue(replacement);
   await expect(keep).toHaveCount(0);
+});
+
+test("save points to the invalid SIRET before asking about company details", async ({ page }) => {
+  const input = page.locator("#legal-siret");
+  const error = page.locator("#company-details-error");
+  const save = page
+    .locator("header.sticky")
+    .getByRole("button", { name: "Enregistrer", exact: true });
+  await input.fill("1234");
+  await save.click();
+  await expect(input).toBeFocused();
+  await expect(error).toHaveCount(0);
+
+  await input.fill("98765432100003");
+  await error.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await save.click();
+  await expect(page.locator("#company-details-keep")).toBeFocused();
+  const tabs = page.getByRole("tablist", { name: "Administration du dossier" });
+  const bottom = await tabs.evaluate((element) => element.getBoundingClientRect().bottom);
+  expect(
+    await error.evaluate((element) => element.getBoundingClientRect().top),
+  ).toBeGreaterThanOrEqual(bottom);
+  await expect(error).toBeInViewport({ ratio: 1 });
 });
 
 for (const revert of [true, false]) {

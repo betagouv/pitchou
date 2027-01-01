@@ -20,6 +20,7 @@
   } = $props();
 
   const siretError = $derived(showErrors ? legalSiretError(model.legalSiret) : null);
+  const choiceMissing = $derived(showErrors && !siretError && !companyDetailsChoice);
   const legalSiretChanged = $derived(
     !!originalLegalSiret && originalLegalSiret !== model.legalSiret.replaceAll(" ", ""),
   );
@@ -66,6 +67,11 @@
         Voulez-vous conserver les informations actuelles de l'entreprise ou les réinitialiser pour
         le nouveau SIRET ?
       </p>
+      {#if choiceMissing}
+        <p class="fr-error-text fr-fieldset__element" id="company-details-error">
+          Indiquez si les informations de l'entreprise doivent être conservées.
+        </p>
+      {/if}
       <div class="fr-fieldset__element">
         <div class="fr-radio-group">
           <input
@@ -73,6 +79,8 @@
             type="radio"
             name="company-details-choice"
             value="keep"
+            required
+            aria-describedby={choiceMissing ? "company-details-error" : undefined}
             checked={companyDetailsChoice === "keep"}
             onchange={() => onCompanyDetailsChoice("keep")}
           />
@@ -88,6 +96,8 @@
             type="radio"
             name="company-details-choice"
             value="reset"
+            required
+            aria-describedby={choiceMissing ? "company-details-error" : undefined}
             checked={companyDetailsChoice === "reset"}
             onchange={() => onCompanyDetailsChoice("reset")}
           />

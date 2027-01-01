@@ -87,6 +87,7 @@
     if (model.demandeurType === "personne_morale" && legalSiretError(model.legalSiret)) {
       return "legal-siret";
     }
+    if (legalSiretChanged && !companyChoice) return "company-details-keep";
     return null;
   }
 
@@ -95,15 +96,14 @@
     if (saving) return;
     const invalidField = invalidPorteurField();
     if (invalidField) {
-      // Shown under each invalid field, with the focus on the first one.
+      // Show errors next to each invalid field and focus the first one.
       showPorteurErrors = true;
       saveError = null;
       await tick();
-      document.querySelector<HTMLElement>(`#${CSS.escape(invalidField)}`)?.focus();
-      return;
-    }
-    if (legalSiretChanged && !companyChoice) {
-      saveError = "Indiquez si les informations de l'entreprise doivent être conservées.";
+      const field = document.querySelector<HTMLElement>(`#${CSS.escape(invalidField)}`);
+      field?.focus();
+      // Keep the message above the radio clear of the sticky dossier tabs.
+      if (invalidField === "company-details-keep") field?.scrollIntoView({ block: "center" });
       return;
     }
     saving = true;
