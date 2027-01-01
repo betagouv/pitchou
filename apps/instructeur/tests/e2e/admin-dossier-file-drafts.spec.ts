@@ -128,13 +128,29 @@ test("a delayed dossier save keeps the next attachment for a separate save", asy
     await expect(feedback).toBeEmpty();
     await expect(input).toHaveValue(/carte\.pdf$/u);
 
-    await page.route(
-      endpoint,
-      (route) => route.fulfill({ status: 409, json: { message: "Enregistrement refusé" } }),
-      { times: 1 },
-    );
+    const message = "Enregistrement refusé. " + "Donnée invalide. ".repeat(100);
+    await page.route(endpoint, (route) => route.fulfill({ status: 409, json: { message } }), {
+      times: 1,
+    });
+    await page.locator("#urgent-contact-phone").focus();
     await save.click();
-    await expect(page.getByText("Enregistrement refusé")).toBeVisible();
+    const error = page.getByRole("alert").filter({ hasText: "Enregistrement refusé" });
+    await expect(error).toBeVisible();
+    await expect(error).toBeInViewport({ ratio: 1 });
+    await expect(error).toHaveAttribute("tabindex", "0");
+    await error.press("End");
+    await expect.poll(() => error.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    // Tab into a field that would otherwise be covered by the sticky error.
+    await page.locator("#physical-last-name").focus();
+    const firstNames = page.locator("#physical-first-names");
+    await firstNames.evaluate((element) => element.scrollIntoView({ block: "end" }));
+    await page.keyboard.press("Tab");
+    await expect(firstNames).toBeFocused();
+    const alertTop = await error.evaluate((element) => element.getBoundingClientRect().top);
+    expect(
+      await firstNames.evaluate((element) => element.getBoundingClientRect().bottom),
+    ).toBeLessThanOrEqual(alertTop);
+    await expect(feedback).toBeEmpty();
     await expect(draft).toBeVisible();
     await expect(input).toHaveValue(/carte\.pdf$/u);
 
@@ -142,6 +158,7 @@ test("a delayed dossier save keeps the next attachment for a separate save", asy
     await save.click();
     expect((await next).postDataJSON().uploads.attachments).toMatchObject([{ name: "carte.pdf" }]);
     await expect(feedback).toHaveText("Dossier enregistré");
+    await expect(error).toHaveCount(0);
     await expect(draft).toHaveCount(0);
     await expect(input).toHaveValue("");
     await expect(reminder).toHaveCount(0);

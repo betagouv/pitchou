@@ -27,6 +27,7 @@
     type CompanyDetailsChoice,
   } from "../nouveau/dossierCreationModel.ts";
   import DossierAdminFiles from "./DossierAdminFiles.svelte";
+  import DossierSaveFeedback from "./DossierSaveFeedback.svelte";
   setFileAccess({
     attachments: () => can("admin:dossiers:files"),
     species: () => can("admin:dossiers:species"),
@@ -94,11 +95,12 @@
   async function save(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
     event.preventDefault();
     if (saving) return;
+    const confirmSaved = pageHeader.beginSave("Dossier enregistré");
+    saveError = null;
     const invalidField = invalidPorteurField();
     if (invalidField) {
       // Show errors next to each invalid field and focus the first one.
       showPorteurErrors = true;
-      saveError = null;
       await tick();
       const field = document.querySelector<HTMLElement>(`#${CSS.escape(invalidField)}`);
       field?.focus();
@@ -109,8 +111,6 @@
     saving = true;
     checkEdits = null;
     onSavingChange(true);
-    const confirmSaved = pageHeader.beginSave("Dossier enregistré");
-    saveError = null;
     try {
       const { payload, relations, speciesFile, attachments } = buildNativeEditPayload(
         model,
@@ -146,7 +146,13 @@
   }
 </script>
 
-<form id={formId} class="dossier-form" style="overflow-anchor: none" novalidate onsubmit={save}>
+<form
+  id={formId}
+  class={["dossier-form", saveError && "[&_:focus]:scroll-mb-(--save-error-height)"]}
+  style="overflow-anchor: none; --save-error-height: 30dvh"
+  novalidate
+  onsubmit={save}
+>
   {#snippet existingSpeciesFiles()}
     {#if detail.especesImpactees}
       <DossierAdminFiles
@@ -188,17 +194,7 @@
     {existingAttachments}
   />
 
-  {#if saveError}
-    <div class="fr-alert fr-alert--error fr-alert--sm" role="alert"><p>{saveError}</p></div>
-  {:else if checkEdits && (hasPendingEdits || hasPendingFiles)}
-    <p
-      class="fr-alert fr-alert--info fr-alert--sm sticky bottom-0 z-20 bg-[var(--background-default-grey)]"
-      role="status"
-    >
-      {#if hasPendingEdits}Vos dernières modifications ne sont pas enregistrées.{/if}
-      {hasPendingFiles
-        ? "Cliquez sur « Enregistrer » pour joindre les nouveaux fichiers au dossier."
-        : "Cliquez à nouveau sur « Enregistrer »."}
-    </p>
+  {#if saveError || (checkEdits && (hasPendingEdits || hasPendingFiles))}
+    <DossierSaveFeedback {saveError} {hasPendingEdits} {hasPendingFiles} />
   {/if}
 </form>
