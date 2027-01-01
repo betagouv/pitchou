@@ -30,8 +30,12 @@
     }
   }
 
+  // Saves from successive dialogs can finish while an earlier refresh is still in flight.
+  let refreshId = 0;
   async function refresh() {
-    modifications = await loadModificationsEspecesAdmin();
+    const id = ++refreshId;
+    const rows = await loadModificationsEspecesAdmin();
+    if (id === refreshId) modifications = rows;
   }
 
   onMount(load);

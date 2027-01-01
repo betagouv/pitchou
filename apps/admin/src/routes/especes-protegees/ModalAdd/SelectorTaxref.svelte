@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import ListToolbar from "#lib/components/ListToolbar.svelte";
   import Loader from "@pitchou/ui/Loader.svelte";
   import Pagination from "#lib/components/ListPagination.svelte";
@@ -20,10 +21,21 @@
   type Props = {
     /** CD_REFs already protected: flagged "déjà dans la liste" and not selectable. */
     existingCdRefs: Set<string>;
-    onSelect: (row: TaxrefRow) => void;
+    onSelect: (row: TaxrefRow, isCurrent: () => boolean) => void;
   };
 
   let { existingCdRefs, onSelect }: Props = $props();
+
+  // Back, closing the picker or choosing a different taxon supersedes a pending selection.
+  let selection = 0;
+  onDestroy(() => {
+    selection++;
+  });
+
+  function select(row: TaxrefRow) {
+    const id = ++selection;
+    onSelect(row, () => selection === id);
+  }
 
   let query = $state<TaxrefQuery>({
     searchText: "",
@@ -144,7 +156,7 @@
     {:else if loading && rows.length === 0}
       <Loader />
     {:else if rows.length >= 1}
-      <TaxrefSelectionTable {rows} {existingCdRefs} {loading} {onSelect} />
+      <TaxrefSelectionTable {rows} {existingCdRefs} {loading} onSelect={select} />
 
       {#if pageSelectors}
         <Pagination {pageSelectors} currentPage={pageSelectors[currentPage]} />
