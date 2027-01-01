@@ -160,12 +160,16 @@ const attachmentFields = [
 // Each picker and drop zone replaces its array. A new selection can have the same filenames.
 export function captureDossierFileReset(model: DossierCreationModel) {
   const species = model.speciesFile;
+  const speciesWasVisible = showsSpeciesSection(model);
   const selections = new Set([
     ...attachmentFields.map((field) => model[field]),
     ...model.scientifiqueIntervenants.map(({ cvFiles }) => cvFiles),
   ]);
   return () => {
-    if (model.speciesFile === species) model.speciesFile = null;
+    // Keep an unsent spreadsheet if the field was reopened while the save was pending.
+    if (model.speciesFile === species && (speciesWasVisible || !showsSpeciesSection(model))) {
+      model.speciesFile = null;
+    }
     for (const field of attachmentFields) {
       if (selections.has(model[field])) model[field] = [];
     }

@@ -22,6 +22,7 @@
     porteurEntreprise,
     mergeDossierRelationsForEdit,
     selectedDossierAttachmentFiles,
+    selectedSpeciesFile,
     type CompanyDetailsChoice,
   } from "../nouveau/dossierCreationModel.ts";
   import DossierAdminFiles from "./DossierAdminFiles.svelte";
@@ -61,7 +62,7 @@
   let saving = false;
   let showPendingFiles = $state(false);
   const hasPendingFiles = $derived(
-    !!model.speciesFile || selectedDossierAttachmentFiles(model).length > 0,
+    !!selectedSpeciesFile(model) || selectedDossierAttachmentFiles(model).length > 0,
   );
   let companyDetailsChoice = $state<CompanyDetailsChoice>("");
   const legalSiretChanged = $derived(
@@ -106,7 +107,7 @@
     const confirmSaved = pageHeader.beginSave("Dossier enregistré");
     saveError = null;
     try {
-      const { payload, relations, attachments } = buildNativeEditPayload(
+      const { payload, relations, speciesFile, attachments } = buildNativeEditPayload(
         model,
         detail,
         companyDetailsChoice,
@@ -118,12 +119,7 @@
         event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="file"]'),
         (input) => ({ input, files: input.files }),
       );
-      const updated = await updateDossier(
-        detail.dossier.id,
-        payload,
-        model.speciesFile,
-        attachments,
-      );
+      const updated = await updateDossier(detail.dossier.id, payload, speciesFile, attachments);
       resetFiles();
       for (const { input, files } of inputs) {
         if (input.files === files) input.value = "";
