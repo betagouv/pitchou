@@ -18,6 +18,7 @@
   let selected = $state("");
   let level = $state<AccessLevel>("instruct");
   let error = $state("");
+  const selectedGroup = $derived(groups.find((group) => group.id === selected));
   const options = $derived(
     groups.map((group) => ({
       value: group.id,
@@ -32,7 +33,7 @@
   }
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (saving || !selected) return;
+    if (saving || !selectedGroup) return;
     error = "";
     try {
       await onSave(selected, level);
@@ -58,7 +59,9 @@
     <p class="access-description">
       Recherchez un groupe par son nom. L'ajout manuel persiste après le recalcul des règles.
     </p>
-    {#if groups.find((group) => group.id === selected)?.active === false}
+    {#if selected && !selectedGroup}
+      <p class="access-meta" role="status">Ce groupe n'est plus disponible pour un ajout.</p>
+    {:else if selectedGroup?.active === false}
       <p class="access-meta" role="status">
         Ce groupe est archivé. Il ne donnera accès au dossier qu'après sa réactivation.
       </p>
@@ -71,7 +74,7 @@
     />
     {#if error}<p class="fr-error-text" role="alert">{error}</p>{/if}
     <div class="access-actions">
-      <button type="submit" class="fr-btn fr-btn--sm" disabled={saving || !selected}>
+      <button type="submit" class="fr-btn fr-btn--sm" disabled={saving || !selectedGroup}>
         Ajouter le groupe
       </button>
       <button
