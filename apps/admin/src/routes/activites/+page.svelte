@@ -94,12 +94,14 @@
     if (isCurrent()) confirmSaved();
   }
 
-  const onRename = (code: string, label: string) => apply(() => renameActivite(code, label));
-  const onReassign = (label: string, activiteCode: string) =>
-    apply(async () => {
-      await reassignActiviteLabel(label, activiteCode);
+  // Creating or renaming an activity can also adopt a pending DN label and reroute dossiers.
+  function applyLabelChange(mutation: () => Promise<void>, isCurrent?: () => boolean) {
+    return apply(async () => {
+      await mutation();
       await refreshAfterDossierEdit();
-    });
+    }, isCurrent);
+  }
+
   const onMoveActivite = (code: string, groupeCode: string) =>
     apply(() => moveActiviteToGroupe(code, groupeCode));
   const onUpdateGroupe = (code: string, label: string, color: string, isCurrent: () => boolean) =>
@@ -187,8 +189,8 @@
       color={selectedColor}
       {activiteEntries}
       {groupeOptions}
-      {onRename}
-      {onReassign}
+      onRename={(code, label) => applyLabelChange(() => renameActivite(code, label))}
+      onReassign={(label, code) => applyLabelChange(() => reassignActiviteLabel(label, code))}
       {onMoveActivite}
       onClose={() => (selectedCode = null)}
     />
@@ -199,7 +201,7 @@
       {groupeOptions}
       onClose={() => (modalOpen = false)}
       onCreate={(label, groupeCode, isCurrent) =>
-        apply(() => createActivite(label, groupeCode), isCurrent)}
+        applyLabelChange(() => createActivite(label, groupeCode), isCurrent)}
     />
   {/if}
 {/if}
