@@ -66,32 +66,32 @@
 
   onMount(load);
 
-  /**
-   * Runs a mutation then reloads the referentiel so every component reflects the change —
-   * including after a failure, so the controls fall back to the real state.
-   */
-  async function apply(mutation: () => Promise<void>) {
+  // Always refresh the list, but only report the result for the originating form.
+  let refreshId = 0;
+  async function apply(mutation: () => Promise<void>, isCurrent = () => true) {
     actionError = null;
     const confirmSaved = pageHeader.beginSave();
     try {
       await mutation();
-      confirmSaved();
     } catch (e) {
       if (e instanceof AccessDeniedError) {
         etat = "refuse";
         return;
       }
-      actionError = e instanceof Error ? e.message : String(e);
+      if (isCurrent()) actionError = e instanceof Error ? e.message : String(e);
       throw e;
     } finally {
       if (etat === "autorise") {
         try {
-          referentiel = await loadActiviteReferentiel();
+          const id = ++refreshId;
+          const rows = await loadActiviteReferentiel();
+          if (id === refreshId) referentiel = rows;
         } catch {
           // Keep the data already displayed when the reload itself fails.
         }
       }
     }
+    if (isCurrent()) confirmSaved();
   }
 
   const onRename = (code: string, label: string) => apply(() => renameActivite(code, label));
@@ -102,8 +102,13 @@
     });
   const onMoveActivite = (code: string, groupeCode: string) =>
     apply(() => moveActiviteToGroupe(code, groupeCode));
-  const onUpdateGroupe = (code: string, label: string, color: string) =>
-    apply(() => updateActiviteGroupe(code, label, color));
+  const onUpdateGroupe = (code: string, label: string, color: string, isCurrent: () => boolean) =>
+    apply(async () => {
+      await updateActiviteGroupe(code, label, color);
+      // Reopened drafts need the saved values even if the following reload fails.
+      const group = referentiel.groupes.find((item) => item.code === code);
+      if (group) Object.assign(group, { label, color });
+    }, isCurrent);
 
   $effect(() => {
     if (etat !== "autorise" || !can("admin:activites:manage")) return;
@@ -193,7 +198,8 @@
     <ModalAddActivite
       {groupeOptions}
       onClose={() => (modalOpen = false)}
-      onCreate={(label, groupeCode) => apply(() => createActivite(label, groupeCode))}
+      onCreate={(label, groupeCode, isCurrent) =>
+        apply(() => createActivite(label, groupeCode), isCurrent)}
     />
   {/if}
 {/if}
