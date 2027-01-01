@@ -86,7 +86,7 @@
   </div>
   {#if error}<p class="fr-error-text" role="alert">{error}</p>{/if}
   {#if model.eolienProtocolFiles.length >= 1}<ul class="fr-mt-2w">
-      {#each model.eolienProtocolFiles as file (file.name)}<li>{file.name}</li>{/each}
+      {#each model.eolienProtocolFiles as file}<li>{file.name}</li>{/each}
     </ul>{/if}
 </div>
 <fieldset class="fr-fieldset fr-mb-0">

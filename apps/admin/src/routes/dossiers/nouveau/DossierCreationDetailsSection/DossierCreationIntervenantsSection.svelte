@@ -102,7 +102,7 @@
               </div>
               {#if intervenant.cvFiles.length >= 1}
                 <ul class="fr-mt-2w">
-                  {#each intervenant.cvFiles as file (file.name)}<li>{file.name}</li>{/each}
+                  {#each intervenant.cvFiles as file}<li>{file.name}</li>{/each}
                 </ul>
               {/if}
             </div>
