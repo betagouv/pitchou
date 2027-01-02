@@ -27,7 +27,7 @@ export function getDossierIdsFromDS_Ids(
 }
 
 type DecisionToInsert = NonNullable<DossierForInsert["decision_administrative"]>[number];
-async function newDecisions(decisions: DecisionToInsert[], db: Knex.Transaction | Knex) {
+export async function newDecisions(decisions: DecisionToInsert[], db: Knex.Transaction | Knex) {
   const fichiers = decisions
     .map(({ fichier }) => fichier)
     .filter(

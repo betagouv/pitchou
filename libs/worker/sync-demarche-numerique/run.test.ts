@@ -20,8 +20,9 @@ vi.mock("@pitchou/server/database.ts", () => ({
 }));
 vi.mock("./checkpoint.ts", () => ({
   initializeCheckpoint: vi.fn(),
-  scheduledWindowStart: async () => new Date(),
-  advanceCheckpoint: vi.fn(),
+  readCheckpoint: async () => ({ scheduledStart: new Date(), pending: new Set() }),
+  saveCheckpoint: vi.fn(),
+  acquireSyncLock: async () => true,
 }));
 vi.mock("@pitchou/server/dossierNotificationEmails.ts", () => ({
   dispatchArrivalEmailsAfterCommit: mocks.dispatch,
@@ -147,3 +148,19 @@ test("an invalid schema reports a configuration failure without printing its inp
   expect(mocks.record).not.toHaveBeenCalled();
   expect(mocks.close).toHaveBeenCalledOnce();
 });
+
+test.each(["", "bad-date"])(
+  "rejects an invalid manual date instead of running the scheduler: %s",
+  async (date) => {
+    expect(
+      await runSynchronization([
+        "--IdSchemaDS",
+        "derogation-especes-protegees",
+        "--lastModified",
+        date,
+      ]),
+    ).toBe(1);
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.synchronize).not.toHaveBeenCalled();
+  },
+);

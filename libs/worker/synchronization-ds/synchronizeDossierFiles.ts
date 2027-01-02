@@ -1,3 +1,4 @@
+import { initialFilesByTransaction } from "./initialFiles.ts";
 import {
   prepareImpactEspeceFile,
   type PreparedImpactFile,
@@ -80,14 +81,11 @@ export async function prepareDossierFiles(
   const importedPairs = new Set(
     imported.map((row) => `${row.demarche_numerique_number}:${row.source_file}`),
   );
-  const pendingFiles = new Set(
-    candidates
-      .filter(([number, fileId]) => !importedPairs.has(`${number}:${fileId}`))
-      .map(([, fileId]) => fileId),
-  );
-  for (const fileId of pendingFiles) {
-    const prepared = await prepareImpactEspeceFile(fileId, transaction);
-    if (prepared.unavailable) markIncompleteImport(transaction);
+  for (const [number, fileId] of candidates) {
+    if (importedPairs.has(`${number}:${fileId}`)) continue;
+    const prepared =
+      preparedFiles.get(fileId) ?? (await prepareImpactEspeceFile(fileId, transaction));
+    if (prepared.unavailable) markIncompleteImport(transaction, number);
     preparedFiles.set(fileId, prepared);
   }
   return { especesImpactees, piecesJointesPetitionnaire, preparedFiles };
@@ -100,6 +98,7 @@ export async function synchronizeDownloadedDossierFiles(
   pitchouKeyToChampDS: Map<keyof DossierDemarcheNumerique88444, ChampDescriptor["id"]>,
   transaction: Knex.Transaction,
 ) {
+  const initial = initialFilesByTransaction.get(transaction);
   const files = new Map<number, FileId | null>(downloads.especesImpactees);
   const fieldId = pitchouKeyToChampDS.get(
     "Déposez ici le fichier téléchargé après remplissage sur https://pitchou.beta.gouv.fr/saisie-especes",
@@ -118,6 +117,7 @@ export async function synchronizeDownloadedDossierFiles(
           transaction,
           downloads.preparedFiles,
           deferredFileCleanup,
+          initial?.species,
         )
       : undefined;
   const filesByDossierId = new Map(
@@ -134,6 +134,7 @@ export async function synchronizeDownloadedDossierFiles(
     pitchouKeyToChampDS,
     champsWithPiecesJointes88444,
     transaction,
+    initial?.attachments,
   );
   await deleteFichiersWithoutOtherReferences([...deferredFileCleanup], transaction);
   return [especesImpactees, piecesJointesPetitionnaire] as const;

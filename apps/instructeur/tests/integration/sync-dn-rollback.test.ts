@@ -157,7 +157,8 @@ test.each(["download", "storage"])(
     expect(JSON.stringify(log.mock.calls)).not.toContain("private");
 
     // The next run can use a fallback URL for the same document.
-    mocks.synchronize.mockImplementationOnce(async ({ transaction }) => {
+    mocks.synchronize.mockImplementationOnce(async ({ transaction, pending }) => {
+      expect(pending.delete(101)).toBe(true);
       await downloadNewFichiers(
         new Map([[101, [file, { ...file, url: second.url }]]]),
         transaction,
@@ -179,7 +180,8 @@ test("a manual import distinguishes unavailable species files from invalid sprea
     bytes: Buffer.from("invalid spreadsheet"),
   });
   vi.spyOn(storage, "getObject").mockRejectedValueOnce(new Error("private storage details"));
-  mocks.synchronize.mockImplementation(async ({ transaction }) => {
+  mocks.synchronize.mockImplementation(async ({ transaction, pending }) => {
+    pending.delete(101);
     await prepareDossierFiles(
       { especesImpactees: new Map([[101, file.id]]), piecesJointesPetitionnaire: new Map() },
       transaction,

@@ -1,3 +1,4 @@
+import type { InitialFiles } from "../initialFiles.ts";
 import {
   getActiviteReferentiel,
   registerActiviteLabels,
@@ -10,6 +11,8 @@ import type { DossierDS88444 } from "@pitchou/types/demarche-numerique/apiSchema
 import type { ChampDescriptor } from "@pitchou/types/demarche-numerique/schema.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { Knex } from "knex";
+import { makeDecisionAdministrativeFromTraitementDS } from "../makeDossiersForSynchronization/persistenceMapping.ts";
+import { retryDossiers } from "./retry.ts";
 import { downloadNewFichiersMotivation } from "../downloadNewFichiersByType.ts";
 import {
   getPersonnesEntreprisesData88444,
@@ -24,6 +27,9 @@ export type SynchronizationOptions = {
   apiToken: string;
   demarcheNumber: number;
   lastModified: Date;
+  pending?: Set<number>;
+  initialFiles?: InitialFiles;
+  retryPending?: boolean;
   pitchouKeyToChampDS: Map<keyof DossierDemarcheNumerique88444, ChampDescriptor["id"]>;
   pitchouKeyToAnnotationDS: Map<string, ChampDescriptor["id"]>;
   transaction: Knex.Transaction;
@@ -48,14 +54,16 @@ function selectDossiers(recent: DossierDS88444[], deletedNumbers: ReadonlySet<nu
   return [...selected.values()];
 }
 
-export async function prepareSynchronization({
-  apiToken,
-  demarcheNumber,
-  lastModified,
-  pitchouKeyToChampDS,
-  pitchouKeyToAnnotationDS,
-  transaction,
-}: SynchronizationOptions) {
+export async function prepareSynchronization(options: SynchronizationOptions) {
+  const {
+    apiToken,
+    demarcheNumber,
+    lastModified,
+    pitchouKeyToChampDS,
+    pitchouKeyToAnnotationDS,
+    transaction,
+    pending,
+  } = options;
   const [recent, deleted]: [DossierDS88444[], { number: number }[]] = await Promise.all([
     getRecentlyUpdatedDossiers(apiToken, demarcheNumber, lastModified),
     getAllDeletedDossiers(apiToken, demarcheNumber),
@@ -63,16 +71,32 @@ export async function prepareSynchronization({
   // DN can report the same dossier in both lists. Deletion takes priority over import.
   const deletedNumbers = new Set(deleted.map(({ number }) => number));
   const dossiersDS = selectDossiers(recent, deletedNumbers);
-  console.info("Nombre de dossiers", dossiersDS.length);
+  let retries: DossierDS88444[] = [];
+  if (pending && pending.size > 0) {
+    // Current versions are already being imported. Failed files will requeue their dossier.
+    for (const number of deletedNumbers) pending.delete(number);
+    for (const dossier of dossiersDS) pending.delete(dossier.number);
+    if (options.retryPending && pending.size > 0) retries = await retryDossiers(options, pending);
+  }
+  // Never replay old company, contact, message or routing data during a file retry.
+  const fileDossiers = [...dossiersDS, ...retries];
+  console.info("Nombre de dossiers", fileDossiers.length);
 
   const existingDossiers = await getDossierIdsFromDS_Ids(
-    dossiersDS.map(({ id }) => id),
+    fileDossiers.map(({ id }) => id),
     transaction,
   );
   const dossierNumberToDossierId = new Map(
     existingDossiers.map(({ demarche_numerique_number, id }) => [demarche_numerique_number, id]),
   );
-  const motivations = await downloadNewFichiersMotivation(dossiersDS, transaction);
+  const motivations = await downloadNewFichiersMotivation(fileDossiers, transaction);
+  const retryIds = new Map<number, DossierId>();
+  const retryDecisions = retries.flatMap((d) => {
+    const id = dossierNumberToDossierId.get(String(d.number));
+    if (!id) throw new Error("Dossier à reprendre introuvable.");
+    retryIds.set(d.number, id);
+    return makeDecisionAdministrativeFromTraitementDS(d, motivations, id);
+  });
   if (demarcheNumber !== 88444) {
     throw new Error(
       `Les fonctions nécessaires pour asssocier les questions du formulaire de la démarche aux données Pitchou n'ont pas été trouvées pour la Démarche numéro ${demarcheNumber}.`,
@@ -90,6 +114,9 @@ export async function prepareSynchronization({
     );
   const dossiersForSync = [...dossiersToInitializeForSync, ...dossiersToUpdateForSync];
   return {
+    fileDossiers,
+    retryIds,
+    retryDecisions,
     dossiersDS,
     deletedNumbers,
     existingDossiers,

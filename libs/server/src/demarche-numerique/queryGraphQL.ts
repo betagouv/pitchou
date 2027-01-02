@@ -14,6 +14,7 @@ export default async function (
   token: string,
   query: string,
   variables: Record<string, any>,
+  signal?: AbortSignal,
 ): Promise<any> {
   let response: { errors?: unknown; data: unknown };
   try {
@@ -25,6 +26,7 @@ export default async function (
           "User-Agent": "https://github.com/betagouv/pitchou",
         },
         timeout: TIMEOUT_DELAY,
+        signal,
         json: {
           query,
           variables,

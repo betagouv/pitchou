@@ -1,6 +1,6 @@
 import { dossierFragments } from "./dossierFragments.ts";
 import { champFragments } from "./champFragments.ts";
-import { entityFragments } from "./entityFragments.ts";
+import { entityFragments, fileFragment } from "./entityFragments.ts";
 
 export const dossiersQuery = `
 query getDemarche(
@@ -48,3 +48,27 @@ query getDemarche(
 ${dossierFragments}
 ${champFragments}
 ${entityFragments}`;
+
+// File retries must not fetch unrelated applicant data or replay old dossier fields.
+export const dossierFilesQuery = `
+query getDossierFiles($number: Int!) {
+  dossier(number: $number) {
+    id
+    number
+    demarche { number }
+    motivationAttachment { ...FileFragment }
+    traitements { state dateTraitement }
+    champs { ...FileField ...RepeatedFiles }
+    annotations { ...FileField ...RepeatedFiles }
+  }
+}
+fragment FileField on Champ {
+  __typename
+  id
+  label
+  ... on PieceJustificativeChamp { files { ...FileFragment } }
+}
+fragment RepeatedFiles on Champ {
+  ... on RepetitionChamp { rows { champs { ...FileField } } }
+}
+${fileFragment}`;

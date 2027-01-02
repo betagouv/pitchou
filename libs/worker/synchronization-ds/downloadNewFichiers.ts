@@ -1,4 +1,5 @@
-import { extname } from "node:path";
+import { initialFilesByTransaction } from "./initialFiles.ts";
+import { fileMetadata } from "./downloadNewFichiers/metadata.ts";
 import { HTTPError } from "ky";
 
 import { makeFichierHash, storeNewFichier } from "@pitchou/server/database/fichier.ts";
@@ -20,38 +21,6 @@ type FichierToDownload = {
   demarche_numerique_checksum: string | null;
   demarche_numerique_created_at: Date | null;
 };
-
-const openDocumentTypes = new Map([
-  [".odt", "application/vnd.oasis.opendocument.text"],
-  [".ott", "application/vnd.oasis.opendocument.text-template"],
-  [".ods", "application/vnd.oasis.opendocument.spreadsheet"],
-  [".ots", "application/vnd.oasis.opendocument.spreadsheet-template"],
-  [".odp", "application/vnd.oasis.opendocument.presentation"],
-  [".otp", "application/vnd.oasis.opendocument.presentation-template"],
-  [".odg", "application/vnd.oasis.opendocument.graphics"],
-  [".otg", "application/vnd.oasis.opendocument.graphics-template"],
-  [".odf", "application/vnd.oasis.opendocument.formula"],
-  [".odm", "application/vnd.oasis.opendocument.text-master"],
-  [".odb", "application/vnd.oasis.opendocument.database"],
-  [".odi", "application/vnd.oasis.opendocument.image"],
-  [".odc", "application/vnd.oasis.opendocument.chart"],
-  [".otf", "application/vnd.oasis.opendocument.formula-template"],
-  [".oth", "application/vnd.oasis.opendocument.text-web"],
-]);
-
-/**
- * Workaround for https://github.com/demarches-simplifiees/demarches-simplifiees.fr/issues/11175
- */
-function fileMetadata({ filename, contentType, byteSizeBigInt, checksum }: DSFile) {
-  const documentType =
-    contentType === "application/zip" ? openDocumentTypes.get(extname(filename)) : undefined;
-  return {
-    name: filename,
-    expectedSize: /^\d+$/u.test(byteSizeBigInt) ? Number(byteSizeBigInt) : NaN,
-    media_type: documentType ?? contentType,
-    demarche_numerique_checksum: checksum,
-  };
-}
 
 export function attachmentKey(number: number, file: DSFile | FichierToDownload) {
   const metadata = "filename" in file ? fileMetadata(file) : file;
@@ -96,6 +65,7 @@ export default async function downloadNewFichiers(
 
   const cachedId = await findCachedFichiers(candidateFichiersDB, transaction, relation);
 
+  const initial = transaction && initialFilesByTransaction.get(transaction);
   const downloadCandidates = [...candidateFichiersDB].flatMap(([number, fichiers]) => {
     const missing = fichiers.filter((f) => cachedId(number, f) === undefined);
     const groups = Map.groupBy(missing, (file) =>
@@ -115,9 +85,12 @@ export default async function downloadNewFichiers(
       })),
     );
     for (const { number, copies, buffer } of downloadedFichiers) {
-      if (!buffer) continue;
-      const fileId = await storeFichier(copies[0], buffer, transaction);
-      if (fileId === undefined) continue;
+      const fileId = buffer ? await storeFichier(copies[0], buffer, transaction) : undefined;
+      initial?.record(number, relation, copies[0], fileId);
+      if (fileId === undefined) {
+        if (transaction) markIncompleteImport(transaction, number);
+        continue;
+      }
       storedCount++;
       const fileIds = newFichiersByDossier.get(number) ?? [];
       // One stored file, but the completeness check counts every field occurrence.
@@ -128,12 +101,15 @@ export default async function downloadNewFichiers(
 
   if (downloadCandidates.length > 0) {
     console.info("Fichiers téléchargés et stockés", storedCount, "/", downloadCandidates.length);
-    if (transaction && storedCount < downloadCandidates.length) markIncompleteImport(transaction);
   }
   const fichiersByDossier = new Map<DossierDS88444["number"], FileId[]>();
   for (const [dossierNumber, candidates] of candidateFichiersDB) {
     const fichierIdsAlreadyInDB = candidates
-      .map((c) => cachedId(dossierNumber, c))
+      .map((c) => {
+        const id = cachedId(dossierNumber, c);
+        if (id) initial?.record(dossierNumber, relation, c, id);
+        return id;
+      })
       .filter((id): id is FileId => id !== undefined);
 
     const newFichierIds = newFichiersByDossier.get(dossierNumber) ?? [];

@@ -31,17 +31,23 @@ export async function synchronizeRelationsAndFiles(
   dossiersForSync: Parameters<typeof synchronizeDossierRelations>[1],
   files: Awaited<ReturnType<typeof prepareDossierFiles>>,
   {
+    fileDossiers,
+    retryIds,
     demarcheNumber,
     pitchouKeyToChampDS,
     transaction,
-  }: Pick<SynchronizationOptions, "demarcheNumber" | "pitchouKeyToChampDS" | "transaction">,
+  }: Pick<SynchronizationOptions, "demarcheNumber" | "pitchouKeyToChampDS" | "transaction"> & {
+    fileDossiers: DossierDS88444[];
+    retryIds: Map<number, DossierId>;
+  },
 ) {
   const { dossierIdByDNNumber, acteursSynchronization: dossiersChangedByActeurs } =
     await synchronizeDossierRelations(dossiersDS, dossiersForSync, demarcheNumber, transaction);
+  for (const [number, id] of retryIds) dossierIdByDNNumber.set(number, id);
   const [dossiersChangedByEspeces, dossiersChangedByPiecesJointes] =
     await synchronizeDownloadedDossierFiles(
       files,
-      dossiersDS,
+      fileDossiers,
       dossierIdByDNNumber,
       pitchouKeyToChampDS,
       transaction,
