@@ -1,3 +1,5 @@
+export const fileFragment = `fragment FileFragment on File { filename contentType checksum url createdAt byteSizeBigInt }`;
+
 export const entityFragments = `
 fragment PersonneMoraleFragment on PersonneMorale {
   siret
@@ -19,7 +21,7 @@ fragment PersonneMoraleFragment on PersonneMorale {
 }
 fragment PersonneMoraleIncompleteFragment on PersonneMoraleIncomplete { siret }
 fragment PersonnePhysiqueFragment on PersonnePhysique { civilite nom prenom email }
-fragment FileFragment on File { filename contentType checksum url createdAt byteSizeBigInt }
+${fileFragment}
 fragment AddressFragment on Address {
   label
   streetAddress

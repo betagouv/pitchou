@@ -11,6 +11,10 @@ export default interface DemarcheNumeriqueSynchronizationState {
   demarche_number: DemarcheNumeriqueSynchronizationStateDemarcheNumber;
 
   scheduled_checkpoint: Date;
+
+  pending_dossier_numbers: number[];
+
+  pending_initial_files: unknown;
 }
 
 /** Represents the initializer for the table public.demarche_numerique_synchronization_state */
@@ -18,6 +22,12 @@ export interface DemarcheNumeriqueSynchronizationStateInitializer {
   demarche_number: DemarcheNumeriqueSynchronizationStateDemarcheNumber;
 
   scheduled_checkpoint: Date;
+
+  /** Default value: '{}'::integer[] */
+  pending_dossier_numbers?: number[];
+
+  /** Default value: '{}'::jsonb */
+  pending_initial_files?: unknown;
 }
 
 /** Represents the mutator for the table public.demarche_numerique_synchronization_state */
@@ -25,4 +35,8 @@ export interface DemarcheNumeriqueSynchronizationStateMutator {
   demarche_number?: DemarcheNumeriqueSynchronizationStateDemarcheNumber;
 
   scheduled_checkpoint?: Date;
+
+  pending_dossier_numbers?: number[];
+
+  pending_initial_files?: unknown;
 }

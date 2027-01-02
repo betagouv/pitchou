@@ -1,8 +1,4 @@
 import { dispatchArrivalEmailsAfterCommit } from "@pitchou/server/dossierNotificationEmails.ts";
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
-
-import { isValidDate } from "@pitchou/common/typeFormat.ts";
 import {
   addDemarcheNumerique88444SynchronizationResult,
   closeDatabaseConnection,
@@ -10,18 +6,19 @@ import {
 } from "@pitchou/server/database.ts";
 import { trackFichierDeletions } from "@pitchou/server/database/fichier.ts";
 import { DemarcheNumeriqueRequestError } from "@pitchou/server/demarche-numerique/queryGraphQL.ts";
-import type { DossierDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
-import type { AnnotationsPriveesDemarcheNumerique88444 } from "@pitchou/types/demarche-numerique/Demarche88444.ts";
-import type { SchemaDemarcheSimplifiee } from "@pitchou/types/demarche-numerique/schema.ts";
-import type { ChampDescriptor } from "@pitchou/types/demarche-numerique/schema.ts";
 import { format } from "date-fns/format";
 import { formatDistanceToNow } from "date-fns/formatDistanceToNow";
 import { fr } from "date-fns/locale/fr";
-import { parseArgs } from "node:util";
 import type { Knex } from "knex";
+import { loadConfiguration } from "./configuration.ts";
 import { runImportTransaction } from "../synchronization-ds/importTransaction.ts";
 import { synchronizeDemarcheNumerique } from "../synchronization-ds/synchronizeDemarcheNumerique.ts";
-import { advanceCheckpoint, initializeCheckpoint, scheduledWindowStart } from "./checkpoint.ts";
+import {
+  acquireSyncLock,
+  initializeCheckpoint,
+  readCheckpoint,
+  saveCheckpoint,
+} from "./checkpoint.ts";
 
 const synchronizationStages = {
   configuration: "Configuration de la synchronisation",
@@ -37,72 +34,6 @@ function synchronizationFailure(stage: keyof typeof synchronizationStages): stri
   return `Échec de la synchronisation · ${synchronizationStages[stage]}`;
 }
 
-async function loadConfiguration(commandArgs: string[]) {
-  const apiToken = process.env.DEMARCHE_SIMPLIFIEE_API_TOKEN;
-  if (!apiToken) {
-    console.error("La variable DEMARCHE_SIMPLIFIEE_API_TOKEN est requise.");
-    return;
-  }
-  if (!process.env.DATABASE_URL) {
-    console.error("La variable DATABASE_URL est requise.");
-    return;
-  }
-  const { values: args } = parseArgs({
-    args: commandArgs,
-    options: { IdSchemaDS: { type: "string" }, lastModified: { type: "string" } },
-  });
-  if (!args.IdSchemaDS) {
-    const files = await readdir(
-      join(import.meta.dirname, "../../../data/demarche-numerique/schema-DS"),
-    );
-    console.error(`
-Aucun argument --IdSchemaDS n'a été fourni.
-Voici la liste des ids des schémas DS disponibles :
-  - ${files.map((file) => file.slice(0, -".json".length)).join("\n  - ")}
-`);
-    return;
-  }
-
-  const lastModified =
-    typeof args.lastModified === "string" && isValidDate(new Date(args.lastModified))
-      ? new Date(args.lastModified)
-      : undefined;
-  const schema: SchemaDemarcheSimplifiee = (
-    await import(`../../../data/demarche-numerique/schema-DS/${args.IdSchemaDS}.json`, {
-      with: { type: "json" },
-    })
-  ).default;
-
-  const pitchouKeyToChampDS = new Map(
-    schema.revision.champDescriptors.map(({ label, id }) => [label, id] as const),
-  ) as Map<keyof DossierDemarcheNumerique88444, ChampDescriptor["id"]>;
-  const pitchouKeyToAnnotationDS = new Map(
-    schema.revision.annotationDescriptors.map(({ label, id }) => [label, id] as const),
-  ) as Map<keyof AnnotationsPriveesDemarcheNumerique88444, ChampDescriptor["id"]>;
-
-  return {
-    apiToken,
-    demarcheNumber: schema.number,
-    lastModified,
-    pitchouKeyToChampDS,
-    pitchouKeyToAnnotationDS,
-  };
-}
-
-// Use a separate lock so DN reads and downloads never block instructor edits.
-async function acquireSyncLock(trx: Knex.Transaction, demarcheNumber: number, backfill: boolean) {
-  const { rows } = await trx.raw(
-    "select pg_try_advisory_xact_lock(hashtext('pitchou.dn.sync'), ?) as locked",
-    [demarcheNumber],
-  );
-  if (rows[0].locked) return true;
-  if (!backfill) return false;
-
-  console.info("En attente de la fin de la synchronisation en cours.");
-  await trx.raw("select pg_advisory_xact_lock(hashtext('pitchou.dn.sync'), ?)", [demarcheNumber]);
-  return true;
-}
-
 async function recordCommittedImport(incomplete: boolean) {
   const error = incomplete
     ? "Synchronisation incomplète · certains fichiers n’ont pas pu être importés."
@@ -116,6 +47,38 @@ async function recordCommittedImport(incomplete: boolean) {
   else console.log("Synchronisation terminée, transaction validée");
 }
 
+async function importWindow(
+  options: NonNullable<Awaited<ReturnType<typeof loadConfiguration>>>,
+  transaction: Knex.Transaction,
+  failed: ReadonlySet<number>,
+) {
+  const { demarcheNumber } = options;
+  const backfill = options.lastModified !== undefined;
+  const startedAt = new Date();
+  const state = await readCheckpoint(transaction, demarcheNumber, startedAt);
+  const { pending } = state;
+  const lastModified = options.lastModified ?? state.scheduledStart;
+  console.info(
+    "Synchronisation des dossiers de la démarche",
+    demarcheNumber,
+    "modifiés depuis le",
+    format(lastModified, "d MMMM yyyy (HH:mm O)", { locale: fr }),
+    `(${formatDistanceToNow(lastModified, { locale: fr })})`,
+  );
+  await synchronizeDemarcheNumerique({
+    ...options,
+    lastModified,
+    transaction,
+    pending,
+    initialFiles: state.initialFiles,
+    retryPending: !backfill,
+  });
+  for (const number of failed) pending.add(number);
+  const checkpoint = backfill ? undefined : startedAt;
+  await saveCheckpoint(transaction, demarcheNumber, state, checkpoint);
+  return pending.size > 0;
+}
+
 export async function runSynchronization(commandArgs: string[]): Promise<number> {
   let stage: Parameters<typeof synchronizationFailure>[0] = "configuration";
   let committed = false;
@@ -127,32 +90,24 @@ export async function runSynchronization(commandArgs: string[]): Promise<number>
     stage = "openTransaction";
     const { demarcheNumber } = options;
     const backfill = options.lastModified !== undefined;
-    if (!backfill) await initializeCheckpoint(directDatabaseConnection, demarcheNumber);
-    const outcome = await runImportTransaction(directDatabaseConnection, async (transaction) => {
-      stage = "synchronize";
-      if (!(await acquireSyncLock(transaction, demarcheNumber, backfill))) return false;
-      waitForCleanup = trackFichierDeletions(transaction);
-      const startedAt = new Date();
-      const lastModified =
-        options.lastModified ??
-        (await scheduledWindowStart(transaction, demarcheNumber, startedAt));
-      console.info(
-        "Synchronisation des dossiers de la démarche",
-        demarcheNumber,
-        "modifiés depuis le",
-        format(lastModified, "d MMMM yyyy (HH:mm O)", { locale: fr }),
-        `(${formatDistanceToNow(lastModified, { locale: fr })})`,
-      );
-      await synchronizeDemarcheNumerique({ ...options, lastModified, transaction });
-      if (!backfill) await advanceCheckpoint(transaction, demarcheNumber, startedAt);
-      stage = "commit";
-      return true;
-    });
+    await initializeCheckpoint(directDatabaseConnection, demarcheNumber);
+    const outcome = await runImportTransaction(
+      directDatabaseConnection,
+      async (transaction, failed) => {
+        stage = "synchronize";
+        if (!(await acquireSyncLock(transaction, demarcheNumber, backfill))) return;
+        waitForCleanup = trackFichierDeletions(transaction);
+        const hasPending = await importWindow(options, transaction, failed);
+        stage = "commit";
+        return { hasPending };
+      },
+    );
     committed = true;
-    const { result: ran, incomplete } = outcome;
-    if (ran) {
+    if (outcome.result) {
       stage = "saveStatus";
-      await recordCommittedImport(incomplete);
+      const incomplete = backfill ? outcome.incomplete : outcome.result.hasPending;
+      if (incomplete || !outcome.result.hasPending) await recordCommittedImport(incomplete);
+      else console.info("Période synchronisée. Des dossiers restent à synchroniser.");
       if (incomplete) exitCode = 1;
       stage = "notifications";
       await dispatchArrivalEmailsAfterCommit();

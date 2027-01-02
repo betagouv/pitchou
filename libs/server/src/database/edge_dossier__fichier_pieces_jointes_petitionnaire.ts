@@ -25,6 +25,7 @@ export async function synchronizeFichiersPiecesJointesPetitionnaireFromDS88444(
   pitchouKeyToChampDS: Map<keyof DossierDemarcheNumerique88444, ChampDescriptor["id"]>,
   fieldsWithPiecesJointes: FormField[],
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
+  recoveredInitial?: ReadonlyMap<number, ReadonlySet<FileId>>,
 ): Promise<Set<DossierId>> {
   if (!databaseConnection.isTransaction)
     return databaseConnection.transaction((trx) =>
@@ -35,6 +36,7 @@ export async function synchronizeFichiersPiecesJointesPetitionnaireFromDS88444(
         pitchouKeyToChampDS,
         fieldsWithPiecesJointes,
         trx,
+        recoveredInitial,
       ),
     );
   const expectedFiles = collectExpectedFiles(
@@ -48,6 +50,11 @@ export async function synchronizeFichiersPiecesJointesPetitionnaireFromDS88444(
     fichiersPiecesJointesPetitionnaireByDossierId,
     databaseConnection,
   );
+  // As with a repaired copy, a late initial download is not an applicant edit.
+  for (const [number, ids] of recoveredInitial ?? []) {
+    const dossier = dossierIdByDS_number.get(number);
+    if (dossier) repairs.set(dossier, new Set([...(repairs.get(dossier) ?? []), ...ids]));
+  }
   const edgesToDelete = [...removed, ...replaced];
 
   await deleteFileEdges(edgesToDelete, databaseConnection);

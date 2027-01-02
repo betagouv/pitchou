@@ -313,7 +313,11 @@ Une seule synchronisation peut importer les dossiers d’une même démarche à 
 
 La tâche planifiée relit les 12 dernières heures au minimum. Si la dernière synchronisation planifiée validée a commencé plus tôt, elle reprend à cette heure de début. Elle récupère ainsi les modifications survenues pendant une longue synchronisation, une pause ou une transaction annulée. Les synchronisations avec une date explicite ne déplacent pas ce point de reprise.
 
-Si le journal indique « Synchronisation incomplète », la commande renvoie le code 1 et la date du dernier succès reste inchangée. Les données importées sont conservées et la tâche planifiée avance son point de reprise. Si les dossiers concernés sont sortis de la période relue ou si vous ne connaissez pas leurs numéros, relancez la synchronisation depuis la page « Tech » d’Admin en choisissant une date antérieure à celle indiquée après « modifiés depuis le » dans le journal de cette exécution.
+En cas d’échec de téléchargement, de stockage ou de lecture d’un fichier d’espèces, Pitchou conserve les données importées et les numéros des dossiers à reprendre. La tâche planifiée continue à avancer son point de reprise. Elle récupère les dossiers en attente dans les modifications récentes ou, hors de cette période, les redemande à DN avec des liens à jour. Pour ces reprises hors période, seuls les fichiers et leurs liens sont synchronisés. Les dossiers supprimés ou en attente de suppression sont écartés. Des empreintes des pièces manquantes au premier import permettent de les récupérer sans signaler une modification du pétitionnaire.
+
+Chaque passage planifié effectue au plus 20 consultations supplémentaires, deux en parallèle, avec un délai global de 45 secondes pour ces consultations. Les téléchargements de fichiers conservent leurs propres délais. Les dossiers toujours indisponibles repassent en fin de liste. Tant qu’il reste des dossiers à reprendre, la tâche planifiée indique « Synchronisation incomplète », renvoie le code 1 et conserve la date du dernier succès.
+
+Une relance manuelle ne traite que la période demandée. Elle peut réussir pour cette période sans modifier la date du dernier succès global si des dossiers restent en attente. Pour reprendre des fichiers manqués avant la mise en place de cette liste, relancer la synchronisation depuis la page « Tech » d’Admin en choisissant une date antérieure à celle indiquée après « modifiés depuis le » dans le journal de l’exécution concernée.
 
 Pour modifier le cron : https://crontab.guru/
 

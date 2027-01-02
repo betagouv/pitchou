@@ -1,4 +1,6 @@
+import { initialFilesByTransaction, initialFileTracker } from "./initialFiles.ts";
 import { deleteDossierByDSNumber, dumpDossiers } from "@pitchou/server/database/dossier.ts";
+import { newDecisions } from "@pitchou/server/database/dossier/sync.ts";
 import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
 import { withDeferredActionNotifications } from "@pitchou/server/dossierNotificationEmails/actions.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
@@ -17,17 +19,33 @@ import {
 import { prepareDossierFiles, startDossierFileDownloads } from "./synchronizeDossierFiles.ts";
 
 export async function synchronizeDemarcheNumerique(options: SynchronizationOptions): Promise<void> {
-  return withDeferredActionNotifications(options.transaction, () =>
-    persistSynchronization(options),
-  );
+  try {
+    await withDeferredActionNotifications(options.transaction, () =>
+      persistSynchronization(options),
+    );
+  } finally {
+    initialFilesByTransaction.delete(options.transaction);
+  }
 }
 
 async function persistSynchronization(options: SynchronizationOptions): Promise<void> {
   const { demarcheNumber, pitchouKeyToChampDS, transaction } = options;
   const prepared = await prepareSynchronization(options);
   const { dossiersDS, deletedNumbers, existingDossiers, dossiersForSync } = prepared;
+  const { fileDossiers, retryIds, retryDecisions } = prepared;
+  if (options.initialFiles) {
+    initialFilesByTransaction.set(
+      transaction,
+      initialFileTracker(
+        options.initialFiles,
+        fileDossiers.map((d) => d.number),
+        new Set(existingDossiers.map((d) => Number(d.demarche_numerique_number))),
+        deletedNumbers,
+      ),
+    );
+  }
   const fileDownloads = await startDossierFileDownloads(
-    dossiersDS,
+    fileDossiers,
     demarcheNumber,
     pitchouKeyToChampDS,
     transaction,
@@ -37,7 +55,14 @@ async function persistSynchronization(options: SynchronizationOptions): Promise<
   const files = await prepareDossierFiles(fileDownloads, transaction);
   const { dossiersToInitialize, dossiersToUpdate, dossiersChangedByEntreprises } =
     await persistSynchronizationPreparation(prepared, transaction);
-  const replacedFiles = await repairDecisionFiles(dossiersToUpdate, transaction);
+  const replacedFiles = await repairDecisionFiles(
+    [...dossiersToUpdate, { decision_administrative: retryDecisions }],
+    transaction,
+  );
+  if (retryDecisions.length > 0) {
+    const missing = await newDecisions(retryDecisions, transaction);
+    if (missing.length > 0) await transaction("decision_administrative").insert(missing);
+  }
   const dossiersChangedByColumns =
     dossiersToInitialize.length > 0 || dossiersToUpdate.length > 0
       ? await dumpDossiers(dossiersToInitialize, dossiersToUpdate, transaction)
@@ -49,6 +74,8 @@ async function persistSynchronization(options: SynchronizationOptions): Promise<
     dossiersChangedByPiecesJointes,
     dossiersChangedByActeurs,
   } = await synchronizeRelationsAndFiles(dossiersDS, dossiersForSync, files, {
+    fileDossiers,
+    retryIds,
     demarcheNumber,
     pitchouKeyToChampDS,
     transaction,
@@ -78,7 +105,7 @@ async function persistSynchronization(options: SynchronizationOptions): Promise<
 // dumpDossiers identifies decisions by dossier and file ID. Switch the link under
 // the access lock first so a corrected download preserves the instructor's edits.
 async function repairDecisionFiles(
-  updates: DossierForUpdate[],
+  updates: Pick<DossierForUpdate, "decision_administrative">[],
   transaction: SynchronizationOptions["transaction"],
 ) {
   const pairs = updates.flatMap(({ decision_administrative }) =>

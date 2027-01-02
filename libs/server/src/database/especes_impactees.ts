@@ -30,6 +30,7 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
   preparedFiles?: ReadonlyMap<FileId, PreparedImpactFile>,
   deferredFileCleanup?: Set<FileId>,
+  recoveredInitial?: ReadonlyMap<number, FileId>,
 ): Promise<Set<DossierId>> {
   if (!databaseConnection.isTransaction)
     return databaseConnection.transaction((trx) =>
@@ -39,6 +40,7 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
         trx,
         preparedFiles,
         deferredFileCleanup,
+        recoveredInitial,
       ),
     );
   // Lock in a stable order before reading either the pointer or its impact snapshot.
@@ -71,7 +73,8 @@ export async function synchronizeFichiersEspecesImpacteesFromDS88444(
       fileId,
       changedDossiers,
       databaseConnection,
-      repairs.has(current.id),
+      repairs.has(current.id) ||
+        (current.especes_impactees === null && recoveredInitial?.get(number) === fileId),
       preparedFiles,
     );
     if (unused) cleanup.add(unused);
