@@ -231,17 +231,46 @@ Risques applicatifs conservés pour une décision séparée :
 - Instructeur applique les migrations à chaque démarrage. Une migration échouée empêche
   son serveur de démarrer. Admin ne migre pas et peut démarrer avant la nouvelle version
   instructeur. Prévoir des migrations compatibles avec les deux versions pendant la transition.
-- Sur staging, chaque démarrage instructeur efface le schéma public et le bucket S3 avant
-  migration et seeds. Un redémarrage, une montée en charge ou un rollback peut donc effacer
-  les données. Les erreurs de wipe et de seeds sont actuellement non fatales.
 - Les deux apps partagent le dépôt et la base, mais leurs déploiements ne sont pas atomiques.
   Une réussite de build ne prouve pas la compatibilité avec les variables et services réels.
 - Le [rollback Scalingo](https://doc.scalingo.com/platform/app/rollback) redéploie une image
   précédente. Il ne constitue pas un rollback de la base ni du bucket. Évaluer les migrations
   déjà appliquées et les sauvegardes avant de revenir sur une version.
 
-Déplacer les migrations vers un hook et rendre le reset staging explicite demandent une
-coordination des déploiements. Ce travail reste séparé de la remise à niveau CI.
+## Réinitialisation manuelle de staging
+
+Le démarrage d'Instructeur applique les migrations sans vider la base ni le bucket et sans
+relancer les seeds. Admin démarre directement. Avant le premier déploiement sur staging,
+sauvegarder la base et les fichiers, vérifier l'historique des migrations et noter un dossier
+et une pièce jointe à retrouver après le redémarrage. Attention, une ancienne image peut
+encore effacer les données dès son démarrage, y compris lors d'un rollback.
+
+Pour revenir aux données de démonstration, obtenir l'accord de l'équipe pour **effacer tous
+les dossiers, le registre Onagre, les rapports et les fichiers de staging**. Suspendre les
+déploiements, arrêter les deux serveurs web,
+suspendre toutes les tâches planifiées et attendre la fin des imports et des tâches en cours.
+`PAUSE_DN_SYNC_AND_EMAILS` laisse les purges actives. Le verrou PostgreSQL empêche seulement
+les migrations de démarrage et les réinitialisations de cette version de se chevaucher.
+Une fois les écritures arrêtées, sauvegarder la base et le bucket ensemble et vérifier
+les deux sauvegardes avant de continuer.
+
+Dans un conteneur ponctuel de `pitchou-staging` exécutant cette version, vérifier la présence
+de l'AWS CLI et la liste `STAGING_EMAIL_ALLOWLIST`. Vérifier qu'au moins une adresse
+de `PITCHOU_ADMIN_EMAILS` ou `SEED_EMAIL` correspond à un compte ProConnect disponible.
+La commande refuse de réinitialiser avec le seul compte local par défaut.
+La commande vérifie l'application, les cibles PostgreSQL et S3 utilisées pour Onagre et
+l'accès au bucket avant toute suppression.
+
+```sh
+pnpm --filter @pitchou/database exec node --import tsx scripts/staging.ts reset --confirm=pitchou-staging
+```
+
+La commande supprime les schémas `public` et `onagre_import`, recrée `public`, vide le bucket,
+applique les migrations puis charge les données de démonstration. Ces étapes ne sont pas
+atomiques. En cas d'échec, garder les services arrêtés et les tâches suspendues. Corriger la
+cause avant de relancer la commande ou restaurer la base et les fichiers sauvegardés ensemble.
+Après réussite, démarrer Instructeur puis Admin. Vérifier la connexion d'un administrateur,
+les dossiers et leurs pièces jointes avant de réactiver les tâches et les déploiements.
 
 ## Point de départ de l'audit
 
