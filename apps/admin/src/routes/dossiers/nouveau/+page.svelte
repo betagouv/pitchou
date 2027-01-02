@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getMapChanges } from "../mapChanges.svelte.ts";
   import PageHelp from "#lib/components/PageHelp.svelte";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
   import { onMount } from "svelte";
@@ -28,6 +29,7 @@
   import { uploadProgressLabel } from "#lib/upload/uploadProgress.svelte.ts";
 
   type Etat = "chargement" | "autorise" | "refuse";
+  const mapChanges = getMapChanges();
   const redirectOnSuccess = createDossierRedirect();
   let etat = $state<Etat>("chargement");
   let activites = $state<ActiviteAdmin[]>([]);
@@ -63,7 +65,7 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (submitted) return;
+    if (submitted || mapChanges.pending) return;
     const needsSpeciesFile = showsSpeciesSection(model);
     saveError = validateDossierCreation(model);
     if (saveError) return;
@@ -134,7 +136,7 @@
     <div
       class="sticky bottom-0 z-20 flex flex-row flex-wrap gap-3 rounded-lg border border-[var(--border-default-grey)] bg-[var(--background-lifted-grey)] p-3"
     >
-      <button class="fr-btn" type="submit" disabled={submitted}>
+      <button class="fr-btn" type="submit" disabled={submitted || mapChanges.pending}>
         {submission === "created"
           ? "Dossier créé"
           : submission === "saving"

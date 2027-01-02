@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getMapChanges } from "../mapChanges.svelte.ts";
   import type { FeatureCollection } from "./dossierAdminFormModel.ts";
   import { parseProjectMapFile } from "./DossierProjectMapField/fileImport.ts";
   import ProjectMapCanvas from "./DossierProjectMapField/ProjectMapCanvas.svelte";
@@ -12,6 +13,7 @@
   };
   let { value, disabled = false, inputId = "edit-project-map", onChange }: Props = $props();
   let error = $state<string | null>(null);
+  const mapChanges = getMapChanges();
   let fileInput: HTMLInputElement;
 
   async function loadFile(event: Event & { currentTarget: HTMLInputElement }) {
@@ -24,6 +26,7 @@
       input.value = "";
       return;
     }
+    mapChanges.imports++;
     try {
       const parsed = parseProjectMapFile(file.name, await file.text());
       onChange({
@@ -34,6 +37,7 @@
       error = caught instanceof SyntaxError ? "Le fichier JSON n'est pas valide." : String(caught);
       if (caught instanceof Error && !(caught instanceof SyntaxError)) error = caught.message;
     } finally {
+      mapChanges.imports--;
       input.value = "";
     }
   }
@@ -59,7 +63,7 @@
     <li>Importer un fichier (format GPX ou KML)</li>
   </ul>
 
-  <div class="fr-mb-3w">
+  <div>
     <button
       class="fr-btn fr-btn--secondary fr-icon-add-circle-line fr-btn--icon-left"
       type="button"
@@ -82,6 +86,9 @@
     {#if error}<p class="fr-error-text" role="alert">{error}</p>{/if}
   </div>
 
+  <div class="min-h-6" role="status">
+    {#if mapChanges.pending}Mise à jour de la carte en cours…{/if}
+  </div>
   <ProjectMapCanvas {value} {disabled} {onChange} />
 
   {#if value}
