@@ -175,7 +175,7 @@ few minutes, until the instructeur has migrated.
    start after it is set (not verified): with `scalingo --region osc-secnum-fr1 --app "$APP" ps`,
    check that no scheduled job is still running; if a sync is running, wait for it to end and
    check again. After the next ten-minute run, the logs must show the two jobs starting
-   (`started with the command 'test "$PAUSE_DN_SYNC_AND_EMAILS"…`) and stopping at once, with no
+   (`started with the command 'test "$PUBLIC_PITCHOU_ENV"…`) and stopping at once, with no
    `Synchronisation des dossiers` line and no e-mail result such as `{"sent":0,"failed":0}`:
 
    ```sh

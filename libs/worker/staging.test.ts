@@ -4,7 +4,9 @@ import { maintainStaging } from "../database/scripts/staging.ts";
 
 const { app, host, port, database, bucket, endpoint } = stagingTarget;
 const url = `postgres://${database}:dummy@${host}:${port}/${database}?sslmode=require`;
-const reset = ["reset", "--confirm=" + app];
+const cleanup = ["release", "close"];
+const lockKey = [185901, 1];
+const reset = ["reset", "--confirm=" + app, "--maintenance=test"];
 const steps = [
   "lock",
   "database",
@@ -13,7 +15,7 @@ const steps = [
   "DROP SCHEMA public CASCADE",
   "DROP SCHEMA IF EXISTS onagre_import CASCADE",
   "CREATE SCHEMA public",
-  `aws --endpoint-url ${endpoint} s3 rm s3://${bucket} --recursive`,
+  `aws --endpoint-url ${endpoint} s3 rm s3://${bucket} --recursive --only-show-errors`,
   "migrate",
   "seed",
   "close seed pool",
@@ -82,6 +84,7 @@ vi.mock("knex", () => ({
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP", app);
+  vi.stubEnv("PITCHOU_STAGING_RESET", "test");
   vi.stubEnv("PITCHOU_ADMIN_EMAILS", "admin@example.org");
   vi.stubEnv("SEED_EMAIL", undefined);
   vi.stubEnv("PITCHOU_APP", "instructeur");
@@ -100,26 +103,16 @@ test("startup migrates without storage access or seed configuration", async () =
   vi.stubEnv("S3_BUCKET", undefined);
   vi.stubEnv("PITCHOU_ADMIN_EMAILS", undefined);
   await maintainStaging(["migrate"]);
-  expect(mocks.lock).toHaveBeenCalledWith(
-    expect.stringContaining("pg_advisory_lock("),
-    [185901, 1],
-  );
-  expect(mocks.step.mock.calls.flat()).toEqual([
-    "set lock_timeout = '30s'",
-    "lock",
-    "migrate",
-    "release",
-    "close",
-  ]);
+  expect(mocks.lock).toHaveBeenCalledWith(expect.stringContaining("pg_advisory_lock("), lockKey);
+  const startup = ["lock", "migrate", ...cleanup];
+  expect(mocks.step.mock.calls.flat()).toEqual(["set lock_timeout = '30s'", ...startup]);
 });
 test("only a confirmed reset clears both schemas and files before migrating and seeding", async () => {
   await maintainStaging(reset);
-  expect(mocks.lock).toHaveBeenCalledWith(
-    expect.stringContaining("pg_try_advisory_lock("),
-    [185901, 1],
-  );
+  const tryLock = expect.stringContaining("pg_try_advisory_lock(");
+  expect(mocks.lock).toHaveBeenCalledWith(tryLock, lockKey);
   expect(mocks.connect).toHaveBeenCalledWith(expect.objectContaining({ connection: url }));
-  expect(mocks.step.mock.calls.flat()).toEqual([...steps, "release", "close"]);
+  expect(mocks.step.mock.calls.flat()).toEqual([...steps, ...cleanup]);
 });
 test("an explicit demo account can restore admin access without a team list", async () => {
   vi.stubEnv("PITCHOU_ADMIN_EMAILS", undefined);
@@ -140,6 +133,8 @@ test.each([
   ["PITCHOU_ADMIN_EMAILS", "dev@localhost.local"],
   ["PITCHOU_ADMIN_EMAILS", "invalid"],
   ["APP", "pitchou"],
+  ["PITCHOU_STAGING_RESET", ""],
+  ["PITCHOU_STAGING_RESET", "other"],
   ["PUBLIC_PITCHOU_ENV", "production"],
   ["PITCHOU_APP", "admin"],
   ["STAGING_EMAIL_ALLOWLIST", ""],
@@ -156,23 +151,20 @@ test.each([
 test("reset refuses overlapping maintenance", async () => {
   mocks.acquired = false;
   await expect(maintainStaging(reset)).rejects.toThrow("already running");
-  expect(mocks.step.mock.calls.flat()).toEqual(["lock", "release", "close"]);
+  expect(mocks.step.mock.calls.flat()).toEqual(["lock", ...cleanup]);
 });
 test("a lost lock connection after the bucket check stops all deletions", async () => {
   mocks.checkSession.mockRejectedValueOnce(new Error("disconnected"));
   await expect(maintainStaging(reset)).rejects.toThrow("disconnected");
-  expect(mocks.step.mock.calls.flat()).toEqual([...steps.slice(0, 4), "release", "close"]);
+  expect(mocks.step.mock.calls.flat()).toEqual([...steps.slice(0, 4), ...cleanup]);
 });
 test.each(["database", "endpoint"] as const)(
   "checks the effective %s before deleting",
   async (key) => {
     mocks[key] = "unexpected";
     await expect(maintainStaging(reset)).rejects.toThrow();
-    expect(mocks.step.mock.calls.flat()).toEqual([
-      ...steps.slice(0, steps.indexOf(key) + 1),
-      "release",
-      "close",
-    ]);
+    const beforeFailure = steps.slice(0, steps.indexOf(key) + 1);
+    expect(mocks.step.mock.calls.flat()).toEqual([...beforeFailure, ...cleanup]);
   },
 );
 test.each(steps.slice(3, 10))("a failure during %s stops the reset", async (failure) => {
@@ -186,4 +178,21 @@ test.each(steps.slice(3, 10))("a failure during %s stops the reset", async (fail
     "release",
     "close",
   ]);
+});
+
+test("preflight checks both services without writing or starting overlapping maintenance", async () => {
+  await expect(maintainStaging(["check"])).rejects.toThrow("already paused");
+  vi.stubEnv("PITCHOU_STAGING_RESET", undefined);
+  await maintainStaging(["check"]);
+  expect(mocks.step.mock.calls.flat()).toEqual([...steps.slice(1, 4), "close"]);
+});
+
+test("Admin can only check the shared database", async () => {
+  vi.stubEnv("APP", stagingTarget.admin);
+  vi.stubEnv("PITCHOU_APP", "admin");
+  await expect(maintainStaging(reset)).rejects.toThrow();
+  await maintainStaging(["check-admin"]);
+  expect(mocks.step.mock.calls.flat()).toEqual(["database", "close"]);
+  vi.stubEnv("DATABASE_URL", url.replace(host, "other.test"));
+  await expect(maintainStaging(["check-admin"])).rejects.toThrow();
 });

@@ -9,11 +9,17 @@ async function cronCommands() {
   return jobs.map(({ command }) => command.split(" ").slice(5).join(" "));
 }
 
-function run(command: string, app?: string, paused?: string) {
+function run(command: string, app?: string, paused?: string, environment?: string, reset?: string) {
   // Exercise the real shell conditions without letting any worker reach the database.
   const stub = 'PATH=/nonexistent\npnpm() { echo "$*"; return 3; }';
   const result = spawnSync("sh", ["-c", `${stub}\n${command}`], {
-    env: { PATH: process.env.PATH, PITCHOU_APP: app, PAUSE_DN_SYNC_AND_EMAILS: paused },
+    env: {
+      PUBLIC_PITCHOU_ENV: environment,
+      PITCHOU_STAGING_RESET: reset,
+      PATH: process.env.PATH,
+      PITCHOU_APP: app,
+      PAUSE_DN_SYNC_AND_EMAILS: paused,
+    },
     encoding: "utf8",
   });
   return { status: result.status, stdout: result.stdout };
@@ -49,4 +55,11 @@ test.each(commands)("instructeur respects the pause and worker exit code in %s",
     command.includes("sync-demarche-numerique.ts") ||
     command.includes("send-dossier-notification-emails.ts");
   expect(run(command, "instructeur", "true")).toEqual(pausable ? skipped : ran);
+});
+
+test.each(commands)("only staging pauses every job during a reset in %s", (command) => {
+  const running = run(command, "instructeur");
+  expect(run(command, "instructeur", undefined, "staging", "token")).toEqual(skipped);
+  expect(run(command, "instructeur", undefined, "staging")).toEqual(running);
+  expect(run(command, "instructeur", undefined, "production", "token")).toEqual(running);
 });

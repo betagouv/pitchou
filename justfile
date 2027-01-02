@@ -153,6 +153,10 @@ format:
 sync:
     {{ all }} svelte-kit sync
 
+# Erase staging data and reload the demo after interactive confirmation
+staging-reset:
+    @env -u NODE_OPTIONS node scripts/staging-reset.ts
+
 # Generate all types (database + Démarche Numérique)
 generate-types: generate-types-db generate-types-ds
 
@@ -213,9 +217,9 @@ _test-build suite:
 test-unit: test-local-data
     {{ all }} vitest run --config tests/vitest.config.ts --project=unit
 
-# Test the development data recipes with stubbed commands
+# Test local and staging data recipes with stubbed commands
 test-local-data:
-    env -u NODE_OPTIONS node --test scripts/local-data.test.ts
+    env -u NODE_OPTIONS node --test scripts/local-data.test.ts scripts/staging-reset.test.ts
 
 # Run the Onagre import script tests (node:test); those needing the local database skip themselves
 test-onagre:
