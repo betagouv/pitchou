@@ -231,17 +231,77 @@ Risques applicatifs conservés pour une décision séparée :
 - Instructeur applique les migrations à chaque démarrage. Une migration échouée empêche
   son serveur de démarrer. Admin ne migre pas et peut démarrer avant la nouvelle version
   instructeur. Prévoir des migrations compatibles avec les deux versions pendant la transition.
-- Sur staging, chaque démarrage instructeur efface le schéma public et le bucket S3 avant
-  migration et seeds. Un redémarrage, une montée en charge ou un rollback peut donc effacer
-  les données. Les erreurs de wipe et de seeds sont actuellement non fatales.
 - Les deux apps partagent le dépôt et la base, mais leurs déploiements ne sont pas atomiques.
   Une réussite de build ne prouve pas la compatibilité avec les variables et services réels.
 - Le [rollback Scalingo](https://doc.scalingo.com/platform/app/rollback) redéploie une image
   précédente. Il ne constitue pas un rollback de la base ni du bucket. Évaluer les migrations
   déjà appliquées et les sauvegardes avant de revenir sur une version.
 
-Déplacer les migrations vers un hook et rendre le reset staging explicite demandent une
-coordination des déploiements. Ce travail reste séparé de la remise à niveau CI.
+## Réinitialisation manuelle de staging
+
+Le démarrage d'Instructeur applique les migrations sans vider la base ni le bucket et sans
+relancer les seeds. Admin démarre directement. Avant le premier déploiement sur staging,
+sauvegarder la base et les fichiers, vérifier l'historique des migrations et noter un dossier
+et une pièce jointe à retrouver après le redémarrage. Attention, une ancienne image peut
+encore effacer les données dès son démarrage, y compris lors d'un rollback.
+
+Pour repartir des données de démonstration, utiliser le shell Nix avec la CLI Scalingo
+connectée au compte de l'opérateur. Les deux applications de staging doivent exécuter la
+même version, avec ce script de maintenance et son `cron.json`. Vérifier sur Instructeur
+la présence de l'AWS CLI, la liste `STAGING_EMAIL_ALLOWLIST` et au moins une adresse
+ProConnect accessible dans `PITCHOU_ADMIN_EMAILS` ou `SEED_EMAIL`.
+
+1. Obtenir l'accord de l'équipe pour **effacer tous les dossiers, le registre Onagre,
+   les rapports et les fichiers de staging**. Suspendre les déploiements et les imports
+   manuels. Désigner un seul opérateur. La commande ne crée aucune sauvegarde. Si des
+   données doivent être conservées, arrêter les écritures et vérifier une sauvegarde
+   commune de la base et des fichiers avant de procéder.
+2. Lancer `just staging-reset` et saisir exactement `pitchou-staging` pour confirmer.
+   Avant tout arrêt, la commande vérifie les versions, les conteneurs, les tâches
+   planifiées par rapport au `cron.json` local, la connexion PostgreSQL des deux applications
+   et le bucket d'Instructeur. Si une tâche est en cours, attendre sa fin et recommencer.
+3. La commande enregistre les effectifs web, arrête les deux applications, puis définit
+   `PITCHOU_STAGING_RESET` sur Instructeur. Cette variable suspend les quatre tâches
+   planifiées de staging, y compris les purges. Elle laisse `PAUSE_DN_SYNC_AND_EMAILS`
+   intacte. La commande vérifie que les conteneurs sont arrêtés avant de supprimer les
+   schémas `public` et `onagre_import`, recréer `public`, vider le bucket, appliquer les
+   migrations et charger les données de démonstration.
+4. Après réussite, la commande rétablit les effectifs d'Instructeur puis d'Admin et vérifie
+   les réponses HTTP (accueil et redirection vers la connexion). Elle enlève la pause et
+   attend le redémarrage d'Instructeur puis vérifie les deux applications. Tester ensuite la connexion d'un administrateur, les
+   dossiers et leurs pièces jointes avant de reprendre les déploiements.
+
+### Reprise après interruption
+
+Ces opérations ne sont pas atomiques. Vérifier les journaux, les effectifs et les conteneurs
+avec `scalingo --region osc-secnum-fr1 --app pitchou-staging ps` et la même commande sur
+`pitchou-admin-staging`. Une perte de connexion peut laisser le conteneur ponctuel actif.
+Ne pas relancer une opération en cours. Le verrou PostgreSQL ne couvre que les migrations
+de démarrage et les réinitialisations de cette version.
+
+Avant de modifier une application, vérifier la version déployée sur les deux applications.
+Comparer la valeur de `scalingo --region osc-secnum-fr1 --app pitchou-staging env-get PITCHOU_STAGING_RESET`
+à l'identifiant affiché au début (`Maintenance ID`). Si elle appartient à une autre intervention,
+ne rien modifier. Vérifier également l'identifiant avant de lever la pause.
+
+- Si la commande affiche `Reset confirmed`, les données de démo ont été chargées. **Ne pas
+  relancer la suppression.** Contrôler les applications déjà redémarrées et terminer la
+  remise en service. Les tâches peuvent avoir repris si la dernière vérification a échoué.
+- Si la suppression a pu commencer sans confirmation de réussite, vérifier que les deux
+  applications sont à `web:0`, les tâches suspendues avec le bon identifiant et les
+  conteneurs ponctuels terminés. Restaurer les deux sauvegardes ensemble ou, pour refaire
+  la démo après correction, lancer dans un conteneur ponctuel de `pitchou-staging` la
+  commande suivante en remplaçant `ID_INITIAL` par l'identifiant affiché au départ.
+
+```sh
+pnpm --filter @pitchou/database exec node --import tsx scripts/staging.ts reset --confirm=pitchou-staging --maintenance=ID_INITIAL
+```
+
+Si la suppression n'a pas commencé ou après récupération vérifiée, rétablir les effectifs
+affichés avec `scale --synchronous web:N` sur Instructeur puis Admin. Vérifier les deux
+applications. Retirer uniquement la pause de cette intervention avec
+`scalingo --region osc-secnum-fr1 --app pitchou-staging env-unset PITCHOU_STAGING_RESET`
+si elle est encore en place. Vérifier le redémarrage d'Instructeur.
 
 ## Point de départ de l'audit
 

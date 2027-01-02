@@ -64,7 +64,7 @@ Both staging apps must set `PUBLIC_PITCHOU_ENV=staging` and `SESSION_COOKIE_DOMA
 
 Staging uses `pitchou_staging_session`; production uses `pitchou_session`. Staging ignores the old `pitchou_session` cookies, including any conflicting host-only and parent-domain cookies left by previous deployments. Users must sign in once after deploying this change to both apps. Do not delete the old parent-domain cookie from staging, since it may belong to a production session.
 
-Changing the instructor app's environment restarts it. On staging, `scripts/start.sh` then resets the database and S3 bucket and runs the seeds, just as it does after a deployment.
+Changing the instructor app's environment restarts it. Staging startup runs pending migrations and preserves the database and S3 files. Older images can still wipe both on startup.
 
 For the default local URLs, register all four URLs on the integration client:
 
@@ -77,7 +77,7 @@ If ProConnect reports `invalid_redirect_uri`, compare the rejected `redirect_uri
 
 Before running migrations, set `PITCHOU_ADMIN_EMAILS` in the migration environment. The migration converts those addresses into administrator bundles once. In production, future grants come from the users page; changing that environment variable after migration does not change permissions.
 
-On staging, the instructor app resets the database, runs migrations, then runs the development seeds. Set `PITCHOU_ADMIN_EMAILS` on that app to a comma-separated list of the team's ProConnect email addresses. Staging seeds create any missing accounts, grant the administrator bundle, and add each account to the `Administrateur` group. Repeated seeds keep existing accounts and memberships without duplicates. This restores access to both applications after each reset. Removing an email from the variable does not revoke an existing account until the next reset; use the users page for immediate changes.
+On staging, only an [explicit reset](ci.md#réinitialisation-manuelle-de-staging) reloads the development seeds. Set `PITCHOU_ADMIN_EMAILS` on that app to a comma-separated list of the team's ProConnect email addresses. Staging seeds create any missing accounts, grant the administrator bundle, and add each account to the `Administrateur` group. Repeated seeds keep existing accounts and memberships without duplicates. This restores access to both applications after each reset. After initial setup, use the users page to grant or revoke access. Restarting with a different email list leaves existing permissions unchanged.
 
 Deploy the migrations and both applications together. Stop the old synchronization worker before migration and restart it with the new version. Take a database backup first. The migrations retire instructor capability tables and require restoring that backup with the previous application version to roll back.
 

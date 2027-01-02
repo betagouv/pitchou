@@ -1,28 +1,24 @@
 # Importing Onagre into staging or production
 
 Deploying and importing require the owner's instruction, a reviewed bundle and an agreed window.
-Staging and production follow the same procedure; only the apps, the entry point and what a
-restart does differ.
+Staging and production follow the same procedure with different apps and entry points.
 
 ## Staging and production
 
-|                                | Staging                                                                              | Production                                     |
-| ------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| Instructeur app                | `pitchou-staging`                                                                    | `pitchou`                                      |
-| Admin app                      | `pitchou-admin-staging`                                                              | `pitchou-admin-new`                            |
-| Deployed branch                | `staging`                                                                            | `main`                                         |
-| Entry point                    | `staging-import.mjs`                                                                 | `production-import.mjs --confirm-database=…`   |
-| Bundle                         | `write-bundle.mjs staging`                                                           | `write-bundle.mjs production`                  |
-| Reviewer access                | optional, see [Commands](#commands)                                                  | none: group routing alone assigns the dossiers |
-| A start of the instructeur app | wipes the database, `onagre_import` and the S3 files, reports included, then reseeds | resets nothing                                 |
+|                 | Staging                             | Production                                     |
+| --------------- | ----------------------------------- | ---------------------------------------------- |
+| Instructeur app | `pitchou-staging`                   | `pitchou`                                      |
+| Admin app       | `pitchou-admin-staging`             | `pitchou-admin-new`                            |
+| Deployed branch | `staging`                           | `main`                                         |
+| Entry point     | `staging-import.mjs`                | `production-import.mjs --confirm-database=…`   |
+| Bundle          | `write-bundle.mjs staging`          | `write-bundle.mjs production`                  |
+| Reviewer access | optional, see [Commands](#commands) | none: group routing alone assigns the dossiers |
 
-On staging, every start of `pitchou-staging` (deployment, restart, scaling, or an automatic
-restart after a crash, or a change of its environment variables with `env-set`) wipes its database, the `onagre_import` registry and progress, and its S3
-files, including the import reports, then reseeds. Do not deploy, restart or scale
-`pitchou-staging` between the first apply and the end of its review, tell the team, and download
-the reports as soon as the run ends; after a restart, run the import again from the start.
-Starting the admin staging app resets nothing. Both apps of an environment share the instructeur
-database.
+Both apps share a database in each environment. Once this version is deployed, restarting
+Instructeur preserves imported dossiers, the `onagre_import` registry, progress and S3 reports.
+Before switching to an older staging image, check its startup script. Older versions can still
+erase all of these. Avoid an [explicit staging reset](../../documentation/ci.md#réinitialisation-manuelle-de-staging)
+during the import and review. Download the reports before any reset.
 
 The commands of this runbook read the target from shell variables. Set them in the operator's
 terminal:
@@ -97,10 +93,9 @@ email allowlist. Build the `staging` branch from `main`, merge the reviewed feat
 locally, then push once with an exact `--force-with-lease` when resetting the branch was
 authorised. This avoids deploying intermediate `main`.
 
-In production, the migrations of this release drop two constraints by name. Check that
-production has them under exactly these names, `évènement_phase_dossier_dossier_phase_horodatage_unique`
-and `porteur_de_projet_check`; a different name makes the instructeur fail to start. Staging
-recreates its schema at every start and needs no check:
+Before applying the Onagre migrations in either environment, check the two constraints
+they drop by name. A different name for `évènement_phase_dossier_dossier_phase_horodatage_unique`
+or `porteur_de_projet_check` prevents Instructeur from starting.
 
 ```sql
 SELECT conname FROM pg_constraint WHERE conrelid = 'evenement_phase_dossier'::regclass;
@@ -126,8 +121,6 @@ LEFT JOIN groupe_instructeurs g ON g.name = expected.name
 GROUP BY expected.name
 HAVING count(g.id) FILTER (WHERE g.active) <> 1;
 ```
-
-On staging, run this check after the deployment: the start replaces the data with the seed.
 
 ## Deployment order
 
@@ -182,7 +175,7 @@ few minutes, until the instructeur has migrated.
    start after it is set (not verified): with `scalingo --region osc-secnum-fr1 --app "$APP" ps`,
    check that no scheduled job is still running; if a sync is running, wait for it to end and
    check again. After the next ten-minute run, the logs must show the two jobs starting
-   (`started with the command 'test "$PAUSE_DN_SYNC_AND_EMAILS"…`) and stopping at once, with no
+   (`started with the command 'test "$PUBLIC_PITCHOU_ENV"…`) and stopping at once, with no
    `Synchronisation des dossiers` line and no e-mail result such as `{"sent":0,"failed":0}`:
 
    ```sh
@@ -191,9 +184,7 @@ few minutes, until the instructeur has migrated.
 
    The `one-off` lines also show the purge jobs and manual runs. If a `Synchronisation des
    dossiers` line or an e-mail result still appears after the variable was set, restart the app
-   (`scalingo --region osc-secnum-fr1 --app "$APP" restart`) and check again. On staging, `env-set`
-   and `restart` both restart `pitchou-staging` and wipe its data: pause it before the dry runs,
-   then leave its variables alone until the end of the review.
+   (`scalingo --region osc-secnum-fr1 --app "$APP" restart`) and check again.
 
 ## SQL console
 
@@ -225,8 +216,8 @@ run rolls back its writes, not the `dossier` id sequence: each complete dry run 
 about 21,000, the number of demandes it creates.
 
 Once the dry runs are reviewed, and just before the first apply, take a backup and wait until it
-is done. On staging, the backup is optional: a restart returns it to the seed. `addons` gives the id of the PostgreSQL add-on, and `backups` lists the backups with
-their status:
+is done. `addons` gives the id of the PostgreSQL add-on and `backups` lists the backups with
+their status.
 
 ```sh
 scalingo --region osc-secnum-fr1 --app "$APP" addons
@@ -341,8 +332,7 @@ them.
 Each run writes its own report to the app's private bucket, under
 `onagre-import/<bundle-sha256>/<mode>-<startedAt>.json`, when it starts, every 25 batches, on
 error and at the end; a later run never overwrites it. The logs show only counters; names and
-messages stay in the report. On staging, download the reports before any start of
-`pitchou-staging`, which deletes them, and note the `startedAt` and `finishedAt` of the complete
+messages stay in the report. On staging, record the `startedAt` and `finishedAt` of the complete
 dry run and of the apply of each part: they size the production window. List the reports, then download one, with the app's own
 credentials:
 
@@ -429,8 +419,7 @@ scheduled tasks:
 1. Set `PAUSE_DN_SYNC_AND_EMAILS=false` on the instructeur app only, with `env-set`: the admin
    app keeps `true`, so that it never runs these jobs. After the next ten-minute run, the
    instructeur logs must show `Synchronisation des dossiers` and the e-mail result again; restart
-   the app if they do not. On staging, this `env-set` restarts `pitchou-staging` and wipes the
-   import: resume only once the review is over and the reports are downloaded.
+   the app if they do not. On staging, resume after the review and report downloads.
 2. Check the scheduled run's « modifiés depuis le » date. The worker covers at least the last
    12 hours and resumes from the start of the previous committed scheduled run if earlier.
    If the date misses part of the pause, for example after a database reset or rollback, run
@@ -455,9 +444,8 @@ created stay on their respective dossiers.
 - **Replay an amended bundle** when imported data is wrong but should exist: a field, a record,
   a porteur, a missing project. See [Corrections after the import](#corrections-after-the-import).
 - **Restore the database** when the apply created what must not exist: dossiers that should not
-  have been imported, wrong group overrides, or changes outside the imported dossiers. On
-  staging, restarting `pitchou-staging` returns to the seed instead, and the steps below are not
-  needed.
+  have been imported, wrong group overrides, or changes outside the imported dossiers.
+  A restart preserves those changes on staging too.
 
 Stop applying, by interrupting the command or with `one-off-stop`, and decide with the owner when
 an apply's counters or failures differ from the complete dry run of the same part, when an
@@ -520,8 +508,8 @@ Correct the reviewed project files, write a new bundle and import it in the same
 first import: [note the time and pause the scheduled tasks](#before-the-import), ask the admins
 not to start a sync, run the dry runs, take a backup and note the time and both queries of
 [Commands](#commands), apply, check [After the import](#after-the-import), then resume the
-scheduled tasks and run the catch-up. On staging, the tasks are still paused during the review:
-apply the correction without changing the environment of `pitchou-staging`. Its new SHA256 imports every project again: the importer
+scheduled tasks and run the catch-up. On staging, keep the tasks paused during the review.
+The new SHA256 imports every project again. The importer
 updates the fields the source changed and Pitchou did not, keeps the fields edited in Pitchou
 (reported as preserved), keeps the records deleted in Pitchou deleted, and stops on a conflict.
 [IMPORT-REFERENCE.md](IMPORT-REFERENCE.md#listing-what-changed-in-pitchou-since-the-import) gives the
