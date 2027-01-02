@@ -36,6 +36,7 @@
   let loadError = $state<string | null>(null);
   let model = $state(createDossierCreationModel());
   let submission = $state<"idle" | "saving" | "created">("idle");
+  const submitted = $derived(submission !== "idle");
   let saveError = $state<string | null>(null);
 
   onMount(async () => {
@@ -53,9 +54,16 @@
     }
   });
 
+  function blockSubmittedDrop(event: DragEvent) {
+    if (!submitted) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+  }
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (submission !== "idle") return;
+    if (submitted) return;
     const needsSpeciesFile = showsSpeciesSection(model);
     saveError = validateDossierCreation(model);
     if (saveError) return;
@@ -104,8 +112,20 @@
     </p></PageHelp
   >
 
-  <form class="dossier-form" onsubmit={submit}>
-    <DossierIntakeFields {model} {activites} {activiteEntries} activiteCodeByLabel={codeByLabel} />
+  <form
+    class="flex w-full min-w-0 flex-col gap-4"
+    onsubmit={submit}
+    ondragovercapture={blockSubmittedDrop}
+    ondropcapture={blockSubmittedDrop}
+  >
+    <fieldset class="dossier-form m-0 border-0 p-0" disabled={submitted} inert={submitted}>
+      <DossierIntakeFields
+        {model}
+        {activites}
+        {activiteEntries}
+        activiteCodeByLabel={codeByLabel}
+      />
+    </fieldset>
 
     {#if saveError}
       <div class="fr-alert fr-alert--error fr-alert--sm" role="alert"><p>{saveError}</p></div>
@@ -114,7 +134,7 @@
     <div
       class="sticky bottom-0 z-20 flex flex-row flex-wrap gap-3 rounded-lg border border-[var(--border-default-grey)] bg-[var(--background-lifted-grey)] p-3"
     >
-      <button class="fr-btn" type="submit" disabled={submission !== "idle"}>
+      <button class="fr-btn" type="submit" disabled={submitted}>
         {submission === "created"
           ? "Dossier créé"
           : submission === "saving"
