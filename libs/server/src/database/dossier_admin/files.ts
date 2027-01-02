@@ -8,7 +8,7 @@ import {
 } from "../fichier_upload.ts";
 import type { DossierId } from "@pitchou/types/database/public/Dossier.ts";
 import type { default as File, FileId } from "@pitchou/types/database/public/File.ts";
-import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
+import type { ScopedUpload } from "../../pendingUpload.ts";
 import { DossierNotCreatedInPitchouError, DossierNotFoundError } from "./errors.ts";
 import { getDossierSyncStatus } from "./policy.ts";
 
@@ -16,10 +16,10 @@ import { getDossierSyncStatus } from "./policy.ts";
  * A file the browser sent to object storage. `media_type` overrides what
  * storage reports, for routes that derive it from the file name.
  */
-export type AdminFileUpload = UploadedFichier & { media_type?: string };
+export type AdminFileUpload = ScopedUpload & { media_type?: string };
 
 function registerAdminUpload(file: AdminFileUpload, db: Knex.Transaction | Knex) {
-  return registerUploadedFichier({ id: file.id, name: file.name }, db, {
+  return registerUploadedFichier(file, db, {
     mediaType: file.media_type,
   });
 }

@@ -102,9 +102,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       }
     }
     try {
+      const file = decisionData.fichier_upload;
+      const scope = { app: "instructeur", userId, dossier: decisionData.dossier } as const;
+      const write = { ...decisionData, fichier_upload: file && { ...file, scope } };
       id = decisionData.id
-        ? await updateDecisionAdministrative(decisionData, transaction)
-        : await addDecisionAdministrativeWithFichier(decisionData, transaction);
+        ? await updateDecisionAdministrative(write, transaction)
+        : await addDecisionAdministrativeWithFichier(write, transaction);
     } catch (err) {
       throwUploadedFichierHttpError(err);
     }

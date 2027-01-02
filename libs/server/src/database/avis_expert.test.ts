@@ -25,6 +25,7 @@ const dossierId = 1 as DossierId;
 const fSaisine = "f-saisine" as FileId;
 const fAvis = "f-avis" as FileId;
 
+const scope = { app: "instructeur", userId: 1, dossier: dossierId } as const;
 const registerFichier = vi.mocked(registerUploadedFichier);
 const deleteFichiers = vi.mocked(deleteFichiersWithoutOtherReferences);
 
@@ -83,8 +84,8 @@ describe("addOrUpdateAvisExpertWithFichiers", () => {
       .insertResolves([{ id: aeId }])
       .build();
 
-    const fichierSaisine = { id: fSaisine, name: "saisine.pdf" };
-    const fichierAvis = { id: fAvis, name: "avis.pdf" };
+    const fichierSaisine = { scope, id: fSaisine, name: "saisine.pdf" };
+    const fichierAvis = { scope, id: fAvis, name: "avis.pdf" };
 
     await addOrUpdateAvisExpertWithFichiers(baseAvis, fichierSaisine, fichierAvis, db.knex);
 
@@ -106,7 +107,7 @@ describe("addOrUpdateAvisExpertWithFichiers", () => {
       .insertResolves([{ id: aeId }])
       .build();
 
-    const fichierSaisine = { id: fSaisine, name: "s.pdf" };
+    const fichierSaisine = { scope, id: fSaisine, name: "s.pdf" };
     await addOrUpdateAvisExpertWithFichiers(baseAvis, fichierSaisine, undefined, db.knex);
 
     expect(registerFichier).toHaveBeenCalledTimes(1);
@@ -126,7 +127,7 @@ describe("addOrUpdateAvisExpertWithFichiers", () => {
     await addOrUpdateAvisExpertWithFichiers(
       { ...baseAvis, id: aeId },
       undefined,
-      { id: fAvis, name: "a.pdf" },
+      { scope, id: fAvis, name: "a.pdf" },
       db.knex,
     );
 
@@ -146,7 +147,7 @@ describe("addOrUpdateAvisExpertWithFichiers", () => {
     await expect(
       addOrUpdateAvisExpertWithFichiers(
         baseAvis,
-        { id: fSaisine, name: "s.pdf" },
+        { scope, id: fSaisine, name: "s.pdf" },
         undefined,
         db.knex,
       ),

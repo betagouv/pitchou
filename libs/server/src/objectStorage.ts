@@ -18,8 +18,6 @@ let cachedPresignClient: S3Client | undefined;
 let cachedBucket: string | undefined;
 
 const FILES_PREFIX = "files/";
-/** Objects the browser uploaded but the app has not registered yet. A bucket lifecycle rule expires them. */
-const PENDING_PREFIX = "pending/";
 
 /** How long a signed upload URL stays valid. */
 export const UPLOAD_URL_EXPIRY_SECONDS = 15 * 60;
@@ -54,11 +52,6 @@ export function getBucket(): string {
 
 export function fileKey(id: string): string {
   return `${FILES_PREFIX}${id}`;
-}
-
-export function pendingKey(id: string): string {
-  // Upload UUIDs are case-insensitive, but signed URLs always use lowercase S3 keys.
-  return `${PENDING_PREFIX}${id.toLowerCase()}`;
 }
 
 /**

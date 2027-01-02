@@ -25,7 +25,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   } catch (err) {
     throwUploadedFichierHttpError(err);
   }
-  await requireDossierAccess(body.dossier as DossierId, userId);
+  const dossier = await requireDossierAccess(body.dossier as DossierId, userId);
 
-  return json(await createUploadUrls(sizes));
+  return json(await createUploadUrls(sizes, { app: "instructeur", userId, dossier }));
 };

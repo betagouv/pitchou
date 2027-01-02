@@ -7,6 +7,7 @@ import {
   parseUploadedFichiers as parseReferences,
   UploadedFichierError,
 } from "@pitchou/server/upload.ts";
+import type { ScopedUpload } from "@pitchou/server/pendingUpload.ts";
 import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
 
 /** Turns an upload failure into the HTTP error the browser can act on. */
@@ -46,7 +47,7 @@ export function requireDistinctUploads(uploads: (UploadedFichier | undefined)[])
 }
 
 /** A `{ file }` body carrying exactly one upload reference. */
-export async function readSingleUpload(request: Request): Promise<UploadedFichier> {
+export async function readSingleUpload(request: Request, userId: number): Promise<ScopedUpload> {
   let body: unknown;
   try {
     body = await request.json();
@@ -61,5 +62,5 @@ export async function readSingleUpload(request: Request): Promise<UploadedFichie
   if (unknownProperty) error(400, `Propriété non reconnue '${unknownProperty}'.`);
   const upload = parseUploadedFichier(file, "file");
   if (!upload) error(400, "Propriété 'file' manquante.");
-  return upload;
+  return { ...upload, scope: { app: "admin", userId } };
 }

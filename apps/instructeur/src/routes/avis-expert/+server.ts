@@ -91,10 +91,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     if (fichierAvis || fichierSaisine) {
       try {
         assertDistinctUploads([fichierSaisine, fichierAvis]);
+        const scope = { app: "instructeur", userId, dossier: dossierId } as const;
         await addOrUpdateAvisExpertWithFichiers(
           avisExpert,
-          fichierSaisine,
-          fichierAvis,
+          fichierSaisine && { ...fichierSaisine, scope },
+          fichierAvis && { ...fichierAvis, scope },
           transaction,
         );
       } catch (err) {

@@ -8,12 +8,17 @@ import {
   createInstructeurWithDossier,
 } from "../factories/index.ts";
 import { INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
-import { putPendingUpload, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
+import { browserUploads, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
 
 test("POST /decision-administrative crée la décision et stocke le PDF sur S3", async () => {
-  const { cap, dossier } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
+  const {
+    cap,
+    dossier,
+    id: userId,
+  } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
+  const uploads = browserUploads(userId, dossier.id);
   const pdfBytes = "DECISION-PDF-V1";
-  const upload = await putPendingUpload(pdfBytes, "arrete.pdf");
+  const upload = await uploads.put(pdfBytes, "arrete.pdf");
 
   const res = await fetchAuthenticated(cap, `${INTEGRATION_BASE_URL}/decision-administrative`, {
     method: "POST",
@@ -40,9 +45,14 @@ test("POST /decision-administrative crée la décision et stocke le PDF sur S3",
 });
 
 test("POST /decision-administrative replaces the current PDF and deletes the previous one", async () => {
-  const { cap, dossier } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
-  const v1 = await putPendingUpload("DECISION-V1", "v1.pdf");
-  const v2 = await putPendingUpload("DECISION-V2-DIFFERENT", "v2.pdf");
+  const {
+    cap,
+    dossier,
+    id: userId,
+  } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
+  const uploads = browserUploads(userId, dossier.id);
+  const v1 = await uploads.put("DECISION-V1", "v1.pdf");
+  const v2 = await uploads.put("DECISION-V2-DIFFERENT", "v2.pdf");
 
   // initial creation
   const res1 = await fetchAuthenticated(cap, `${INTEGRATION_BASE_URL}/decision-administrative`, {
@@ -126,7 +136,10 @@ test("decision updates reject foreign IDs and reassignment, even between owned d
     ])
     .returning("*");
   const filesBefore = await db("file").pluck("id");
-  const replacement = await putPendingUpload("REPLACEMENT", "replacement.pdf");
+  const replacement = await browserUploads(owner.id, owner.dossier.id).put(
+    "REPLACEMENT",
+    "replacement.pdf",
+  );
   for (const id of [foreignDecision.id, ownedDecision.id, randomUUID()]) {
     const response = await fetchAuthenticated(
       owner.cap,

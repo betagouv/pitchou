@@ -3,7 +3,8 @@ import type { Knex } from "knex";
 import { directDatabaseConnection } from "../database.ts";
 import { registerUploadedFichier } from "./fichier_upload.ts";
 
-import type { FrontEndOtherAttachment, UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
+import type { FrontEndOtherAttachment } from "@pitchou/types/API_Pitchou.ts";
+import type { ScopedUpload } from "../pendingUpload.ts";
 import type Dossier from "@pitchou/types/database/public/Dossier.ts";
 import type File from "@pitchou/types/database/public/File.js";
 
@@ -12,7 +13,7 @@ export type OtherAttachmentForCreation = {
   type: string;
   attachment_date?: Date | null;
   /** Files the browser already sent to object storage. */
-  files: UploadedFichier[];
+  files: ScopedUpload[];
 };
 
 export type OtherAttachmentWithFileDescription = Omit<

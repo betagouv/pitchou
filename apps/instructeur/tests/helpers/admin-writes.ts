@@ -2,7 +2,7 @@ import * as XLSX from "xlsx";
 import { randomUUID } from "node:crypto";
 import { db } from "../setup/db.ts";
 import { createDossier, createGroupeInstructeurs } from "../factories/index.ts";
-import { putPendingUpload } from "./fileStorage.ts";
+import { browserUploads } from "./fileStorage.ts";
 import { validCreation } from "../../../admin/src/lib/server/dossierValidation/creationFixture.ts";
 
 const changelog = {
@@ -15,7 +15,8 @@ const changelog = {
   published: false,
 };
 
-export async function adminWriteFixture() {
+export async function adminWriteFixture(userId: number) {
+  const files = browserUploads(userId);
   const dossier = await createDossier(db, { source: "pitchou" });
   const dossierGroup = await createGroupeInstructeurs(db);
   const [user] = await db("auth_user").insert({ email: "reader@example.test" }).returning("id");
@@ -27,11 +28,11 @@ export async function adminWriteFixture() {
     .returning("id");
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([["CD_REF"], [123]]), "Oiseau");
-  const species = await putPendingUpload(
+  const species = await files.put(
     XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }),
     "especes.xlsx",
   );
-  const attachment = await putPendingUpload("Contenu", "piece.pdf");
+  const attachment = await files.put("Contenu", "piece.pdf");
   return {
     dossier: dossier.id,
     dossierGroup: dossierGroup.id,

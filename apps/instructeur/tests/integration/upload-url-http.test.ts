@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { db } from "../setup/db.ts";
 import { createDossier, createInstructeurWithDossier } from "../factories/index.ts";
 import { INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
-import { readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
+import { browserUploads, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -16,7 +16,12 @@ function requestUploadUrls(cap: string, body: unknown) {
 }
 
 test("le navigateur obtient une URL signée, y envoie le fichier, puis l'API l'enregistre", async () => {
-  const { cap, dossier } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
+  const {
+    cap,
+    dossier,
+    id: userId,
+  } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
+  const uploads = browserUploads(userId, dossier.id);
   const bytes = Buffer.from("%PDF-1.4 signed upload");
 
   const res = await requestUploadUrls(cap, {
@@ -26,7 +31,7 @@ test("le navigateur obtient une URL signée, y envoie le fichier, puis l'API l'e
   expect(res.status, await res.clone().text()).toBe(200);
   const [upload] = (await res.json()) as { id: string; url: string }[];
   expect(upload.id).toMatch(UUID);
-  expect(new URL(upload.url).pathname).toContain(`/pending/${upload.id}`);
+  expect(new URL(upload.url).pathname).toContain(`/${uploads.key(upload.id)}`);
 
   // The same PUT the browser performs, without any app credentials.
   const put = await fetch(upload.url, {
@@ -35,7 +40,7 @@ test("le navigateur obtient une URL signée, y envoie le fichier, puis l'API l'e
     headers: { "Content-Type": "application/pdf" },
   });
   expect(put.status, await put.text()).toBe(200);
-  expect(await s3HasKey(`pending/${upload.id}`)).toBe(true);
+  expect(await s3HasKey(uploads.key(upload.id))).toBe(true);
 
   const save = await fetchAuthenticated(cap, `${INTEGRATION_BASE_URL}/decision-administrative`, {
     method: "POST",
@@ -55,18 +60,23 @@ test("le navigateur obtient une URL signée, y envoie le fichier, puis l'API l'e
   expect(decision.fichier).toMatch(UUID);
   expect(decision.fichier).not.toBe(upload.id);
   expect(await readS3Body(`files/${decision.fichier}`)).toBe(bytes.toString());
-  expect(await s3HasKey(`pending/${upload.id}`)).toBe(false);
+  expect(await s3HasKey(uploads.key(upload.id))).toBe(false);
 });
 
 test("la signature couvre la taille : un corps d'une autre taille est refusé par le stockage", async () => {
-  const { cap, dossier } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
+  const {
+    cap,
+    dossier,
+    id: userId,
+  } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
+  const uploads = browserUploads(userId, dossier.id);
 
   const res = await requestUploadUrls(cap, { dossier: dossier.id, files: [{ size: 5 }] });
   const [upload] = (await res.json()) as { id: string; url: string }[];
 
   const put = await fetch(upload.url, { method: "PUT", body: Buffer.from("more than five bytes") });
   expect(put.status).toBe(403);
-  expect(await s3HasKey(`pending/${upload.id}`)).toBe(false);
+  expect(await s3HasKey(uploads.key(upload.id))).toBe(false);
 });
 
 test("une demande pour plusieurs fichiers renvoie une URL distincte par fichier", async () => {

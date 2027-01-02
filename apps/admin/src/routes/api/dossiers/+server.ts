@@ -83,7 +83,10 @@ export const GET: RequestHandler = async ({ url }) => {
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
-  const { creation, species, attachments } = await parseDossierCreationUpload(request);
+  const { creation, species, attachments } = await parseDossierCreationUpload(
+    request,
+    locals.user!.id,
+  );
   try {
     const { id } = await withAdminWriteAccess(
       locals,
@@ -94,7 +97,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
           : undefined;
         const storedAttachmentIds: FileId[] = [];
         for (const attachment of attachments) {
-          const stored = await registerUploadedFichier(attachment, trx);
+          const stored = await registerUploadedFichier(
+            { ...attachment, scope: { app: "admin", userId: actor.id } },
+            trx,
+          );
           if (!stored.id) throw new Error("Le fichier joint n'a pas pu être enregistré.");
           storedAttachmentIds.push(stored.id);
         }
