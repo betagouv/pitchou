@@ -29,6 +29,7 @@ test("leaving during the redirect cannot re-enable a submitted dossier", async (
     const redirect = page.waitForRequest(detail);
     await page.getByRole("button", { name: "Créer le dossier", exact: true }).click();
     await redirect;
+    await expect(page.locator("#project-name")).toBeDisabled();
     const leaving = page.waitForRequest("**/dossiers/__data.json*");
     await page.getByRole("link", { name: "Retour aux dossiers", exact: true }).click();
     await leaving;
@@ -99,6 +100,7 @@ for (const form of ["quick", "full"]) {
       try {
         await page.getByRole("button", { name: "Créer le dossier", exact: true }).click();
         expect(await started.promise).toBe(201);
+        if (form === "full") await expect(project).toBeDisabled();
         if (scenario === "pending") {
           const loading = Promise.withResolvers<void>();
           await page.route("**/dossiers/__data.json*", async (route) => {
