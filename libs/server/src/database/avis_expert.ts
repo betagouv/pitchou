@@ -11,7 +11,7 @@ import type { UserId } from "@pitchou/types/permissions.ts";
 import { directDatabaseConnection } from "../database.ts";
 import { deleteFichiersWithoutOtherReferences } from "./fichier.ts";
 import { registerUploadedFichier, UploadedFichierError } from "./fichier_upload.ts";
-import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
+import type { ScopedUpload } from "../pendingUpload.ts";
 
 function isAvisExpertToUpdate(
   avisExpert: AvisExpertInitializer | ({ id: string } & AvisExpertMutator),
@@ -26,8 +26,8 @@ function isAvisExpertToUpdate(
  */
 export async function addOrUpdateAvisExpertWithFichiers(
   avisExpert: AvisExpertInitializer | ({ id: string } & AvisExpertMutator),
-  fichierSaisine?: UploadedFichier,
-  fichierAvis?: UploadedFichier,
+  fichierSaisine?: ScopedUpload,
+  fichierAvis?: ScopedUpload,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ) {
   try {

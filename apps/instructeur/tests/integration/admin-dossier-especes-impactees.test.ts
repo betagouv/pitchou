@@ -1,3 +1,4 @@
+import { pendingKey } from "@pitchou/server/pendingUpload.ts";
 import { expect, test } from "vitest";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 
@@ -40,7 +41,7 @@ test("the fichier especes impactees can be replaced and removed from a native do
   const upload = await putPendingUpload("second", "second.ods", odsType);
   const bytes = await loadPendingUploadContent(upload);
   // A retry can replace the pending object with a different file of the same size.
-  const key = `pending/${upload.id}`;
+  const key = pendingKey(upload.id, upload.scope);
   await client.send(
     new PutObjectCommand({ Bucket: bucket, Key: key, Body: "edited", ContentType: odsType }),
   );

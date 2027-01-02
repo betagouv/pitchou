@@ -22,7 +22,7 @@ async function existingEntryId(idParam: string | undefined, trx: Knex.Transactio
 
 /** Registers a media file the browser sent to storage (`{ file: { id, name } }`) and answers its serving URL. */
 export const POST: RequestHandler = async ({ request, params, locals }) => {
-  const upload = await readSingleUpload(request);
+  const upload = await readSingleUpload(request, locals.user!.id);
 
   try {
     return await withAdminWriteAccess(locals, "admin:changelog:update", async (trx) => {

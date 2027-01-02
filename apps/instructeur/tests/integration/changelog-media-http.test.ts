@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { listObjectMetadata, putObject } from "@pitchou/server/objectStorage.ts";
 import { createSession } from "@pitchou/server/session.ts";
 import { fetchAuthenticated } from "../helpers/auth.ts";
-import { putPendingUpload } from "../helpers/fileStorage.ts";
+import { browserUploads } from "../helpers/fileStorage.ts";
 import { db } from "../setup/db.ts";
 import { ADMIN_BASE_URL, INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
 
@@ -21,7 +21,7 @@ async function createEntry() {
   const [entry] = await db("changelog")
     .insert({ titre: "Media", updated_by: user.email })
     .returning("id");
-  return { token, entry };
+  return { token, entry, userId: user.id };
 }
 
 test("a failed commit keeps the changelog entry and its media available", async () => {
@@ -51,7 +51,7 @@ test("a failed commit keeps the changelog entry and its media available", async 
 });
 
 test("public media follows the saved entry while authenticated admin can preview uploads", async () => {
-  const { token, entry } = await createEntry();
+  const { token, entry, userId } = await createEntry();
   const uploadUrl = `${ADMIN_BASE_URL}/api/changelog/${entry.id}/media`;
   const bytes = await readFile(
     new URL("../../../admin/static/favicon/apple-touch-icon.png", import.meta.url),
@@ -60,7 +60,9 @@ test("public media follows the saved entry while authenticated admin can preview
     fetchAuthenticated(token, uploadUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file: await putPendingUpload(content, "sample.png", "image/png") }),
+      body: JSON.stringify({
+        file: await browserUploads(userId).put(content, "sample.png", "image/png"),
+      }),
     });
   expect((await register(Buffer.from("Plain text"))).status).toBe(400);
   const uploaded = await register(bytes);

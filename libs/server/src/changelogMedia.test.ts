@@ -1,3 +1,4 @@
+import { pendingKey } from "./pendingUpload.ts";
 import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -75,12 +76,12 @@ vi.mock(import("./objectStorage.ts"), () => ({
   copyObject: vi.fn(),
   deleteObject: vi.fn(),
   getObject: vi.fn(),
-  pendingKey: (id: string) => `pending/${id}`,
 }));
 vi.mock(import("./database/fichier_upload.ts"), () => ({ headPendingUpload: vi.fn() }));
 
 const UPLOAD_ID = "0f4b1e3c-7d2a-4c5e-9b1f-2a3c4d5e6f70" as FileId;
-const PENDING_KEY = `pending/${UPLOAD_ID}`;
+const scope = { app: "admin", userId: 1 } as const;
+const PENDING_KEY = pendingKey(UPLOAD_ID, scope);
 
 function mockStorage(contentType: string, bytes: Buffer) {
   const objects = new Map([[PENDING_KEY, bytes]]);
@@ -115,14 +116,14 @@ test.each([
   const bytes = await readFile(new URL(`./changelogMedia/fixtures/${name}`, import.meta.url));
   const objects = mockStorage(contentType, bytes);
   const timeout = vi.spyOn(AbortSignal, "timeout");
-  const url = await registerChangelogMediaUpload(7, { id: UPLOAD_ID, name });
+  const url = await registerChangelogMediaUpload(7, { scope, id: UPLOAD_ID, name });
 
   const fileName = url.slice("/changelog-media/7/".length);
   expect(isValidMediaFileName(fileName)).toBe(true);
   expect(fileName.endsWith(`.${extension}`)).toBe(true);
   const stagedKey = vi.mocked(copyObject).mock.calls[0][1];
   expect(stagedKey).toMatch(/^pending\/changelog-validation\//u);
-  expect(headPendingUpload).toHaveBeenCalledExactlyOnceWith({ id: UPLOAD_ID, name });
+  expect(headPendingUpload).toHaveBeenCalledExactlyOnceWith({ scope, id: UPLOAD_ID, name });
   expect(timeout.mock.calls).toEqual([[180_000], [10_000]]);
   const signal = timeout.mock.results[0].value;
   expect(copyObject).toHaveBeenNthCalledWith(1, PENDING_KEY, stagedKey, signal);
@@ -134,11 +135,8 @@ test.each([
 });
 
 test("registerChangelogMediaUpload refuses a type the changelog does not serve", async () => {
-  const upload = { id: UPLOAD_ID, name: "doc.pdf" };
-  vi.mocked(headPendingUpload).mockResolvedValue({
-    contentLength: 3,
-    contentType: "application/pdf",
-  });
+  const upload = { scope, id: UPLOAD_ID, name: "doc.pdf" };
+  mockStorage("application/pdf", Buffer.alloc(3));
 
   await expect(registerChangelogMediaUpload(7, upload)).rejects.toMatchObject({ status: 400 });
   expect(copyObject).not.toHaveBeenCalled();
@@ -149,7 +147,7 @@ test.each(["image/png", "video/mp4", "video/webm"])(
   async (contentType) => {
     mockStorage(contentType, Buffer.from("Plain text"));
     await expect(
-      registerChangelogMediaUpload(7, { id: UPLOAD_ID, name: "sample" }),
+      registerChangelogMediaUpload(7, { scope, id: UPLOAD_ID, name: "sample" }),
     ).rejects.toMatchObject({ status: 400 });
 
     expect(copyObject).toHaveBeenCalledTimes(1);
@@ -164,7 +162,7 @@ test("enforces the size limit on the private copy", async () => {
   vi.mocked(headPendingUpload).mockResolvedValue({ contentLength: 9, contentType: "image/png" });
 
   await expect(
-    registerChangelogMediaUpload(7, { id: UPLOAD_ID, name: "large.png" }),
+    registerChangelogMediaUpload(7, { scope, id: UPLOAD_ID, name: "large.png" }),
   ).rejects.toMatchObject({ status: 413 });
   expect(copyObject).toHaveBeenCalledTimes(1);
 });
@@ -175,7 +173,7 @@ test("a stalled header read closes the stream and only cleans up the staged copy
   mockStorage("image/png", Buffer.alloc(40));
   const body = new Readable({ read: () => controller.abort() });
   vi.mocked(getObject).mockResolvedValueOnce({ body, contentLength: 40, contentType: "image/png" });
-  const request = registerChangelogMediaUpload(7, { id: UPLOAD_ID, name: "sample.png" });
+  const request = registerChangelogMediaUpload(7, { scope, id: UPLOAD_ID, name: "sample.png" });
   await expect(request).rejects.toMatchObject({ name: "AbortError" });
   expect(body.destroyed).toBe(true);
   expect(copyObject).toHaveBeenCalledTimes(1);

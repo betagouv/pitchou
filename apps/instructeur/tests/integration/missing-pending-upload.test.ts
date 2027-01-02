@@ -1,3 +1,4 @@
+import { pendingKey, type ScopedUpload } from "@pitchou/server/pendingUpload.ts";
 import { afterEach, expect, test, vi } from "vitest";
 import { registerChangelogMediaUpload } from "@pitchou/server/changelogMedia.ts";
 import {
@@ -6,7 +7,6 @@ import {
   UploadedFichierError,
 } from "@pitchou/server/database/fichier_upload.ts";
 import * as storage from "@pitchou/server/objectStorage.ts";
-import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
 import { putPendingUpload, readS3Body } from "../helpers/fileStorage.ts";
 import { db } from "../setup/db.ts";
 
@@ -16,8 +16,8 @@ afterEach(() => {
 
 test.each([
   ["especes.ods", "application/vnd.oasis.opendocument.spreadsheet", loadPendingUploadContent],
-  ["avis.pdf", "application/pdf", (upload: UploadedFichier) => registerUploadedFichier(upload, db)],
-  ["image.png", "image/png", (upload: UploadedFichier) => registerChangelogMediaUpload(1, upload)],
+  ["avis.pdf", "application/pdf", (upload: ScopedUpload) => registerUploadedFichier(upload, db)],
+  ["image.png", "image/png", (upload: ScopedUpload) => registerChangelogMediaUpload(1, upload)],
 ] as const)(
   "reports a pending upload lost after checking %s",
   async (name, mediaType, transfer) => {
@@ -45,5 +45,5 @@ test("a denied read preserves the storage error and the pending upload", async (
   const failure = Object.assign(new Error("Access denied"), { name: "AccessDenied" });
   vi.spyOn(storage, "getObject").mockRejectedValueOnce(failure);
   await expect(loadPendingUploadContent(upload)).rejects.toBe(failure);
-  expect(await readS3Body(storage.pendingKey(upload.id))).toBe("test bytes");
+  expect(await readS3Body(pendingKey(upload.id, upload.scope))).toBe("test bytes");
 });

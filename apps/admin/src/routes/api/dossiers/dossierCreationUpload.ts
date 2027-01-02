@@ -121,7 +121,10 @@ function validateAttachments(
  * files the browser already sent to storage. The species spreadsheet is
  * checked against storage before anything gets registered.
  */
-export async function parseDossierCreationUpload(request: Request): Promise<{
+export async function parseDossierCreationUpload(
+  request: Request,
+  userId: number,
+): Promise<{
   creation: AdminDossierCreation;
   species: ValidatedUpload | null;
   attachments: UploadedFichier[];
@@ -147,6 +150,8 @@ export async function parseDossierCreationUpload(request: Request): Promise<{
         ? "Le fichier des espèces concernées est requis."
         : "Le fichier des espèces concernées ne s'applique pas à cette demande.",
     );
-  const species = speciesFile ? await validateSpeciesUpload(speciesFile) : null;
+  const species = speciesFile
+    ? await validateSpeciesUpload({ ...speciesFile, scope: { app: "admin", userId } })
+    : null;
   return { creation, species, attachments };
 }

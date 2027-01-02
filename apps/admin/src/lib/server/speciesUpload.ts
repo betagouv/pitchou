@@ -4,7 +4,7 @@ import {
   loadPendingUploadContent,
   type ValidatedUpload,
 } from "@pitchou/server/database/fichier_upload.ts";
-import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
+import type { ScopedUpload } from "@pitchou/server/pendingUpload.ts";
 import {
   maxSpeciesFileBytes,
   speciesFileFormat,
@@ -17,7 +17,7 @@ import { throwUploadedFichierHttpError } from "./uploadedFichier.ts";
  * Checks a species spreadsheet the browser sent to storage (its name, then the
  * sheet itself) and returns it ready to register with the right media type.
  */
-export async function validateSpeciesUpload(upload: UploadedFichier): Promise<ValidatedUpload> {
+export async function validateSpeciesUpload(upload: ScopedUpload): Promise<ValidatedUpload> {
   const format = speciesFileFormat(upload.name);
   if (!format) error(400, unsupportedSpeciesFormat);
 

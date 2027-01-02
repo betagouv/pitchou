@@ -9,15 +9,9 @@ import {
   readMediaHeader,
 } from "./changelogMedia/format.ts";
 import { headPendingUpload } from "./database/fichier_upload.ts";
-import {
-  copyObject,
-  deleteObject,
-  getObject,
-  listObjectMetadata,
-  pendingKey,
-} from "./objectStorage.ts";
+import { copyObject, deleteObject, getObject, listObjectMetadata } from "./objectStorage.ts";
 import { getMaxUploadSizeBytes, onMissingUpload, UploadedFichierError } from "./upload.ts";
-import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
+import { pendingKey, type ScopedUpload } from "./pendingUpload.ts";
 
 // Changelog media lives under its own prefix, apart from the dossier `files/`.
 const STORAGE_PREFIX = "changelog/";
@@ -104,13 +98,13 @@ async function validateStagedMedia(
 /** Registers the validated copy because the browser can still replace the pending object. */
 export async function registerChangelogMediaUpload(
   entryId: number,
-  upload: UploadedFichier,
+  upload: ScopedUpload,
 ): Promise<string> {
   // The browser upload has finished. Registration holds the shared admin write lock.
   const { contentType } = await headPendingUpload(upload);
   mediaExtension(contentType);
   const signal = AbortSignal.timeout(3 * 60 * 1000);
-  const sourceKey = pendingKey(upload.id);
+  const sourceKey = pendingKey(upload.id, upload.scope);
   const stagedKey = `${STAGING_PREFIX}${randomUUID()}`;
   let registered = false;
   try {

@@ -50,7 +50,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
           dossier: dossier as Dossier["id"],
           type: type.trim(),
           attachment_date: attachmentDateRaw ? new Date(attachmentDateRaw as string) : null,
-          files,
+          files: files.map((file) => ({ ...file, scope: { app: "instructeur", userId, dossier } })),
         },
         transaction,
       );

@@ -27,6 +27,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       "admin:dossiers:species",
       "admin:changelog:update",
     ],
-    async () => json(await createUploadUrls(sizes)),
+    async (_, actor) => json(await createUploadUrls(sizes, { app: "admin", userId: actor.id })),
   );
 };

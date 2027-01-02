@@ -6,14 +6,14 @@ import { createFichierS3 } from "../factories/fichier.ts";
 import { adminWriteFixture } from "../helpers/admin-writes.ts";
 import { admin } from "../helpers/administration.ts";
 import { fetchAuthenticated } from "../helpers/auth.ts";
-import { s3HasKey } from "../helpers/fileStorage.ts";
+import { browserUploads, s3HasKey } from "../helpers/fileStorage.ts";
 import { db } from "../setup/db.ts";
 import { ADMIN_BASE_URL } from "../setup/integration-global.ts";
 import { getTestS3 } from "../setup/s3.ts";
 
 test("a failed replacement cleans up the new spreadsheet without waiting for unrelated file links", async () => {
-  const { dossier, species } = await adminWriteFixture();
-  const { token } = await admin();
+  const { token, id } = await admin();
+  const { dossier, species } = await adminWriteFixture(id);
   const previous = await createFichierS3(db, await getTestS3(), { name: species.name });
   await db("dossier").where({ id: dossier }).update({ especes_impactees: previous.id });
   await db.raw("ALTER TABLE dossier ADD CONSTRAINT reject_replacement CHECK (false) NOT VALID");
@@ -32,7 +32,7 @@ test("a failed replacement cleans up the new spreadsheet without waiting for unr
         },
       );
       expect(response.status).toBe(500);
-      expect(await s3HasKey(`pending/${species.id}`)).toBe(false);
+      expect(await s3HasKey(browserUploads(id).key(species.id))).toBe(false);
       expect((await listObjectMetadata("files/")).map(({ key }) => key)).toEqual([previous.key]);
     });
     expect(await db("file").pluck("id")).toEqual([previous.id]);
@@ -47,7 +47,13 @@ test("a failed replacement cleans up the new spreadsheet without waiting for unr
 test.each(["PUT", "POST", "DELETE"])(
   "%s keeps another dossier's impacts and their source until the last reference is removed",
   async (method) => {
-    const { dossier, species } = await adminWriteFixture();
+    const [user] = await db("auth_user").insert({ email: "species-admin@test.fr" }).returning("*");
+    await db("auth_permission_bundle").insert({ user_id: user.id, bundle: "administrateur" });
+    const token = await createSession(
+      { userId: user.id, email: user.email, name: "Admin", idToken: null },
+      db,
+    );
+    const { dossier, species } = await adminWriteFixture(user.id);
     const other = await createDossier(db, { source: "pitchou" });
     const file = await createFichierS3(db, await getTestS3());
     await db("dossier").where({ id: dossier }).update({ especes_impactees: file.id });
@@ -60,12 +66,6 @@ test.each(["PUT", "POST", "DELETE"])(
       })),
     );
 
-    const [user] = await db("auth_user").insert({ email: "species-admin@test.fr" }).returning("*");
-    await db("auth_permission_bundle").insert({ user_id: user.id, bundle: "administrateur" });
-    const token = await createSession(
-      { userId: user.id, email: user.email, name: "Admin", idToken: null },
-      db,
-    );
     const url = ADMIN_BASE_URL + "/api/dossiers/";
     const body =
       method === "PUT"

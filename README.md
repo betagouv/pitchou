@@ -155,6 +155,12 @@ fonctionnent pareil : le navigateur demande une URL signée à l'app, envoie le 
 bucket sous `pending/`, puis l'app le copie sous `files/` (ou `changelog/`) quand la fiche qui le
 référence est enregistrée. La taille maximale par fichier est `MAX_UPLOAD_SIZE` (1 Go par défaut).
 
+Le serveur détermine la clé temporaire à partir de l'identifiant d'envoi, de l'application et
+du compte connecté. Instructeur inclut aussi le dossier. Admin permet de charger des pièces
+avant la création du dossier. Les fichiers déjà enregistrés conservent leurs clés.
+Lors du déploiement, terminer les envois en cours avant la bascule ou les renvoyer ensuite.
+Les anciennes clés temporaires ne permettent pas de vérifier le compte à l'origine de l'envoi.
+
 Le bucket de chaque environnement se prépare en passant les origines des deux sites dans la même
 commande. En local :
 

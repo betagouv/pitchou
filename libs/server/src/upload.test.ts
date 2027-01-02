@@ -1,7 +1,7 @@
+import { pendingKey } from "./pendingUpload.ts";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 vi.mock(import("./objectStorage.ts"), () => ({
-  pendingKey: (id: string) => `pending/${id}`,
   createUploadUrl: vi.fn(async (key: string) => `https://storage/${key}?signed`),
 }));
 
@@ -98,8 +98,10 @@ describe("parseUploadSizes", () => {
 });
 
 test("createUploadUrls signe une URL pending/ distincte par fichier", async () => {
-  const urls = await createUploadUrls([1, 2]);
+  const urls = await createUploadUrls([1, 2], { app: "admin", userId: 1 });
   expect(urls).toHaveLength(2);
   expect(urls[0].id).not.toBe(urls[1].id);
-  expect(urls[0].url).toBe(`https://storage/pending/${urls[0].id}?signed`);
+  expect(urls[0].url).toBe(
+    `https://storage/${pendingKey(urls[0].id, { app: "admin", userId: 1 })}?signed`,
+  );
 });

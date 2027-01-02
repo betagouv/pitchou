@@ -30,6 +30,7 @@ const newFichierId = "new-fichier" as unknown as FileId;
 const oldFichierId = "old-fichier" as unknown as FileId;
 const fId = "f-1" as unknown as FileId;
 
+const scope = { app: "instructeur", userId: 1, dossier: dossierId } as const;
 const registerFichier = vi.mocked(registerUploadedFichier);
 const deleteFichiers = vi.mocked(deleteFichiersWithoutOtherReferences);
 
@@ -94,13 +95,13 @@ describe("addDecisionAdministrativeWithFichier", () => {
     await addDecisionAdministrativeWithFichier(
       {
         ...baseDecision,
-        fichier_upload: { id: fId, name: "arrete.pdf" },
+        fichier_upload: { scope, id: fId, name: "arrete.pdf" },
       },
       db.knex,
     );
 
     expect(registerFichier).toHaveBeenCalledTimes(1);
-    expect(registerFichier).toHaveBeenCalledWith({ id: fId, name: "arrete.pdf" }, db.knex);
+    expect(registerFichier).toHaveBeenCalledWith({ scope, id: fId, name: "arrete.pdf" }, db.knex);
 
     expect(db.insert).toHaveBeenCalledWith(expect.objectContaining({ fichier: fId }));
   });
@@ -110,7 +111,7 @@ describe("updateDecisionAdministrative", () => {
   const decisionWithFile = {
     ...baseDecision,
     id: daId,
-    fichier_upload: { id: newFichierId, name: "v2.pdf" },
+    fichier_upload: { scope, id: newFichierId, name: "v2.pdf" },
   };
 
   it("throws when id is missing", async () => {

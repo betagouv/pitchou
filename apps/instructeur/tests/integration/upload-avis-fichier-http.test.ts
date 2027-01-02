@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { db } from "../setup/db.ts";
 import { createInstructeurWithDossier } from "../factories/index.ts";
 import { INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
-import { putPendingUpload, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
+import { browserUploads, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
 
 function postAvis(cap: string, body: unknown) {
   return fetchAuthenticated(cap, `${INTEGRATION_BASE_URL}/avis-expert`, {
@@ -14,10 +14,15 @@ function postAvis(cap: string, body: unknown) {
 }
 
 test("POST /avis-expert avec saisine + avis enregistre les deux fichiers envoyés au stockage et les lie en BDD", async () => {
-  const { cap, dossier } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
+  const {
+    cap,
+    dossier,
+    id: userId,
+  } = await createInstructeurWithDossier(db, { email: "instr@test.fr" });
+  const uploads = browserUploads(userId, dossier.id);
 
-  const saisine = await putPendingUpload("SAISINE-PDF", "saisine.pdf");
-  const avis = await putPendingUpload("AVIS-PDF", "avis.pdf");
+  const saisine = await uploads.put("SAISINE-PDF", "saisine.pdf");
+  const avis = await uploads.put("AVIS-PDF", "avis.pdf");
 
   const res = await postAvis(cap, {
     dossier: dossier.id,
@@ -42,7 +47,7 @@ test("POST /avis-expert avec saisine + avis enregistre les deux fichiers envoyé
   ] as const) {
     expect(storedId).not.toBe(upload.id);
     expect(await readS3Body(`files/${storedId}`)).toBe(bytes);
-    expect(await s3HasKey(`pending/${upload.id}`)).toBe(false);
+    expect(await s3HasKey(uploads.key(upload.id))).toBe(false);
     expect(await db("file").where({ id: storedId }).first()).toMatchObject({
       name: upload.name,
       media_type: "application/pdf",

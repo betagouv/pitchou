@@ -15,8 +15,12 @@ import type {
   FrontEndDecisionAdministrative,
 } from "@pitchou/types/API_Pitchou.ts";
 
+import type { ScopedUpload } from "../pendingUpload.ts";
+
+type DecisionWrite = DecisionAdministrativeForTransfer & { fichier_upload?: ScopedUpload };
+
 export async function addDecisionAdministrativeWithFichier(
-  decision: DecisionAdministrativeForTransfer,
+  decision: DecisionWrite,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<DecisionAdministrative["id"]> {
   const { id, number, type, signature_date, obligations_end_date, dossier } = decision;
@@ -82,7 +86,7 @@ export function getDecisionsAdministratives(
 }
 
 export async function updateDecisionAdministrative(
-  decisionAdministrative: DecisionAdministrativeForTransfer,
+  decisionAdministrative: DecisionWrite,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
 ): Promise<any> {
   const { id, number, type, signature_date, obligations_end_date, dossier } =

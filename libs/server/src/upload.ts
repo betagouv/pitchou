@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { createUploadUrl, pendingKey } from "./objectStorage.ts";
+import { createUploadUrl } from "./objectStorage.ts";
+import { pendingKey, type UploadScope } from "./pendingUpload.ts";
 
 import type { UploadUrl, UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
 import type { FileId } from "@pitchou/types/database/public/File.ts";
@@ -68,7 +69,7 @@ export function assertDistinctUploads(uploads: (UploadedFichier | undefined)[]):
   const keys = new Set<string>();
   for (const upload of uploads) {
     if (!upload) continue;
-    const key = pendingKey(upload.id);
+    const key = upload.id.toLowerCase();
     if (keys.has(key)) {
       throw new UploadedFichierError(
         400,
@@ -169,11 +170,11 @@ export function parseUploadSizes(files: unknown): number[] {
  * become files once a route registers them, so an unused URL costs nothing
  * but a short-lived object.
  */
-export function createUploadUrls(sizes: number[]): Promise<UploadUrl[]> {
+export function createUploadUrls(sizes: number[], scope: UploadScope): Promise<UploadUrl[]> {
   return Promise.all(
     sizes.map(async (size) => {
       const id = randomUUID() as FileId;
-      return { id, url: await createUploadUrl(pendingKey(id), size) };
+      return { id, url: await createUploadUrl(pendingKey(id, scope), size) };
     }),
   );
 }

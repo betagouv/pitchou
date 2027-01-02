@@ -8,7 +8,7 @@ import { ADMIN_BASE_URL } from "../setup/integration-global.ts";
 
 test("admin mutations queued behind permission revocation reject without changing data", async () => {
   const actor = await admin();
-  const fixture = await adminWriteFixture();
+  const fixture = await adminWriteFixture(actor.id);
   const before = await adminWriteSnapshot();
   for (const operation of adminWriteCases(fixture)) {
     await db("auth_permission_bundle")

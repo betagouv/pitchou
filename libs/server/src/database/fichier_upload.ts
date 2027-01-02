@@ -6,14 +6,7 @@ import pLimit from "p-limit";
 import { directDatabaseConnection } from "../database.ts";
 import { storeNewFichier } from "./fichier.ts";
 import { addFile } from "./file.ts";
-import {
-  copyObject,
-  deleteObject,
-  fileKey,
-  getObject,
-  headObject,
-  pendingKey,
-} from "../objectStorage.ts";
+import { copyObject, deleteObject, fileKey, getObject, headObject } from "../objectStorage.ts";
 import {
   getMaxUploadSizeBytes,
   onMissingUpload,
@@ -22,7 +15,7 @@ import {
 } from "../upload.ts";
 
 import type File from "@pitchou/types/database/public/File.ts";
-import type { UploadedFichier } from "@pitchou/types/API_Pitchou.ts";
+import { pendingKey, type ScopedUpload } from "../pendingUpload.ts";
 
 export { UploadedFichierError } from "../upload.ts";
 
@@ -77,13 +70,14 @@ export type PendingUpload = { contentLength: number; contentType: string | null 
  * storage reports them. Fails when the browser never sent it or it is above
  * the size limit (the object is then discarded).
  */
-export async function headPendingUpload(upload: UploadedFichier): Promise<PendingUpload> {
+export async function headPendingUpload(upload: ScopedUpload): Promise<PendingUpload> {
   const { id, name } = upload;
   if (!isUploadId(id)) {
     throw new UploadedFichierError(400, `Identifiant de fichier invalide : ${id}`);
   }
   const signal = AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS);
-  const head = await headObject(pendingKey(id), signal);
+  const key = pendingKey(id, upload.scope);
+  const head = await headObject(key, signal);
   if (!head) {
     throw new UploadedFichierError(
       400,
@@ -91,7 +85,7 @@ export async function headPendingUpload(upload: UploadedFichier): Promise<Pendin
     );
   }
   if (head.contentLength > getMaxUploadSizeBytes()) {
-    await deleteObject(pendingKey(id), signal).catch(() => {});
+    await deleteObject(key, signal).catch(() => {});
     throw new UploadedFichierError(413, `Le fichier ${name} est trop volumineux.`);
   }
   return {
@@ -103,7 +97,7 @@ export async function headPendingUpload(upload: UploadedFichier): Promise<Pendin
 
 /** The bytes of a pending upload, for routes that must inspect a file before registering it. */
 export async function loadPendingUploadContent(
-  upload: UploadedFichier,
+  upload: ScopedUpload,
   maxBytes = Infinity,
 ): Promise<Buffer> {
   const pending = await headPendingUpload(upload);
@@ -115,9 +109,10 @@ export async function loadPendingUploadContent(
   }
   checkSize(pending.contentLength);
   const signal = AbortSignal.timeout(STORAGE_TRANSFER_TIMEOUT_MS);
-  const { body, contentLength } = await getObject(pendingKey(upload.id), signal).catch(
-    onMissingUpload(upload.name),
-  );
+  const { body, contentLength } = await getObject(
+    pendingKey(upload.id, upload.scope),
+    signal,
+  ).catch(onMissingUpload(upload.name));
   try {
     // The pending object can change between the metadata check and the download.
     if (contentLength !== undefined) checkSize(contentLength);
@@ -136,7 +131,7 @@ export async function loadPendingUploadContent(
 }
 
 export type ValidatedUpload = {
-  upload: UploadedFichier;
+  upload: ScopedUpload;
   bytes: Buffer;
   mediaType: string;
 };
@@ -152,7 +147,7 @@ export async function registerValidatedUpload(
     databaseConnection,
   );
   uploadCopies.get(databaseConnection)?.push(fileKey(file.id));
-  await discardPendingUpload(upload.id);
+  await discardPendingUpload(upload);
   return file;
 }
 
@@ -165,11 +160,11 @@ export async function registerValidatedUpload(
  * try to remove only the destination so the original upload can be retried.
  */
 export async function registerUploadedFichier(
-  upload: UploadedFichier,
+  upload: ScopedUpload,
   databaseConnection: Knex.Transaction | Knex = directDatabaseConnection,
   options: { mediaType?: string } = {},
 ): Promise<Partial<File>> {
-  const { id: uploadId, name } = upload;
+  const { name } = upload;
   const pending = await headPendingUpload(upload);
   // Never let a client-selected upload ID overwrite the bytes of an existing file.
   const id = randomUUID() as File["id"];
@@ -179,7 +174,7 @@ export async function registerUploadedFichier(
   try {
     // The browser upload has finished. Give each in-bucket copy its own deadline.
     const signal = AbortSignal.timeout(STORAGE_TRANSFER_TIMEOUT_MS);
-    await copyObject(pendingKey(uploadId), key, signal).catch(onMissingUpload(name));
+    await copyObject(pendingKey(upload.id, upload.scope), key, signal).catch(onMissingUpload(name));
     file = await addFile(
       {
         id,
@@ -196,13 +191,13 @@ export async function registerUploadedFichier(
   }
 
   uploadCopies.get(databaseConnection)?.push(key);
-  await discardPendingUpload(uploadId);
+  await discardPendingUpload(upload);
   return file;
 }
 
-async function discardPendingUpload(uploadId: UploadedFichier["id"]) {
+async function discardPendingUpload(upload: ScopedUpload) {
   const signal = AbortSignal.timeout(STORAGE_CONTROL_TIMEOUT_MS);
-  await deleteObject(pendingKey(uploadId), signal).catch(() => {
+  await deleteObject(pendingKey(upload.id, upload.scope), signal).catch(() => {
     console.error("Échec de la suppression du fichier en attente.");
   });
 }

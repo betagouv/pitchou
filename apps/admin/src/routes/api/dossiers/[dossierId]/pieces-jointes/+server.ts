@@ -12,7 +12,7 @@ import { readSingleUpload, throwUploadedFichierHttpError } from "#lib/server/upl
 /** Attaches a file the browser already sent to object storage (`{ file: { id, name } }`). */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
   const dossierId = parseDossierId(params.dossierId!);
-  const upload = await readSingleUpload(request);
+  const upload = await readSingleUpload(request, locals.user!.id);
 
   try {
     const stored = await withUploadTransaction(

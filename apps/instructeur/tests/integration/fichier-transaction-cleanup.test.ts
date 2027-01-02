@@ -1,3 +1,4 @@
+import { pendingKey } from "@pitchou/server/pendingUpload.ts";
 import { afterEach, expect, test, vi } from "vitest";
 import { deleteFichiersWithoutOtherReferences } from "@pitchou/server/database/fichier.ts";
 import * as uploads from "@pitchou/server/database/fichier_upload.ts";
@@ -9,15 +10,13 @@ import { createDossier } from "../factories/dossier.ts";
 import { expectDatabaseWaiter } from "../helpers/databaseLocks.ts";
 import { putPendingUpload, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+afterEach(() => vi.restoreAllMocks());
 
 test("a lost PUT response cleans up the new object and allows a retry", async () => {
   const mediaType = "application/vnd.oasis.opendocument.spreadsheet";
   const bytes = Buffer.from("validated bytes");
   const upload = await putPendingUpload(bytes, "species.ods", mediaType);
-  const pending = objectStorage.pendingKey(upload.id);
+  const pending = pendingKey(upload.id, upload.scope);
   const input = { upload, bytes, mediaType };
   const register = () => db.transaction((trx) => uploads.registerValidatedUpload(input, trx));
   const originalPut = objectStorage.putObject;
@@ -41,7 +40,7 @@ test("a lost PUT response cleans up the new object and allows a retry", async ()
 
 test("a lost copy response cleans up the destination and leaves the pending upload for retry", async () => {
   const upload = await putPendingUpload("test bytes", "avis.pdf");
-  const pending = objectStorage.pendingKey(upload.id);
+  const pending = pendingKey(upload.id, upload.scope);
   const originalCopy = objectStorage.copyObject;
   const failure = new DOMException("Copy timed out", "AbortError");
   const copy = vi.spyOn(objectStorage, "copyObject").mockImplementationOnce(async (...args) => {
@@ -75,7 +74,7 @@ test("a cleanup failure preserves the copy error and keeps storage details out o
   expect(cleanup).toHaveBeenCalledExactlyOnceWith(copy.mock.calls[0][1], expect.any(AbortSignal));
   expect(cleanup.mock.calls[0][1]).not.toBe(copy.mock.calls[0][2]);
   expect(log).toHaveBeenCalledExactlyOnceWith("Échec du nettoyage de la copie d’un fichier.");
-  expect(await s3HasKey(objectStorage.pendingKey(upload.id))).toBe(true);
+  expect(await s3HasKey(pendingKey(upload.id, upload.scope))).toBe(true);
   expect(await db("file")).toHaveLength(0);
 });
 

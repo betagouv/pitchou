@@ -10,7 +10,11 @@ vi.mock("@pitchou/server/database/fichier_upload.ts", () => ({
   loadPendingUploadContent: vi.fn(),
 }));
 
-const upload = { id: "00000000-0000-4000-8000-000000000001" as FileId, name: "especes.ods" };
+const upload = {
+  scope: { app: "admin", userId: 1 } as const,
+  id: "00000000-0000-4000-8000-000000000001" as FileId,
+  name: "especes.ods",
+};
 
 test("keeps the exact bytes inspected by the species validator", async () => {
   const pending = Buffer.from("!spreadsheet!").subarray(1, 12);

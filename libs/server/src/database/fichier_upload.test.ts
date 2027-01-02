@@ -1,3 +1,4 @@
+import { pendingKey } from "../pendingUpload.ts";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +9,6 @@ vi.mock(import("node:crypto"), async (original) => ({
 
 vi.mock(import("../objectStorage.ts"), () => ({
   fileKey: (id: string) => `files/${id}`,
-  pendingKey: (id: string) => `pending/${id}`,
   headObject: vi.fn(),
   copyObject: vi.fn(),
   deleteObject: vi.fn(),
@@ -35,8 +35,9 @@ const deleteObject = vi.mocked(objectStorage.deleteObject);
 const addFile = vi.mocked(fileModule.addFile);
 
 const id = "aabbccdd-1234-4567-89ab-0123456789ab" as FileId;
-const upload = { id: "0f4b1e3c-7d2a-4c5e-9b1f-2a3c4d5e6f70" as FileId, name: "arrete.pdf" };
-const pending = `pending/${upload.id}`;
+const scope = { app: "admin", userId: 1 } as const;
+const upload = { scope, id: "0f4b1e3c-7d2a-4c5e-9b1f-2a3c4d5e6f70" as FileId, name: "arrete.pdf" };
+const pending = pendingKey(upload.id, scope);
 
 beforeEach(() => {
   headObject.mockReset();
@@ -88,7 +89,7 @@ describe("registerUploadedFichier", () => {
   it("rejects an id that is not a UUID without touching storage", async () => {
     await expect(
       registerUploadedFichier(
-        { id: "../files/x" as FileId, name: "x" },
+        { scope, id: "../files/x" as FileId, name: "x" },
         fakeDatabase().build().knex,
       ),
     ).rejects.toMatchObject({ status: 400 });

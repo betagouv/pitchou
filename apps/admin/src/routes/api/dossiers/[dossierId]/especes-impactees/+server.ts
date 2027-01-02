@@ -16,7 +16,7 @@ import { readSingleUpload, throwUploadedFichierHttpError } from "#lib/server/upl
 /** Sets the species spreadsheet from a file the browser sent to storage (`{ file: { id, name } }`). */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
   const dossierId = parseDossierId(params.dossierId!);
-  const species = await validateSpeciesUpload(await readSingleUpload(request));
+  const species = await validateSpeciesUpload(await readSingleUpload(request, locals.user!.id));
 
   try {
     const stored = await withUploadTransaction(

@@ -4,7 +4,7 @@ import { createInstructeurWithDossier } from "../factories/index.ts";
 import { adminWriteFixture } from "../helpers/admin-writes.ts";
 import { admin } from "../helpers/administration.ts";
 import { fetchAuthenticated } from "../helpers/auth.ts";
-import { putPendingUpload, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
+import { browserUploads, readS3Body, s3HasKey } from "../helpers/fileStorage.ts";
 import { db } from "../setup/db.ts";
 import { ADMIN_BASE_URL, INTEGRATION_BASE_URL } from "../setup/integration-global.ts";
 
@@ -19,8 +19,9 @@ function save(token: string, url: string, body: object, method = "POST") {
 test.each(["attachment-autre", "avis-expert"])(
   "%s rejects a repeated upload before consuming any files",
   async (route) => {
-    const { cap, dossier } = await createInstructeurWithDossier(db);
-    const file = await putPendingUpload("original", "piece.pdf");
+    const { cap, dossier, id: userId } = await createInstructeurWithDossier(db);
+    const uploads = browserUploads(userId, dossier.id);
+    const file = await uploads.put("original", "piece.pdf");
     const repeated = { id: file.id.toUpperCase(), name: "autre.pdf" };
     const body =
       route === "avis-expert"
@@ -32,7 +33,7 @@ test.each(["attachment-autre", "avis-expert"])(
     });
 
     expect(response.status).toBe(400);
-    expect(await s3HasKey(`pending/${file.id}`)).toBe(true);
+    expect(await s3HasKey(uploads.key(file.id))).toBe(true);
     expect(await db("file")).toHaveLength(0);
     expect(await response.text()).toContain("plusieurs fois");
   },
@@ -41,8 +42,9 @@ test.each(["attachment-autre", "avis-expert"])(
 test.each(["POST", "PUT"])(
   "Admin %s checks duplicate IDs across dossier fields before registering the spreadsheet",
   async (method) => {
-    const { token } = await admin();
-    const { dossier, species, attachment } = await adminWriteFixture();
+    const { token, id: userId } = await admin();
+    const uploads = browserUploads(userId);
+    const { dossier, species, attachment } = await adminWriteFixture(userId);
     const url = ADMIN_BASE_URL + "/api/dossiers" + (method === "PUT" ? `/${dossier}` : "");
     const body =
       method === "POST"
@@ -61,16 +63,17 @@ test.each(["POST", "PUT"])(
     const response = await save(token, url, body, method);
 
     expect(response.status).toBe(400);
-    expect(await s3HasKey(`pending/${species.id}`)).toBe(true);
-    expect(await s3HasKey(`pending/${attachment.id}`)).toBe(true);
+    expect(await s3HasKey(uploads.key(species.id))).toBe(true);
+    expect(await s3HasKey(uploads.key(attachment.id))).toBe(true);
     expect(await response.text()).toContain("plusieurs fois");
   },
 );
 
 test("distinct uploads with the same filename and uppercase IDs are registered and cleaned up", async () => {
-  const { cap, dossier } = await createInstructeurWithDossier(db);
-  const first = await putPendingUpload("first", "piece.pdf");
-  const second = await putPendingUpload("second", "piece.pdf");
+  const { cap, dossier, id: userId } = await createInstructeurWithDossier(db);
+  const uploads = browserUploads(userId, dossier.id);
+  const first = await uploads.put("first", "piece.pdf");
+  const second = await uploads.put("second", "piece.pdf");
   const response = await save(cap, INTEGRATION_BASE_URL + "/attachment-autre", {
     dossier: dossier.id,
     type: "Autre",
@@ -83,5 +86,5 @@ test("distinct uploads with the same filename and uppercase IDs are registered a
   expect(await Promise.all(files.map((id) => readS3Body(`files/${id}`)))).toEqual(
     expect.arrayContaining(["first", "second"]),
   );
-  for (const { id } of [first, second]) expect(await s3HasKey(`pending/${id}`)).toBe(false);
+  for (const { id } of [first, second]) expect(await s3HasKey(uploads.key(id))).toBe(false);
 });

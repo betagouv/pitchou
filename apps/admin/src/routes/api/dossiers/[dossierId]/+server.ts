@@ -102,7 +102,12 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
   requireDistinctUploads([speciesFile, ...attachments]);
   const update = parseDossierUpdate(rawUpdate, await loadActiviteContext());
 
-  const species = speciesFile ? await validateSpeciesUpload(speciesFile) : null;
+  const species = speciesFile
+    ? await validateSpeciesUpload({
+        ...speciesFile,
+        scope: { app: "admin", userId: locals.user!.id },
+      })
+    : null;
 
   let previousSpeciesFileId: FileId | undefined;
 
@@ -121,7 +126,10 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
           : undefined;
         const storedAttachmentIds: FileId[] = [];
         for (const attachment of attachments) {
-          const stored = await registerUploadedFichier(attachment, trx);
+          const stored = await registerUploadedFichier(
+            { ...attachment, scope: { app: "admin", userId: actor.id } },
+            trx,
+          );
           if (!stored.id) throw new Error("La pièce jointe n'a pas pu être enregistrée.");
           storedAttachmentIds.push(stored.id);
         }
