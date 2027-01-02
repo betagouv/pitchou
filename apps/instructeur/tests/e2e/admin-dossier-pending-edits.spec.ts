@@ -54,6 +54,14 @@ test("a delayed dossier save only confirms the submitted edits", async ({ page, 
   await save.click();
   await expect(feedback).toHaveText("Dossier enregistré");
   await expect(reminder).toHaveCount(0);
+
+  // A new, invalid submission must clear the previous success before its timer expires.
+  const lastName = page.locator("#physical-last-name");
+  await lastName.clear();
+  await save.click();
+  await expect(lastName).toBeFocused();
+  expect(await feedback.textContent()).not.toContain("Dossier enregistré");
   await page.reload();
   await expect(name).toHaveValue("Projet Seine");
+  await expect(lastName).toHaveValue("Martin");
 });
