@@ -59,8 +59,14 @@ export class ParcelHoverLoader {
 
   async at(map: MapLibreMap, event: MapMouseEvent): Promise<ProjectMapFeature | null> {
     const position: Position = [event.lngLat.lng, event.lngLat.lat];
-    return this.current && featureContainsPosition(this.current, position)
-      ? this.current
-      : loadParcelAt(map, event);
+    if (this.current && featureContainsPosition(this.current, position)) return this.current;
+    const signal = AbortSignal.timeout(15_000);
+    try {
+      return await loadParcelAt(map, event, signal);
+    } catch (error) {
+      if (signal.aborted)
+        throw new Error("Le cadastre ne répond pas. Veuillez réessayer.", { cause: error });
+      throw error;
+    }
   }
 }

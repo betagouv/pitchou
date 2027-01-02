@@ -1,5 +1,6 @@
 <script lang="ts">
   import { personneMoraleSansSiretErrors } from "../personneMoraleSansSiret.ts";
+  import { getMapChanges } from "../mapChanges.svelte.ts";
   import { can } from "#lib/access.svelte.ts";
   import { setFileAccess } from "../fileAccess.ts";
   import { pageHeader } from "#lib/pageHeader.svelte.ts";
@@ -28,6 +29,7 @@
   } from "../nouveau/dossierCreationModel.ts";
   import DossierAdminFiles from "./DossierAdminFiles.svelte";
   import DossierSaveFeedback from "./DossierSaveFeedback.svelte";
+  const mapChanges = getMapChanges();
   setFileAccess({
     attachments: () => can("admin:dossiers:files"),
     species: () => can("admin:dossiers:species"),
@@ -94,7 +96,7 @@
 
   async function save(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || mapChanges.pending) return;
     const confirmSaved = pageHeader.beginSave("Dossier enregistré");
     saveError = null;
     const invalidField = invalidPorteurField();
@@ -133,7 +135,7 @@
       initialRelations = structuredClone(relations);
       onSaved(updated);
       checkEdits = changed;
-      if (!hasPendingEdits && !hasPendingFiles) {
+      if (!hasPendingEdits && !hasPendingFiles && !mapChanges.pending) {
         checkEdits = null;
         confirmSaved();
       }

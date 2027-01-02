@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getMapChanges } from "../mapChanges.svelte.ts";
   import { can } from "#lib/access.svelte.ts";
   import { refreshAfterDossierEdit } from "#lib/dossierChanges.ts";
   import { page } from "$app/state";
@@ -22,6 +23,7 @@
   let { data }: { data: PageData } = $props();
 
   const dossierId = Number(page.params.dossierId);
+  const mapChanges = getMapChanges();
   const editFormId = "dossier-admin-edit-form";
 
   let detail = $derived<AdminDossierDetail | null>(data.detail);
@@ -70,10 +72,10 @@
     pageHeader.setAction({
       label: saving ? "Enregistrement…" : "Enregistrer",
       icon: "fr-icon-save-line",
-      disabled: saving,
+      disabled: saving || mapChanges.pending,
       onClick: () => {
         const form = document.querySelector(`#${editFormId}`);
-        if (!saving && form instanceof HTMLFormElement) form.requestSubmit();
+        if (!saving && !mapChanges.pending && form instanceof HTMLFormElement) form.requestSubmit();
       },
     });
     return () => pageHeader.clearAction();

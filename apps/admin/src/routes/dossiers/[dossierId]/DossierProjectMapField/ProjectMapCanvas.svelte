@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getMapChanges } from "../../mapChanges.svelte.ts";
   import { onMount } from "svelte";
   import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 
@@ -32,7 +33,7 @@
   let mode = $state<ProjectMapMode>("navigate");
   let draft = $state<Position[]>([]);
   let error = $state<string | null>(null);
-  let parcelLoading = $state(false);
+  const mapChanges = getMapChanges();
   const parcelHover = new ParcelHoverLoader();
 
   function updateSource(sourceId: string, data: FeatureCollection) {
@@ -73,7 +74,7 @@
 
   async function selectParcel(event: MapMouseEvent) {
     if (!map) return;
-    parcelLoading = true;
+    mapChanges.parcels++;
     error = null;
     try {
       const feature = await parcelHover.at(map, event);
@@ -87,7 +88,7 @@
     } catch (caught) {
       error = caught instanceof Error ? caught.message : String(caught);
     } finally {
-      parcelLoading = false;
+      mapChanges.parcels--;
     }
   }
 
@@ -180,7 +181,7 @@
   <ProjectMapToolbar
     {mode}
     draftCount={draft.length}
-    busy={parcelLoading}
+    busy={mapChanges.parcels > 0}
     onSelect={selectMode}
     onFinishLine={finishLine}
   />
